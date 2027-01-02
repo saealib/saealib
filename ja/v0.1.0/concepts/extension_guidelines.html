@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/translations.js?v=4755f45a"></script>
@@ -674,7 +674,7 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">DoubleCountStage</span><span class="p">(</span><span class="n">Stage</span><span class="p">):</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;count_generation&quot;</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"count_generation"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">execute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">state</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">gen</span><span class="o">=</span><span class="n">state</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
@@ -686,7 +686,7 @@
         <span class="c1"># Add a graph-native component or another Stage adapter next.</span>
     <span class="p">]</span>
 <span class="p">)</span>
-<span class="n">pipeline</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;count_generation&quot;</span><span class="p">,</span> <span class="n">stage_component</span><span class="p">(</span><span class="n">DoubleCountStage</span><span class="p">()))</span>
+<span class="n">pipeline</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"count_generation"</span><span class="p">,</span> <span class="n">stage_component</span><span class="p">(</span><span class="n">DoubleCountStage</span><span class="p">()))</span>
 </pre></div>
 </div>
 <p><a class="reference internal" href="observation_and_state/stage.html"><span class="std std-doc">Stage</span></a> はStageの契約、組み込みStage、互換性用のカスタムStageを説明します。 このページでは、既存の構成を置き換えるときにどの境界を選ぶかを説明します。</p>
@@ -718,9 +718,9 @@
 <p><strong><code class="docutils literal notranslate"><span class="pre">to_spec(obj)</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">build()</span></code>の逆操作。 コンストラクタシグネチャを反映し、同名属性を読んでspecへ再帰的にシリアライズします。 <code class="docutils literal notranslate"><span class="pre">_registry_spec</span></code>属性を持つクラス（<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>など）はこの汎用リフレクションを使わず、その属性を直接返します。 <code class="docutils literal notranslate"><span class="pre">Optimizer.save_preset()</span></code>が使う経路です。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">build</span><span class="p">,</span> <span class="n">get</span><span class="p">,</span> <span class="n">to_spec</span>
 
-<span class="n">obj</span> <span class="o">=</span> <span class="n">build</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;alpha&quot;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>
-<span class="n">get</span><span class="p">(</span><span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">)</span>  <span class="c1"># -&gt; the MyCustomSurrogate class</span>
-<span class="n">to_spec</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>  <span class="c1"># -&gt; {&quot;type&quot;: &quot;MyCustomSurrogate&quot;, &quot;params&quot;: {&quot;alpha&quot;: 2.0}}</span>
+<span class="n">obj</span> <span class="o">=</span> <span class="n">build</span><span class="p">({</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"MyCustomSurrogate"</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"alpha"</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>
+<span class="n">get</span><span class="p">(</span><span class="s2">"MyCustomSurrogate"</span><span class="p">)</span>  <span class="c1"># -&gt; the MyCustomSurrogate class</span>
+<span class="n">to_spec</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>  <span class="c1"># -&gt; {"type": "MyCustomSurrogate", "params": {"alpha": 2.0}}</span>
 </pre></div>
 </div>
 <p>各コンポーネントページで「◯◯クラスは<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>未登録」という注記が複数箇所にありますが、いずれもRegistry経由でクラス名から解決する使い方をする場合にのみ影響します。</p>
@@ -868,7 +868,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

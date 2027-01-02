@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -705,12 +705,12 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ThresholdIntSwitcher</span><span class="p">(</span><span class="n">AccuracyBasedSurrogateSwitcher</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom integer-parameter switch: increase n_neighbors if the Spearman correlation is at or above 0.7.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A custom integer-parameter switch: increase n_neighbors if the Spearman correlation is at or above 0.7."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">switch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accuracy</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">accuracy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="mi">20</span>
-        <span class="k">return</span> <span class="mi">50</span> <span class="k">if</span> <span class="n">accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;spearman&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mf">0.7</span> <span class="k">else</span> <span class="mi">20</span>
+        <span class="k">return</span> <span class="mi">50</span> <span class="k">if</span> <span class="n">accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"spearman"</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mf">0.7</span> <span class="k">else</span> <span class="mi">20</span>
 </pre></div>
 </div>
 </section>
@@ -841,7 +841,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

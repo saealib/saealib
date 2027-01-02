@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -662,9 +662,9 @@ On the Genome-native path, the GenomeBatch and SearchSpace contracts own the rep
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span><span class="p">,</span> <span class="n">PopulationAttribute</span>
 
 <span class="n">attrs</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,)),</span>
-    <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)),</span>
-    <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">()),</span>
+    <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"x"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,)),</span>
+    <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"f"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)),</span>
+    <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">()),</span>
 <span class="p">]</span>
 <span class="n">pop</span> <span class="o">=</span> <span class="n">Population</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
 <span class="n">pop</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]),</span> <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">]),</span> <span class="n">cv</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
@@ -695,7 +695,7 @@ The attribute used for duplicate detection is specified via the <code class="doc
 <code class="docutils literal notranslate"><span class="pre">get_knn(x,</span> <span class="pre">k)</span></code> provides nearest-neighbor search via a kd-tree (lazily built on first call), used by <a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">LocalSurrogateManager</span></a>’s default <code class="docutils literal notranslate"><span class="pre">training_set</span></code> when gathering per-candidate local training data.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
 
-<span class="n">arc</span> <span class="o">=</span> <span class="n">Archive</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">key_attr</span><span class="o">=</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
+<span class="n">arc</span> <span class="o">=</span> <span class="n">Archive</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">key_attr</span><span class="o">=</span><span class="s2">"x"</span><span class="p">)</span>
 <span class="n">arc</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]),</span> <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">]),</span> <span class="n">cv</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
 <span class="n">arc</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
     <span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]),</span> <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">]),</span> <span class="n">cv</span><span class="o">=</span><span class="mf">0.0</span>
@@ -849,7 +849,7 @@ You can also override <a class="reference internal" href="../search_algorithms/a
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

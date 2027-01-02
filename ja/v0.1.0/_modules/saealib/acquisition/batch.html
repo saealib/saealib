@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.acquisition.batch のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Joint batch improvement acquisitions.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Joint batch improvement acquisitions."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -977,19 +977,19 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_normal_draws</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">ctx</span><span class="p">,</span> <span class="n">n_draws</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-    <span class="n">channel</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;objective&quot;</span><span class="p">]</span>
+    <span class="n">channel</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">"objective"</span><span class="p">]</span>
     <span class="n">mean</span> <span class="o">=</span> <span class="n">channel</span><span class="o">.</span><span class="n">value</span>
     <span class="k">if</span> <span class="n">mean</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;joint expected improvement requires one objective&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"joint expected improvement requires one objective"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">channel</span><span class="o">.</span><span class="n">std</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;joint improvement requires uncertainty&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"joint improvement requires uncertainty"</span><span class="p">)</span>
     <span class="n">std</span> <span class="o">=</span> <span class="n">channel</span><span class="o">.</span><span class="n">std</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span>
     <span class="n">covariance</span> <span class="o">=</span> <span class="n">channel</span><span class="o">.</span><span class="n">covariance</span>
     <span class="k">if</span> <span class="n">covariance</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">covariance</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">std</span> <span class="o">*</span> <span class="n">std</span><span class="p">)</span>
     <span class="n">covariance</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">covariance</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">covariance</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">mean</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">mean</span><span class="p">)):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;joint covariance must have shape (n, n)&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"joint covariance must have shape (n, n)"</span><span class="p">)</span>
     <span class="n">rng</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">rng</span><span class="o">.</span><span class="n">multivariate_normal</span><span class="p">(</span><span class="n">mean</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">covariance</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_draws</span><span class="p">)</span>
 
@@ -1027,7 +1027,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.BatchExpectedImprovement.html#saealib.BatchExpectedImprovement">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">BatchExpectedImprovement</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Monte Carlo qEI with candidate-joint covariance and greedy set utility.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Monte Carlo qEI with candidate-joint covariance and greedy set utility."""</span>
 
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -1035,7 +1035,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.BatchExpectedImprovement.html#saealib.BatchExpectedImprovement.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_draws</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span> <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">n_draws</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;n_draws must be positive&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"n_draws must be positive"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_draws</span> <span class="o">=</span> <span class="n">n_draws</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="o">=</span> <span class="n">direction</span></div>
 
@@ -1043,14 +1043,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="BatchExpectedImprovement.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.BatchExpectedImprovement.html#saealib.BatchExpectedImprovement.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the batch expected-improvement contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the batch expected-improvement contract."""</span>
         <span class="n">contract</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-        <span class="n">role</span> <span class="o">=</span> <span class="n">contract</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">&quot;acquisition&quot;</span><span class="p">]</span>
+        <span class="n">role</span> <span class="o">=</span> <span class="n">contract</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">"acquisition"</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
             <span class="n">contract</span><span class="p">,</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
                 <span class="o">**</span><span class="n">contract</span><span class="o">.</span><span class="n">ports</span><span class="p">,</span>
-                <span class="s2">&quot;acquisition&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
+                <span class="s2">"acquisition"</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
                     <span class="n">role</span><span class="p">,</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">replace</span><span class="p">(</span><span class="n">port</span><span class="p">,</span> <span class="n">optional</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="k">for</span> <span class="n">port</span> <span class="ow">in</span> <span class="n">role</span><span class="o">.</span><span class="n">inputs</span><span class="p">),</span>
                 <span class="p">),</span>
@@ -1062,9 +1062,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="BatchExpectedImprovement.evaluate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.BatchExpectedImprovement.html#saealib.BatchExpectedImprovement.evaluate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_x</span><span class="p">,</span> <span class="n">prediction</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prepared</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return greedy qEI marginal scores from joint normal draws.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return greedy qEI marginal scores from joint normal draws."""</span>
         <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;qEI requires a prediction&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"qEI requires a prediction"</span><span class="p">)</span>
         <span class="n">draws</span> <span class="o">=</span> <span class="n">_normal_draws</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">ctx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_draws</span><span class="p">)</span>
         <span class="n">direction</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
             <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction_to_minimize_sign</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">))</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
@@ -1075,7 +1075,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">scores</span><span class="p">[</span><span class="n">order</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">order</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span>
             <span class="n">scores</span><span class="o">=</span><span class="n">scores</span><span class="p">,</span>
-            <span class="n">artifacts</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;joint&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">&quot;order&quot;</span><span class="p">:</span> <span class="n">order</span><span class="p">,</span> <span class="s2">&quot;qei&quot;</span><span class="p">:</span> <span class="n">marginal</span><span class="p">},</span>
+            <span class="n">artifacts</span><span class="o">=</span><span class="p">{</span><span class="s2">"joint"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"order"</span><span class="p">:</span> <span class="n">order</span><span class="p">,</span> <span class="s2">"qei"</span><span class="p">:</span> <span class="n">marginal</span><span class="p">},</span>
         <span class="p">)</span></div>
 </div>
 
@@ -1129,7 +1129,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

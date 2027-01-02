@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -956,7 +956,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.core.contracts.proposals</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Proposal batches and the requirements attached to them.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Proposal batches and the requirements attached to them."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -985,13 +985,13 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.identity</span><span class="w"> </span><span class="kn">import</span> <span class="n">IDAllocator</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;CandidatePopulation&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;FeedbackRequirement&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;FidelityRef&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ProposalBatch&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ProposalId&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ProposalRelations&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;QuantityRequirement&quot;</span><span class="p">,</span>
+    <span class="s2">"CandidatePopulation"</span><span class="p">,</span>
+    <span class="s2">"FeedbackRequirement"</span><span class="p">,</span>
+    <span class="s2">"FidelityRef"</span><span class="p">,</span>
+    <span class="s2">"ProposalBatch"</span><span class="p">,</span>
+    <span class="s2">"ProposalId"</span><span class="p">,</span>
+    <span class="s2">"ProposalRelations"</span><span class="p">,</span>
+    <span class="s2">"QuantityRequirement"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="n">ProposalId</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="nb">int</span>
@@ -1001,56 +1001,56 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CandidatePopulation</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Minimal candidate collection contract required by :class:`ProposalBatch`.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Minimal candidate collection contract required by :class:`ProposalBatch`."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span> <span class="o">...</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">extract</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">indices</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">slice</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the selected candidate rows.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the selected candidate rows."""</span>
         <span class="o">...</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_non_negative_int</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative integer&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative integer"</span><span class="p">)</span>
     <span class="n">value</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">iinfo</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative int64 integer&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative int64 integer"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">value</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">QuantityRequirement</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The accepted source and minimum fidelity for one quantity.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""The accepted source and minimum fidelity for one quantity."""</span>
 
     <span class="n">quantity</span><span class="p">:</span> <span class="n">QuantityRef</span>
     <span class="n">sources</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">ObservationSource</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="n">TRUE</span><span class="p">})</span>
     <span class="n">fidelity</span><span class="p">:</span> <span class="n">FidelityRef</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;quantity&quot;</span><span class="p">,</span> <span class="n">QuantityRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">quantity</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"quantity"</span><span class="p">,</span> <span class="n">QuantityRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">quantity</span><span class="p">))</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">sources</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sources</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;quantity sources must be an iterable&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"quantity sources must be an iterable"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">sources</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
             <span class="ow">not</span> <span class="n">OBSERVATION_SOURCES</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">source</span><span class="p">)</span> <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">sources</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;quantity sources must be registered observation sources&quot;</span>
+                <span class="s2">"quantity sources must be registered observation sources"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;sources&quot;</span><span class="p">,</span> <span class="n">sources</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"sources"</span><span class="p">,</span> <span class="n">sources</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span>
                 <span class="bp">self</span><span class="p">,</span>
-                <span class="s2">&quot;fidelity&quot;</span><span class="p">,</span>
-                <span class="n">_non_negative_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span><span class="p">,</span> <span class="s2">&quot;fidelity&quot;</span><span class="p">),</span>
+                <span class="s2">"fidelity"</span><span class="p">,</span>
+                <span class="n">_non_negative_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span><span class="p">,</span> <span class="s2">"fidelity"</span><span class="p">),</span>
             <span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FeedbackRequirement</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Feedback needed before a proposer can act on a proposal.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Feedback needed before a proposer can act on a proposal."""</span>
 
     <span class="n">quantities</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">QuantityRequirement</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">completion</span><span class="p">:</span> <span class="n">CompletionMode</span> <span class="o">=</span> <span class="n">COMPLETE_BATCH</span>
@@ -1066,16 +1066,16 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">quantities</span>
             <span class="p">)</span>
         <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;quantities must be an iterable&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"quantities must be an iterable"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">QuantityRequirement</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">quantities</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;quantities must contain QuantityRequirement values&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"quantities must contain QuantityRequirement values"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">COMPLETION_MODES</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">completion</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;unknown completion mode: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">completion</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;quantities&quot;</span><span class="p">,</span> <span class="n">quantities</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown completion mode: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">completion</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"quantities"</span><span class="p">,</span> <span class="n">quantities</span><span class="p">)</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ProposalRelations</span><span class="p">(</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_RelationStore</span><span class="p">]):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Immutable, column-oriented values for registered proposal relations.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Immutable, column-oriented values for registered proposal relations."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1086,27 +1086,27 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">relations</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">relations</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">relations</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;relations must be a mapping&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"relations must be a mapping"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">row_count</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">row_count</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="n">row_count</span><span class="p">,</span> <span class="s2">&quot;relation row_count&quot;</span><span class="p">)</span>
+            <span class="n">row_count</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="n">row_count</span><span class="p">,</span> <span class="s2">"relation row_count"</span><span class="p">)</span>
         <span class="n">stores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_RelationStore</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">inferred_row_count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">relations</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">kind</span> <span class="o">=</span> <span class="n">RELATION_KINDS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;unknown relation kind: </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown relation kind: </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
             <span class="n">payload</span><span class="p">,</span> <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normalize</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">inferred_row_count</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">inferred_row_count</span> <span class="o">=</span> <span class="n">rows</span>
             <span class="k">elif</span> <span class="n">rows</span> <span class="o">!=</span> <span class="n">inferred_row_count</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;relation columns must have the same row count&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"relation columns must have the same row count"</span><span class="p">)</span>
             <span class="n">stores</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">payload</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">row_count</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="ow">and</span> <span class="n">inferred_row_count</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="ow">and</span> <span class="n">row_count</span> <span class="o">!=</span> <span class="n">inferred_row_count</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;relation columns must have the same row count&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"relation columns must have the same row count"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_stores</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="n">stores</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_row_count</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">row_count</span> <span class="k">if</span> <span class="n">row_count</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">inferred_row_count</span> <span class="ow">or</span> <span class="mi">0</span>
@@ -1115,7 +1115,7 @@ window.runMermaid = runMermaid;</script>
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_normalize</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="n">RelationKind</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">_RelationStore</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">kind</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;relation </span><span class="si">{</span><span class="n">kind</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> must declare columns&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"relation </span><span class="si">{</span><span class="n">kind</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> must declare columns"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">kind</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
             <span class="n">values</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">kind</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">value</span><span class="p">}</span>
             <span class="n">single</span> <span class="o">=</span> <span class="kc">True</span>
@@ -1123,13 +1123,13 @@ window.runMermaid = runMermaid;</script>
             <span class="n">values</span> <span class="o">=</span> <span class="n">value</span>
             <span class="n">single</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;relation </span><span class="si">{</span><span class="n">kind</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> must provide its columns&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"relation </span><span class="si">{</span><span class="n">kind</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> must provide its columns"</span><span class="p">)</span>
         <span class="n">arrays</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">rows</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">kind</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">column</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">values</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;relation </span><span class="si">{</span><span class="n">kind</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is missing column </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"relation </span><span class="si">{</span><span class="n">kind</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is missing column </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span>
                 <span class="p">)</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">raw</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="p">])</span>
@@ -1140,7 +1140,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">expected_tail</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">column</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">raw</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;relation column </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> must contain rows&quot;</span>
+                    <span class="sa">f</span><span class="s2">"relation column </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> must contain rows"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="p">(</span>
                 <span class="n">raw</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
@@ -1156,31 +1156,31 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">normalized</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">column</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
                 <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">&quot;relation column </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has the wrong dtype&quot;</span>
+                        <span class="sa">f</span><span class="s2">"relation column </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has the wrong dtype"</span>
                     <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
             <span class="k">elif</span> <span class="n">kind</span><span class="o">.</span><span class="n">arity</span> <span class="o">==</span> <span class="n">MANY</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">expected_tail</span> <span class="ow">and</span> <span class="n">raw</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">:</span>
                 <span class="c1"># Fixed-width MANY remains a typed numeric array, not object.</span>
                 <span class="n">normalized</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">column</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;relation column </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has the wrong shape&quot;</span>
+                    <span class="sa">f</span><span class="s2">"relation column </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has the wrong shape"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">normalized</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">column</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
                 <span class="n">kind</span><span class="o">.</span><span class="n">arity</span> <span class="o">==</span> <span class="n">MANY</span> <span class="ow">and</span> <span class="n">normalized</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
             <span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;relation column </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has the wrong dtype&quot;</span>
+                    <span class="sa">f</span><span class="s2">"relation column </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has the wrong dtype"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">rows</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">rows</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">normalized</span><span class="p">)</span>
             <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">normalized</span><span class="p">)</span> <span class="o">!=</span> <span class="n">rows</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;relation columns must have the same row count&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"relation columns must have the same row count"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">normalized</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="nb">object</span> <span class="ow">and</span> <span class="n">kind</span><span class="o">.</span><span class="n">arity</span> <span class="o">!=</span> <span class="n">MANY</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;object relation columns are only allowed for MANY&quot;</span>
+                    <span class="s2">"object relation columns are only allowed for MANY"</span>
                 <span class="p">)</span>
             <span class="n">normalized</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
-                <span class="n">normalized</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">normalized</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">&quot;C&quot;</span>
+                <span class="n">normalized</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">normalized</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">"C"</span>
             <span class="p">)</span>
             <span class="c1"># Object dtype is reserved for variable-length MANY payloads.</span>
             <span class="c1"># The outer row store remains vectorized; fixed-width columns take</span>
@@ -1203,23 +1203,23 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">row_count</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the number of candidate rows represented by the relations.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the number of candidate rows represented by the relations."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_row_count</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">items</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemsView</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_RelationStore</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the immutable relation mapping items.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the immutable relation mapping items."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stores</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">columns</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_RelationStore</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the read-only relation column mapping.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the read-only relation column mapping."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stores</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">take</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">indices</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProposalRelations</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Select rows and let every registered kind reindex its payload.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Select rows and let every registered kind reindex its payload."""</span>
         <span class="n">selected</span> <span class="o">=</span> <span class="n">_normalize_indices</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_row_count</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">selected</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">selected</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_row_count</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;relation index is outside the row range&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"relation index is outside the row range"</span><span class="p">)</span>
         <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">payload</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stores</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">kind</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">RelationKind</span><span class="p">,</span> <span class="n">RELATION_KINDS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
@@ -1238,7 +1238,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.contracts.ProposalBatch.html#saealib.core.contracts.ProposalBatch">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ProposalBatch</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A candidate population plus its relations and feedback requirement.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A candidate population plus its relations and feedback requirement."""</span>
 
     <span class="n">proposal_id</span><span class="p">:</span> <span class="n">ProposalId</span>
     <span class="n">candidates</span><span class="p">:</span> <span class="n">CandidatePopulation</span>
@@ -1249,31 +1249,31 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">proposal_id</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">proposal_id</span><span class="p">,</span> <span class="s2">&quot;proposal_id&quot;</span><span class="p">)</span>
+        <span class="n">proposal_id</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">proposal_id</span><span class="p">,</span> <span class="s2">"proposal_id"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">candidates</span><span class="p">,</span> <span class="n">CandidatePopulation</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;candidates must provide __len__ and extract&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"candidates must provide __len__ and extract"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">relations</span><span class="p">,</span> <span class="n">ProposalRelations</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;relations must be ProposalRelations&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"relations must be ProposalRelations"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">requirements</span><span class="p">,</span> <span class="n">FeedbackRequirement</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;requirements must be FeedbackRequirement&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"requirements must be FeedbackRequirement"</span><span class="p">)</span>
         <span class="n">relations</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">relations</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">relations</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">relations</span><span class="o">.</span><span class="n">row_count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">relations</span> <span class="o">=</span> <span class="n">ProposalRelations</span><span class="p">({},</span> <span class="n">row_count</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">candidates</span><span class="p">))</span>
-            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;relations&quot;</span><span class="p">,</span> <span class="n">relations</span><span class="p">)</span>
+            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"relations"</span><span class="p">,</span> <span class="n">relations</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">candidates</span><span class="p">)</span> <span class="o">!=</span> <span class="n">relations</span><span class="o">.</span><span class="n">row_count</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;candidate and relation row counts must match&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"candidate and relation row counts must match"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;metadata must be a mapping&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;proposal_id&quot;</span><span class="p">,</span> <span class="n">proposal_id</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;metadata&quot;</span><span class="p">,</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">)))</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"metadata must be a mapping"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"proposal_id"</span><span class="p">,</span> <span class="n">proposal_id</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"metadata"</span><span class="p">,</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">)))</span>
 
 <div class="viewcode-block" id="ProposalBatch.from_allocator">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.contracts.ProposalBatch.html#saealib.core.contracts.ProposalBatch.from_allocator">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_allocator</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">allocator</span><span class="p">:</span> <span class="n">IDAllocator</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProposalBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Allocate the proposal id explicitly from an existing allocator.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Allocate the proposal id explicitly from an existing allocator."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">allocator</span><span class="p">,</span> <span class="n">IDAllocator</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;allocator must be an IDAllocator&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"allocator must be an IDAllocator"</span><span class="p">)</span>
         <span class="n">allocated</span> <span class="o">=</span> <span class="n">allocator</span><span class="o">.</span><span class="n">allocate</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">proposal_id</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">allocated</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
@@ -1281,7 +1281,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ProposalBatch.take">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.contracts.ProposalBatch.html#saealib.core.contracts.ProposalBatch.take">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">take</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">indices</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProposalBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Take the same candidate rows and relation rows together.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Take the same candidate rows and relation rows together."""</span>
         <span class="n">selected</span> <span class="o">=</span> <span class="n">_normalize_indices</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">candidates</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">ProposalBatch</span><span class="p">(</span>
             <span class="n">proposal_id</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">proposal_id</span><span class="p">,</span>
@@ -1300,9 +1300,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">raw</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">indices</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">raw</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">raw</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">raw</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">raw</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">&quot;iu&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">raw</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">raw</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">"iu"</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;relation indices must be a one-dimensional integer array&quot;</span>
+            <span class="s2">"relation indices must be a one-dimensional integer array"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">raw</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </pre></div>
@@ -1355,7 +1355,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

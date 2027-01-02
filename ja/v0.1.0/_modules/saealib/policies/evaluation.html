@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,13 +995,13 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluationPlan.html#saealib.EvaluationPlan">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationPlan</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Composable evaluation work returned by a planner.</span>
+<span class="w">    </span><span class="sd">"""Composable evaluation work returned by a planner.</span>
 
 <span class="sd">    A plan can contain one request (the ordinary fast path) or several</span>
 <span class="sd">    requests such as replicates.  ``continuation`` is an opaque, serializable</span>
 <span class="sd">    workflow descriptor for promotion/racing decisions; execution remains the</span>
 <span class="sd">    evaluator/scheduler responsibility.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">requests</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">EvaluationRequest</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">completion_rule</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1009,50 +1009,50 @@ window.runMermaid = runMermaid;</script>
     <span class="n">artifacts</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate and own the request tuple and artifact mapping.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Validate and own the request tuple and artifact mapping."""</span>
         <span class="n">requests</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">requests</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">requests</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;an evaluation plan must contain a request&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"an evaluation plan must contain a request"</span><span class="p">)</span>
         <span class="n">request_ids</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">requests</span><span class="p">]</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">request_ids</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">request_ids</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;an evaluation plan contains duplicate request IDs&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;requests&quot;</span><span class="p">,</span> <span class="n">requests</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;artifacts&quot;</span><span class="p">,</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">artifacts</span><span class="p">)))</span></div>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"an evaluation plan contains duplicate request IDs"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"requests"</span><span class="p">,</span> <span class="n">requests</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"artifacts"</span><span class="p">,</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">artifacts</span><span class="p">)))</span></div>
 
 
 
 <div class="viewcode-block" id="EvaluationPlanner">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluationPlanner.html#saealib.EvaluationPlanner">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationPlanner</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Public contract for planners that may produce multiple requests.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Public contract for planners that may produce multiple requests."""</span>
 
 <div class="viewcode-block" id="EvaluationPlanner.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluationPlanner.html#saealib.EvaluationPlanner.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the evaluation-planner family contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the evaluation-planner family contract."""</span>
         <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
+                <span class="s2">"evaluation_planner"</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;candidates&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"candidates"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;Population&quot;</span><span class="p">),</span>
+                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"Population"</span><span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
                         <span class="p">),</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;acquisition&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"acquisition"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;RowPredicate&quot;</span><span class="p">),</span>
+                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"RowPredicate"</span><span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
                             <span class="n">optional</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
                     <span class="n">outputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;evaluation_requests&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"evaluation_requests"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">OUTPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;EvaluationRequestBatch&quot;</span><span class="p">),</span>
+                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"EvaluationRequestBatch"</span><span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
@@ -1070,7 +1070,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">acquisition</span><span class="p">:</span> <span class="n">AcquisitionResult</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationPlan</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return composable evaluation work.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return composable evaluation work."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1080,10 +1080,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">acquisition</span><span class="p">:</span> <span class="n">AcquisitionResult</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sanitize_nonfinite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">acquisition</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">acquisition</span><span class="o">.</span><span class="n">scores</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;an acquisition score array is required&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"an acquisition score array is required"</span><span class="p">)</span>
     <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">acquisition</span><span class="o">.</span><span class="n">scores</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">scores</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">n</span><span class="p">,)</span> <span class="ow">or</span> <span class="n">scores</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;acquisition scores must be float64 with shape (n,)&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"acquisition scores must be float64 with shape (n,)"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">scores</span><span class="p">))</span> <span class="ow">and</span> <span class="n">sanitize_nonfinite</span><span class="p">:</span>
         <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">scores</span><span class="p">[</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">scores</span><span class="p">)]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span><span class="o">.</span><span class="n">min</span>
@@ -1091,26 +1091,26 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">select_top_k</span><span class="p">(</span><span class="n">scores</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return stable descending top-k indices.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return stable descending top-k indices."""</span>
     <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">scores</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">scores</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;scores must be a float64 vector&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"scores must be a float64 vector"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">scores</span><span class="p">)):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;acquisition scores must be finite&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"acquisition scores must be finite"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;k must be an integer&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"k must be an integer"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">k</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">scores</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;k must be within the score vector&quot;</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="n">scores</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)[:</span><span class="n">k</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"k must be within the score vector"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="n">scores</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)[:</span><span class="n">k</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">select_ratio</span><span class="p">(</span><span class="n">scores</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">ratio</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return stable descending indices for the ratio-selected prefix.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return stable descending indices for the ratio-selected prefix."""</span>
     <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">scores</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">scores</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;scores must be a float64 vector&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"scores must be a float64 vector"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">&gt;</span> <span class="mf">1.0</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;ratio must be finite and in [0, 1]&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"ratio must be finite and in [0, 1]"</span><span class="p">)</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">ratio</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">scores</span><span class="p">)))</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span> <span class="k">else</span> <span class="mi">0</span>
     <span class="k">return</span> <span class="n">select_top_k</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
 
@@ -1120,24 +1120,24 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_request</span><span class="p">(</span>
         <span class="n">candidates</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">indices</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationRequest</span><span class="p">:</span>
-        <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
             <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">current</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
             <span class="n">missing</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">current</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">missing</span><span class="p">):</span>
                 <span class="n">ids</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">candidate_id_allocator</span><span class="o">.</span><span class="n">allocate</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">missing</span><span class="p">))</span>
                 <span class="n">candidates</span><span class="o">.</span><span class="n">_assign_ids</span><span class="p">(</span><span class="n">missing</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
-        <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
             <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
-                <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)[</span><span class="n">indices</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span>
+                <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)[</span><span class="n">indices</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">ids</span><span class="p">))</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">ids</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;candidate IDs must be unique and assigned&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"candidate IDs must be unique and assigned"</span><span class="p">)</span>
         <span class="n">request_id</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">request_id_allocator</span><span class="o">.</span><span class="n">allocate</span><span class="p">(</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">genomes</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="s2">&quot;genomes&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">genomes</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="s2">"genomes"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">genomes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">payload</span> <span class="o">=</span> <span class="n">genomes</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="n">indices</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -1148,13 +1148,13 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">payload</span> <span class="o">=</span> <span class="n">DenseVectorBatch</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">x</span><span class="p">)[</span><span class="n">indices</span><span class="p">])</span>
             <span class="k">except</span> <span class="ne">AttributeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;candidates must provide genomes or a legacy x array&quot;</span>
+                    <span class="s2">"candidates must provide genomes or a legacy x array"</span>
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">return</span> <span class="n">EvaluationRequest</span><span class="p">(</span>
             <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="n">request_id</span><span class="p">),</span>
             <span class="n">ids</span><span class="p">,</span>
             <span class="n">payload</span><span class="p">,</span>
-            <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;row_indices&quot;</span><span class="p">:</span> <span class="n">indices</span><span class="o">.</span><span class="n">tolist</span><span class="p">()},</span>
+            <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">"row_indices"</span><span class="p">:</span> <span class="n">indices</span><span class="o">.</span><span class="n">tolist</span><span class="p">()},</span>
         <span class="p">)</span>
 
 
@@ -1162,12 +1162,12 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluateAll.html#saealib.EvaluateAll">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluateAll</span><span class="p">(</span><span class="n">_RequestPlanner</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluate every candidate.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Evaluate every candidate."""</span>
 
 <div class="viewcode-block" id="EvaluateAll.plan">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluateAll.html#saealib.EvaluateAll.plan">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">acquisition</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a request containing every candidate.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build a request containing every candidate."""</span>
         <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">_request</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">ctx</span><span class="p">),))</span></div>
 </div>
@@ -1178,7 +1178,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TopKEvaluation.html#saealib.TopKEvaluation">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">TopKEvaluation</span><span class="p">(</span><span class="n">_RequestPlanner</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluate the stable top-k acquisition scores.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Evaluate the stable top-k acquisition scores."""</span>
 
 <div class="viewcode-block" id="TopKEvaluation.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TopKEvaluation.html#saealib.TopKEvaluation.__init__">[ドキュメント]</a>
@@ -1190,7 +1190,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="TopKEvaluation.plan">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TopKEvaluation.html#saealib.TopKEvaluation.plan">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">acquisition</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a request for the selected prefix.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build a request for the selected prefix."""</span>
         <span class="n">indices</span> <span class="o">=</span> <span class="n">select_top_k</span><span class="p">(</span>
             <span class="n">_scores</span><span class="p">(</span>
                 <span class="n">acquisition</span><span class="p">,</span>
@@ -1208,7 +1208,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RatioEvaluation.html#saealib.RatioEvaluation">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RatioEvaluation</span><span class="p">(</span><span class="n">_RequestPlanner</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluate the stable prefix selected by a ratio.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Evaluate the stable prefix selected by a ratio."""</span>
 
 <div class="viewcode-block" id="RatioEvaluation.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RatioEvaluation.html#saealib.RatioEvaluation.__init__">[ドキュメント]</a>
@@ -1220,7 +1220,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="RatioEvaluation.plan">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RatioEvaluation.html#saealib.RatioEvaluation.plan">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">acquisition</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a request for the ratio-selected prefix.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build a request for the ratio-selected prefix."""</span>
         <span class="n">scores</span> <span class="o">=</span> <span class="n">_scores</span><span class="p">(</span>
             <span class="n">acquisition</span><span class="p">,</span>
             <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">),</span>
@@ -1236,7 +1236,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RepeatedEvaluation.html#saealib.RepeatedEvaluation">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RepeatedEvaluation</span><span class="p">(</span><span class="n">_RequestPlanner</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Request candidates with an explicit replicate number.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Request candidates with an explicit replicate number."""</span>
 
 <div class="viewcode-block" id="RepeatedEvaluation.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RepeatedEvaluation.html#saealib.RepeatedEvaluation.__init__">[ドキュメント]</a>
@@ -1246,14 +1246,14 @@ window.runMermaid = runMermaid;</script>
             <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">replicates</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
             <span class="ow">or</span> <span class="n">replicates</span> <span class="o">&lt;</span> <span class="mi">1</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;replicates must be a positive integer&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"replicates must be a positive integer"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">replicates</span> <span class="o">=</span> <span class="n">replicates</span></div>
 
 
 <div class="viewcode-block" id="RepeatedEvaluation.plan">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RepeatedEvaluation.html#saealib.RepeatedEvaluation.plan">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">acquisition</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build one request per replicate.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build one request per replicate."""</span>
         <span class="n">requests</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan_replicates</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
         <span class="n">plan_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">requests</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">request_id</span><span class="p">)</span>
         <span class="n">requests</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
@@ -1262,21 +1262,21 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
                 <span class="n">request</span><span class="o">.</span><span class="n">payload</span><span class="p">,</span>
                 <span class="n">request</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span>
-                <span class="p">{</span><span class="o">**</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span> <span class="s2">&quot;plan_id&quot;</span><span class="p">:</span> <span class="n">plan_id</span><span class="p">},</span>
+                <span class="p">{</span><span class="o">**</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span> <span class="s2">"plan_id"</span><span class="p">:</span> <span class="n">plan_id</span><span class="p">},</span>
             <span class="p">)</span>
             <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">requests</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="p">(</span>
             <span class="n">requests</span><span class="p">,</span>
-            <span class="n">completion_rule</span><span class="o">=</span><span class="s2">&quot;all_requests_completed&quot;</span><span class="p">,</span>
-            <span class="n">artifacts</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;replicates&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">replicates</span><span class="p">},</span>
+            <span class="n">completion_rule</span><span class="o">=</span><span class="s2">"all_requests_completed"</span><span class="p">,</span>
+            <span class="n">artifacts</span><span class="o">=</span><span class="p">{</span><span class="s2">"replicates"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">replicates</span><span class="p">},</span>
         <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="RepeatedEvaluation.plan_replicates">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RepeatedEvaluation.html#saealib.RepeatedEvaluation.plan_replicates">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan_replicates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build one request per replicate for the same candidate IDs.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build one request per replicate for the same candidate IDs."""</span>
         <span class="n">first</span> <span class="o">=</span> <span class="n">EvaluateAll</span><span class="p">()</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span><span class="o">.</span><span class="n">requests</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">requests</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">replicate</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">replicates</span><span class="p">):</span>
@@ -1289,7 +1289,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">first</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
                     <span class="n">first</span><span class="o">.</span><span class="n">payload</span><span class="p">,</span>
                     <span class="n">first</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span>
-                    <span class="p">{</span><span class="o">**</span><span class="n">first</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span> <span class="s2">&quot;replicate&quot;</span><span class="p">:</span> <span class="n">replicate</span><span class="p">},</span>
+                    <span class="p">{</span><span class="o">**</span><span class="n">first</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span> <span class="s2">"replicate"</span><span class="p">:</span> <span class="n">replicate</span><span class="p">},</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">requests</span><span class="p">)</span></div>
@@ -1301,7 +1301,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ReplicateSummary.html#saealib.ReplicateSummary">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ReplicateSummary</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Aggregated observations for one candidate batch.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Aggregated observations for one candidate batch."""</span>
 
     <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">mean</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
@@ -1309,29 +1309,29 @@ window.runMermaid = runMermaid;</script>
     <span class="n">count</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Own arrays and validate aggregate shapes.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Own arrays and validate aggregate shapes."""</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">mean</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">std</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">std</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">count</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">count</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">mean</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">std</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">mean</span><span class="o">.</span><span class="n">shape</span> <span class="ow">or</span> <span class="n">count</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">),):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;replicate summary shapes are inconsistent&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;candidate_ids&quot;</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;mean&quot;</span><span class="p">,</span> <span class="n">mean</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;std&quot;</span><span class="p">,</span> <span class="n">std</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;count&quot;</span><span class="p">,</span> <span class="n">count</span><span class="p">)</span></div>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"replicate summary shapes are inconsistent"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"candidate_ids"</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">,</span> <span class="n">mean</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"std"</span><span class="p">,</span> <span class="n">std</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"count"</span><span class="p">,</span> <span class="n">count</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="aggregate_replicates">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.aggregate_replicates.html#saealib.aggregate_replicates">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">aggregate_replicates</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">observations</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ReplicateSummary</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Aggregate repeated objective observations by stable candidate ID.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Aggregate repeated objective observations by stable candidate ID."""</span>
     <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">observations</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">3</span> <span class="ow">or</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;observations must have shape (replicate, candidate, objective)&quot;</span>
+            <span class="s2">"observations must have shape (replicate, candidate, objective)"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">ReplicateSummary</span><span class="p">(</span>
         <span class="n">ids</span><span class="p">,</span>
@@ -1347,7 +1347,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">updates_by_request</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">EvaluationUpdate</span><span class="p">]],</span>
     <span class="n">final_update</span><span class="p">:</span> <span class="n">EvaluationUpdate</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationUpdate</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Aggregate a completed repeated plan for the standard lifecycle.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Aggregate a completed repeated plan for the standard lifecycle."""</span>
     <span class="k">if</span> <span class="n">final_update</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">final_update</span>
     <span class="n">observations</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1402,12 +1402,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">updates_by_request</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">EvaluationUpdate</span><span class="p">]],</span>
     <span class="n">final_update</span><span class="p">:</span> <span class="n">EvaluationUpdate</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationUpdate</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Combine the latest result for each candidate in a multi-request plan.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Combine the latest result for each candidate in a multi-request plan."""</span>
     <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">ordered_requests</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
         <span class="nb">enumerate</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">),</span>
         <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span>
-            <span class="nb">float</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;fidelity&quot;</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)),</span>
+            <span class="nb">float</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fidelity"</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)),</span>
             <span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
         <span class="p">),</span>
     <span class="p">)</span>
@@ -1450,11 +1450,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">updates_by_request</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">EvaluationUpdate</span><span class="p">]],</span>
     <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationPlan</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Add the selected high-fidelity request to a promotion plan.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Add the selected high-fidelity request to a promotion plan."""</span>
     <span class="n">continuation</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">continuation</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">continuation</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">continuation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;kind&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">&quot;fidelity_promotion&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">continuation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"fidelity_promotion"</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
@@ -1465,9 +1465,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">low_update</span> <span class="o">=</span> <span class="n">update</span>
     <span class="k">if</span> <span class="n">low_update</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">low_update</span><span class="o">.</span><span class="n">result</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="n">count</span> <span class="o">=</span> <span class="n">continuation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;promotion_count&quot;</span><span class="p">)</span>
+    <span class="n">count</span> <span class="o">=</span> <span class="n">continuation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"promotion_count"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">count</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">fraction</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">continuation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;promotion_fraction&quot;</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">))</span>
+        <span class="n">fraction</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">continuation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"promotion_fraction"</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">))</span>
         <span class="n">count</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">low_update</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="o">*</span> <span class="n">fraction</span><span class="p">)))</span>
     <span class="n">count</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">count</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">low_update</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">count</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
@@ -1475,7 +1475,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">direction</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
     <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span>
         <span class="o">-</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">low_update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
-        <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">,</span>
+        <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">,</span>
     <span class="p">)[:</span><span class="n">count</span><span class="p">]</span>
     <span class="n">selected_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">low_update</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">[</span><span class="n">order</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="n">low_rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
@@ -1493,18 +1493,18 @@ window.runMermaid = runMermaid;</script>
         <span class="n">low_request</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span>
         <span class="p">{</span>
             <span class="o">**</span><span class="n">low_request</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
-            <span class="s2">&quot;fidelity&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">continuation</span><span class="p">[</span><span class="s2">&quot;next_fidelity&quot;</span><span class="p">]),</span>
-            <span class="s2">&quot;promotion_of&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">low_request</span><span class="o">.</span><span class="n">request_id</span><span class="p">),</span>
+            <span class="s2">"fidelity"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">continuation</span><span class="p">[</span><span class="s2">"next_fidelity"</span><span class="p">]),</span>
+            <span class="s2">"promotion_of"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">low_request</span><span class="o">.</span><span class="n">request_id</span><span class="p">),</span>
         <span class="p">},</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="p">(</span>
         <span class="p">(</span><span class="n">low_request</span><span class="p">,</span> <span class="n">high_request</span><span class="p">),</span>
-        <span class="n">completion_rule</span><span class="o">=</span><span class="s2">&quot;all_requests_completed&quot;</span><span class="p">,</span>
-        <span class="n">continuation</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;kind&quot;</span><span class="p">:</span> <span class="s2">&quot;fidelity_promotion_complete&quot;</span><span class="p">},</span>
+        <span class="n">completion_rule</span><span class="o">=</span><span class="s2">"all_requests_completed"</span><span class="p">,</span>
+        <span class="n">continuation</span><span class="o">=</span><span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"fidelity_promotion_complete"</span><span class="p">},</span>
         <span class="n">artifacts</span><span class="o">=</span><span class="p">{</span>
             <span class="o">**</span><span class="nb">dict</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">artifacts</span><span class="p">),</span>
-            <span class="s2">&quot;promoted_candidate_ids&quot;</span><span class="p">:</span> <span class="n">selected_ids</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
-            <span class="s2">&quot;promoted_request_id&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">high_request</span><span class="o">.</span><span class="n">request_id</span><span class="p">),</span>
+            <span class="s2">"promoted_candidate_ids"</span><span class="p">:</span> <span class="n">selected_ids</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
+            <span class="s2">"promoted_request_id"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">high_request</span><span class="o">.</span><span class="n">request_id</span><span class="p">),</span>
         <span class="p">},</span>
     <span class="p">)</span>
 
@@ -1513,23 +1513,23 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.FidelityEvaluation.html#saealib.FidelityEvaluation">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FidelityEvaluation</span><span class="p">(</span><span class="n">_RequestPlanner</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Attach an explicit fidelity level to an evaluation request.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Attach an explicit fidelity level to an evaluation request."""</span>
 
 <div class="viewcode-block" id="FidelityEvaluation.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.FidelityEvaluation.html#saealib.FidelityEvaluation.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fidelity</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">):</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fidelity</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fidelity</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="n">fidelity</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;fidelity must be a non-negative integer&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"fidelity must be a non-negative integer"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span> <span class="o">=</span> <span class="n">fidelity</span></div>
 
 
 <div class="viewcode-block" id="FidelityEvaluation.plan">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.FidelityEvaluation.html#saealib.FidelityEvaluation.plan">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">acquisition</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build one request and attach its fidelity level.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build one request and attach its fidelity level."""</span>
         <span class="n">request</span> <span class="o">=</span> <span class="n">EvaluateAll</span><span class="p">()</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">acquisition</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span><span class="o">.</span><span class="n">requests</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">metadata</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">)</span>
-        <span class="n">metadata</span><span class="p">[</span><span class="s2">&quot;fidelity&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span>
+        <span class="n">metadata</span><span class="p">[</span><span class="s2">"fidelity"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span>
         <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="p">(</span>
             <span class="p">(</span>
                 <span class="n">EvaluationRequest</span><span class="p">(</span>
@@ -1549,7 +1549,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.FidelityPromotion.html#saealib.FidelityPromotion">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FidelityPromotion</span><span class="p">(</span><span class="n">FidelityEvaluation</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Represent an explicit promotion from one fidelity level to another.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Represent an explicit promotion from one fidelity level to another."""</span>
 
 <div class="viewcode-block" id="FidelityPromotion.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.FidelityPromotion.html#saealib.FidelityPromotion.__init__">[ドキュメント]</a>
@@ -1567,15 +1567,15 @@ window.runMermaid = runMermaid;</script>
             <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">next_fidelity</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
             <span class="ow">or</span> <span class="n">next_fidelity</span> <span class="o">&lt;=</span> <span class="n">fidelity</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;next_fidelity must exceed fidelity&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"next_fidelity must exceed fidelity"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">promotion_count</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
             <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">promotion_count</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
             <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">promotion_count</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
             <span class="ow">or</span> <span class="n">promotion_count</span> <span class="o">&lt;</span> <span class="mi">1</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;promotion_count must be positive&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"promotion_count must be positive"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">promotion_fraction</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;</span> <span class="n">promotion_fraction</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;promotion_fraction must be in (0, 1]&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"promotion_fraction must be in (0, 1]"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">next_fidelity</span> <span class="o">=</span> <span class="n">next_fidelity</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">promotion_count</span> <span class="o">=</span> <span class="n">promotion_count</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">promotion_fraction</span> <span class="o">=</span> <span class="n">promotion_fraction</span></div>
@@ -1584,20 +1584,20 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="FidelityPromotion.plan">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.FidelityPromotion.html#saealib.FidelityPromotion.plan">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">acquisition</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a low-fidelity request with a standard continuation marker.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build a low-fidelity request with a standard continuation marker."""</span>
         <span class="n">plan</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">acquisition</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">next_fidelity</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">plan</span>
         <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="p">(</span>
             <span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">,</span>
-            <span class="n">completion_rule</span><span class="o">=</span><span class="s2">&quot;fidelity_promotion&quot;</span><span class="p">,</span>
+            <span class="n">completion_rule</span><span class="o">=</span><span class="s2">"fidelity_promotion"</span><span class="p">,</span>
             <span class="n">continuation</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;kind&quot;</span><span class="p">:</span> <span class="s2">&quot;fidelity_promotion&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;next_fidelity&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">next_fidelity</span><span class="p">,</span>
-                <span class="s2">&quot;promotion_count&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">promotion_count</span><span class="p">,</span>
-                <span class="s2">&quot;promotion_fraction&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">promotion_fraction</span><span class="p">,</span>
+                <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"fidelity_promotion"</span><span class="p">,</span>
+                <span class="s2">"next_fidelity"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">next_fidelity</span><span class="p">,</span>
+                <span class="s2">"promotion_count"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">promotion_count</span><span class="p">,</span>
+                <span class="s2">"promotion_fraction"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">promotion_fraction</span><span class="p">,</span>
             <span class="p">},</span>
-            <span class="n">artifacts</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;fidelity&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span><span class="p">},</span>
+            <span class="n">artifacts</span><span class="o">=</span><span class="p">{</span><span class="s2">"fidelity"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span><span class="p">},</span>
         <span class="p">)</span></div>
 </div>
 
@@ -1651,7 +1651,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

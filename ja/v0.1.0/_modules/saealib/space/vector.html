@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.space.vector のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;VectorSpace: search space for dense real-valued vectors.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""VectorSpace: search space for dense real-valued vectors."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -981,7 +981,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="k">pass</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;VectorSpace&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"VectorSpace"</span><span class="p">]</span>
 
 
 <span class="n">_CANONICAL_NAN</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">(</span><span class="mh">0x7FF8000000000000</span><span class="p">)</span>
@@ -1011,21 +1011,21 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;DenseNumericView requires DenseVectorBatch, got &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="s2">"DenseNumericView requires DenseVectorBatch, got "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="c1"># Returns the read-only array view which shares memory with the batch</span>
         <span class="k">return</span> <span class="n">genomes</span><span class="o">.</span><span class="n">array</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_VectorFeatureEncoder</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Lossless identity encoding for dense vector genomes.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Lossless identity encoding for dense vector genomes."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;FeatureEncoder requires DenseVectorBatch, got &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="s2">"FeatureEncoder requires DenseVectorBatch, got "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">genomes</span><span class="o">.</span><span class="n">array</span>
 
@@ -1034,28 +1034,28 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">clone</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GenomeBatch</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;CloneService requires DenseVectorBatch, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"CloneService requires DenseVectorBatch, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="c1"># Produce an independent copy of the array data</span>
         <span class="k">return</span> <span class="n">DenseVectorBatch</span><span class="p">(</span><span class="n">genomes</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">copy</span><span class="p">())</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_VectorGenomeCodec</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Checkpoint codec for dense vector genome batches.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Checkpoint codec for dense vector genome batches."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;GenomeCodec requires DenseVectorBatch, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"GenomeCodec requires DenseVectorBatch, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;array&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">genomes</span><span class="o">.</span><span class="n">array</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"array"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">genomes</span><span class="o">.</span><span class="n">array</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">decode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">GenomeBatch</span><span class="p">:</span>
-        <span class="n">array</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;array&quot;</span><span class="p">)</span>
+        <span class="n">array</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"array"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;dense GenomeCodec payload is missing its array&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"dense GenomeCodec payload is missing its array"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span> <span class="ow">or</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;dense GenomeCodec payload has invalid array&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"dense GenomeCodec payload has invalid array"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">DenseVectorBatch</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
 
 
@@ -1065,7 +1065,7 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">batch1</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;DistanceService requires DenseVectorBatch for batch1&quot;</span>
+                <span class="s2">"DistanceService requires DenseVectorBatch for batch1"</span>
             <span class="p">)</span>
         <span class="n">x1</span> <span class="o">=</span> <span class="n">batch1</span><span class="o">.</span><span class="n">array</span>
         <span class="k">if</span> <span class="n">batch2</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1073,13 +1073,13 @@ window.runMermaid = runMermaid;</script>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">batch2</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;DistanceService requires DenseVectorBatch for batch2&quot;</span>
+                    <span class="s2">"DistanceService requires DenseVectorBatch for batch2"</span>
                 <span class="p">)</span>
             <span class="n">x2</span> <span class="o">=</span> <span class="n">batch2</span><span class="o">.</span><span class="n">array</span>
 
         <span class="k">if</span> <span class="n">x1</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">x2</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Dimension mismatch in DistanceService: </span><span class="si">{</span><span class="n">x1</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> vs </span><span class="si">{</span><span class="n">x2</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"Dimension mismatch in DistanceService: </span><span class="si">{</span><span class="n">x1</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> vs </span><span class="si">{</span><span class="n">x2</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
 
         <span class="n">diff</span> <span class="o">=</span> <span class="n">x1</span><span class="p">[:,</span> <span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:]</span> <span class="o">-</span> <span class="n">x2</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
@@ -1092,7 +1092,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">_VectorDistanceIndex</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;DistanceService received an invalid index&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"DistanceService received an invalid index"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">index</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
         <span class="n">query</span> <span class="o">=</span> <span class="p">(</span>
@@ -1111,8 +1111,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">fingerprint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Hashable</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;FingerprintService requires DenseVectorBatch, got &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="s2">"FingerprintService requires DenseVectorBatch, got "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="n">canonical</span> <span class="o">=</span> <span class="n">_canonical_rows</span><span class="p">(</span><span class="n">genomes</span><span class="o">.</span><span class="n">array</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">tobytes</span><span class="p">()</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">canonical</span><span class="p">)</span>
@@ -1122,14 +1122,14 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">add_to_index</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">_FingerprintIndex</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;FingerprintService received an invalid index&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"FingerprintService received an invalid index"</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">fingerprint</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">fingerprint</span><span class="p">(</span><span class="n">genomes</span><span class="p">):</span>
             <span class="n">index</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="nb">bytes</span><span class="p">,</span> <span class="n">fingerprint</span><span class="p">),</span> <span class="n">index</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
             <span class="n">index</span><span class="o">.</span><span class="n">size</span> <span class="o">+=</span> <span class="mi">1</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">find_matches</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">_FingerprintIndex</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;FingerprintService received an invalid index&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"FingerprintService received an invalid index"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
             <span class="p">[</span><span class="n">index</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">fingerprint</span><span class="p">(</span><span class="n">genomes</span><span class="p">)],</span>
             <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">,</span>
@@ -1144,8 +1144,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">find_duplicates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;EquivalenceService requires DenseVectorBatch, got &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="s2">"EquivalenceService requires DenseVectorBatch, got "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="n">arr</span> <span class="o">=</span> <span class="n">genomes</span><span class="o">.</span><span class="n">array</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">arr</span><span class="p">)</span>
@@ -1178,16 +1178,16 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_dense_array</span><span class="p">(</span><span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Vector service requires DenseVectorBatch&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Vector service requires DenseVectorBatch"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">genomes</span><span class="o">.</span><span class="n">array</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_VectorDistanceIndex</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Lazy cKDTree handle owned by the vector DistanceService.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Lazy cKDTree handle owned by the vector DistanceService."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">genomes</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Distance index genomes must be a 2-D array&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Distance index genomes must be a 2-D array"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">tree</span><span class="p">:</span> <span class="n">cKDTree</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_finite_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
@@ -1226,7 +1226,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="VectorSpace">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.space.VectorSpace.html#saealib.space.VectorSpace">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">VectorSpace</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A search space for continuous numeric vectors defined by variable bounds.</span>
+<span class="w">    </span><span class="sd">"""A search space for continuous numeric vectors defined by variable bounds.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1240,7 +1240,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Absolute tolerance for approximate equivalence matching (default: 1e-16).</span>
 <span class="sd">    rtol : float, optional</span>
 <span class="sd">        Relative tolerance for approximate equivalence matching (default: 0.0).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="VectorSpace.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.space.VectorSpace.html#saealib.space.VectorSpace.__init__">[ドキュメント]</a>
@@ -1254,20 +1254,20 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rtol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">dim</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;dim must be a positive integer, got </span><span class="si">{</span><span class="n">dim</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"dim must be a positive integer, got </span><span class="si">{</span><span class="n">dim</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
 
         <span class="n">lb_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
         <span class="n">ub_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ub</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">lb_arr</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">dim</span><span class="p">,)</span> <span class="ow">or</span> <span class="n">ub_arr</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">dim</span><span class="p">,):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;lb and ub must have shape (</span><span class="si">{</span><span class="n">dim</span><span class="si">}</span><span class="s2">,), got </span><span class="si">{</span><span class="n">lb_arr</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;and </span><span class="si">{</span><span class="n">ub_arr</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"lb and ub must have shape (</span><span class="si">{</span><span class="n">dim</span><span class="si">}</span><span class="s2">,), got </span><span class="si">{</span><span class="n">lb_arr</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"and </span><span class="si">{</span><span class="n">ub_arr</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">lb_arr</span> <span class="o">&gt;</span> <span class="n">ub_arr</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;Lower bound (lb) cannot be greater than upper bound (ub)&quot;</span>
+                <span class="s2">"Lower bound (lb) cannot be greater than upper bound (ub)"</span>
             <span class="p">)</span>
 
         <span class="n">lb_arr</span><span class="o">.</span><span class="n">setflags</span><span class="p">(</span><span class="n">write</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
@@ -1279,61 +1279,61 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span> <span class="o">=</span> <span class="n">rtol</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_representation</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span>
-            <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">,</span>
-            <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;dim&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">dim</span><span class="p">)),),</span>
+            <span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">,</span>
+            <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"dim"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">dim</span><span class="p">)),),</span>
         <span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_services</span> <span class="o">=</span> <span class="n">ServiceRegistry</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;SamplingService&quot;</span><span class="p">,</span> <span class="n">DerivedSamplingService</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;ValidationService&quot;</span><span class="p">,</span> <span class="n">DerivedValidationService</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"SamplingService"</span><span class="p">,</span> <span class="n">DerivedSamplingService</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"ValidationService"</span><span class="p">,</span> <span class="n">DerivedValidationService</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-            <span class="s2">&quot;BoundsService&quot;</span><span class="p">,</span> <span class="n">_VectorBoundsService</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_lb</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span><span class="p">)</span>
+            <span class="s2">"BoundsService"</span><span class="p">,</span> <span class="n">_VectorBoundsService</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_lb</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;DenseNumericView&quot;</span><span class="p">,</span> <span class="n">_VectorDenseNumericView</span><span class="p">())</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;FeatureEncoder&quot;</span><span class="p">,</span> <span class="n">_VectorFeatureEncoder</span><span class="p">())</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;GenomeCodec&quot;</span><span class="p">,</span> <span class="n">_VectorGenomeCodec</span><span class="p">())</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;CloneService&quot;</span><span class="p">,</span> <span class="n">_VectorCloneService</span><span class="p">())</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;DistanceService&quot;</span><span class="p">,</span> <span class="n">_VectorDistanceService</span><span class="p">())</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;FingerprintService&quot;</span><span class="p">,</span> <span class="n">_VectorFingerprintService</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"DenseNumericView"</span><span class="p">,</span> <span class="n">_VectorDenseNumericView</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"FeatureEncoder"</span><span class="p">,</span> <span class="n">_VectorFeatureEncoder</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"GenomeCodec"</span><span class="p">,</span> <span class="n">_VectorGenomeCodec</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"CloneService"</span><span class="p">,</span> <span class="n">_VectorCloneService</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"DistanceService"</span><span class="p">,</span> <span class="n">_VectorDistanceService</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"FingerprintService"</span><span class="p">,</span> <span class="n">_VectorFingerprintService</span><span class="p">())</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-            <span class="s2">&quot;EquivalenceService&quot;</span><span class="p">,</span>
+            <span class="s2">"EquivalenceService"</span><span class="p">,</span>
             <span class="n">_VectorEquivalenceService</span><span class="p">(</span><span class="n">atol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_atol</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span><span class="p">),</span>
         <span class="p">)</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">dim</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return space dimension.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return space dimension."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dim</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">lb</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return lower bounds array.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return lower bounds array."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lb</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ub</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return upper bounds array.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return upper bounds array."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">atol</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return absolute tolerance for equivalence matching.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return absolute tolerance for equivalence matching."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_atol</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">rtol</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return relative tolerance for equivalence matching.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return relative tolerance for equivalence matching."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">representation</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RepresentationSpec</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return RepresentationSpec of this vector space.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return RepresentationSpec of this vector space."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_representation</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">services</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ServiceRegistry</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return ServiceRegistry offered by this vector space.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return ServiceRegistry offered by this vector space."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_services</span>
 
 <div class="viewcode-block" id="VectorSpace.sample">
@@ -1341,9 +1341,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">sample</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DenseVectorBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Sample n random genomes uniformly within bounds.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Sample n random genomes uniformly within bounds."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;n must be a non-negative integer, got </span><span class="si">{</span><span class="n">n</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"n must be a non-negative integer, got </span><span class="si">{</span><span class="n">n</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">generator</span> <span class="o">=</span> <span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_lb</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dim</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">DenseVectorBatch</span><span class="p">(</span><span class="n">data</span><span class="p">)</span></div>
@@ -1352,18 +1352,18 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="VectorSpace.validate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.space.VectorSpace.html#saealib.space.VectorSpace.validate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Check if genomes batch is well-formed and within bounds.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Check if genomes batch is well-formed and within bounds."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;VectorSpace validation requires DenseVectorBatch, got &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="s2">"VectorSpace validation requires DenseVectorBatch, got "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
 
         <span class="n">arr</span> <span class="o">=</span> <span class="n">genomes</span><span class="o">.</span><span class="n">array</span>
         <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dim</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;VectorSpace dimension mismatch: expected &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_dim</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="s2">"VectorSpace dimension mismatch: expected "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_dim</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
 
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">arr</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
@@ -1375,7 +1375,7 @@ window.runMermaid = runMermaid;</script>
 
         <span class="n">valid</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">valid_mask_arr</span><span class="p">))</span>
         <span class="n">errors</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="p">()</span> <span class="k">if</span> <span class="n">valid</span> <span class="k">else</span> <span class="p">(</span><span class="s2">&quot;One or more genomes are out of bounds or non-finite&quot;</span><span class="p">,)</span>
+            <span class="p">()</span> <span class="k">if</span> <span class="n">valid</span> <span class="k">else</span> <span class="p">(</span><span class="s2">"One or more genomes are out of bounds or non-finite"</span><span class="p">,)</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">ValidationResult</span><span class="p">(</span>
             <span class="n">valid_mask</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">bool</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">valid_mask_arr</span><span class="p">),</span>
@@ -1433,7 +1433,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

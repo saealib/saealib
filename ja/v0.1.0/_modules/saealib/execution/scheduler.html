@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.execution.scheduler のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Asynchronous evaluation scheduling.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Asynchronous evaluation scheduling."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1036,12 +1036,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluationScheduler">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.AsyncEvaluationScheduler.html#saealib.execution.AsyncEvaluationScheduler">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">AsyncEvaluationScheduler</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Coordinate asynchronous requests and serialized state mutation.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Coordinate asynchronous requests and serialized state mutation."""</span>
 
 <div class="viewcode-block" id="AsyncEvaluationScheduler.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.AsyncEvaluationScheduler.html#saealib.execution.AsyncEvaluationScheduler.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the scheduler contract and its evaluator part.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the scheduler contract and its evaluator part."""</span>
         <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">PENDING_EVALUATIONS</span><span class="p">,</span>
             <span class="n">EVALUATIONS_OWNERS</span><span class="p">,</span>
@@ -1068,7 +1068,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">reads</span> <span class="o">+=</span> <span class="p">(</span><span class="n">POPULATIONS_MAIN</span><span class="p">,</span> <span class="n">RUNTIME_RNG</span><span class="p">)</span>
             <span class="n">writes</span> <span class="o">+=</span> <span class="p">(</span><span class="n">POPULATIONS_MAIN</span><span class="p">,</span> <span class="n">RUNTIME_RNG</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
-            <span class="n">parts</span><span class="o">=</span><span class="p">(</span><span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;evaluator&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">contract</span><span class="p">()),),</span>
+            <span class="n">parts</span><span class="o">=</span><span class="p">(</span><span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"evaluator"</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">contract</span><span class="p">()),),</span>
             <span class="n">state</span><span class="o">=</span><span class="n">StateContract</span><span class="p">(</span>
                 <span class="n">reads</span><span class="o">=</span><span class="n">reads</span><span class="p">,</span>
                 <span class="n">writes</span><span class="o">=</span><span class="n">writes</span><span class="p">,</span>
@@ -1093,19 +1093,19 @@ window.runMermaid = runMermaid;</script>
         <span class="n">callback_manager</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">max_pending</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">retry_limit</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;max_pending and retry_limit are invalid&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"max_pending and retry_limit are invalid"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">timeout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">timeout</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;timeout must be non-negative&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"timeout must be non-negative"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">max_reserved_fe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">max_reserved_fe</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;max_reserved_fe must be non-negative&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"max_reserved_fe must be non-negative"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">max_reserved_cost</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">max_reserved_cost</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;max_reserved_cost must be non-negative&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"max_reserved_cost must be non-negative"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">timeout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
             <span class="nb">type</span><span class="p">(</span><span class="n">evaluator</span><span class="p">)</span><span class="o">.</span><span class="n">cancel</span> <span class="ow">is</span> <span class="n">Evaluator</span><span class="o">.</span><span class="n">cancel</span>
             <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">evaluator</span><span class="p">)</span><span class="o">.</span><span class="n">detach</span> <span class="ow">is</span> <span class="n">Evaluator</span><span class="o">.</span><span class="n">detach</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;timeout requires an evaluator with cancellation or detach support&quot;</span>
+                <span class="s2">"timeout requires an evaluator with cancellation or detach support"</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span> <span class="o">=</span> <span class="n">evaluator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">max_pending</span> <span class="o">=</span> <span class="n">max_pending</span>
@@ -1126,9 +1126,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluationScheduler.enable_feedback_accumulator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.AsyncEvaluationScheduler.html#saealib.execution.AsyncEvaluationScheduler.enable_feedback_accumulator">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">enable_feedback_accumulator</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Enable delivery through a compiler-inserted accumulator.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Enable delivery through a compiler-inserted accumulator."""</span>
         <span class="n">consumer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_feedback_consumer</span><span class="p">()</span>
-        <span class="n">contract_factory</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">consumer</span><span class="p">,</span> <span class="s2">&quot;contract&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">contract_factory</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">consumer</span><span class="p">,</span> <span class="s2">"contract"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">contract</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">contract_factory</span><span class="p">()</span><span class="o">.</span><span class="n">lifecycle</span><span class="o">.</span><span class="n">feedback</span>
             <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">contract_factory</span><span class="p">)</span>
@@ -1146,21 +1146,21 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluationScheduler.pending_candidate_ids">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.AsyncEvaluationScheduler.html#saealib.execution.AsyncEvaluationScheduler.pending_candidate_ids">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">pending_candidate_ids</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return candidate IDs reserved by pending requests.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return candidate IDs reserved by pending requests."""</span>
         <span class="k">return</span> <span class="n">state</span><span class="o">.</span><span class="n">pending_candidate_ids</span></div>
 
 
 <div class="viewcode-block" id="AsyncEvaluationScheduler.reserved_fe">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.AsyncEvaluationScheduler.html#saealib.execution.AsyncEvaluationScheduler.reserved_fe">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">reserved_fe</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return reserved candidate count.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return reserved candidate count."""</span>
         <span class="k">return</span> <span class="n">state</span><span class="o">.</span><span class="n">reserved_fe</span></div>
 
 
 <div class="viewcode-block" id="AsyncEvaluationScheduler.reserved_cost">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.AsyncEvaluationScheduler.html#saealib.execution.AsyncEvaluationScheduler.reserved_cost">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">reserved_cost</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return reserved estimated cost.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return reserved estimated cost."""</span>
         <span class="k">return</span> <span class="n">state</span><span class="o">.</span><span class="n">reserved_cost</span></div>
 
 
@@ -1169,21 +1169,21 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">submit</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">requests</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">EvaluationRequest</span><span class="p">]</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OptimizationState</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Submit disjoint requests within capacity and budget limits.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Submit disjoint requests within capacity and budget limits."""</span>
         <span class="n">requests</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">requests</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">requests</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">supports_batch_rollback</span><span class="p">():</span>
             <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                <span class="s2">&quot;batch submission requires rollback-capable evaluator&quot;</span>
+                <span class="s2">"batch submission requires rollback-capable evaluator"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">offspring</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;asynchronous submission requires offspring&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"asynchronous submission requires offspring"</span><span class="p">)</span>
         <span class="n">existing</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">pending_candidate_ids</span><span class="p">(</span><span class="n">state</span><span class="p">)))</span>
-        <span class="n">plan_ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;plan_id&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">requests</span><span class="p">}</span>
+        <span class="n">plan_ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan_id"</span><span class="p">)</span> <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">requests</span><span class="p">}</span>
         <span class="n">allow_replicates</span> <span class="o">=</span> <span class="p">(</span>
             <span class="nb">bool</span><span class="p">(</span><span class="n">requests</span><span class="p">)</span>
             <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan_ids</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span>
             <span class="ow">and</span> <span class="kc">None</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">plan_ids</span>
-            <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="s2">&quot;replicate&quot;</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span> <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">requests</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="s2">"replicate"</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span> <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">requests</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">batch_candidates</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="n">reserved_fe</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reserved_fe</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
@@ -1199,49 +1199,49 @@ window.runMermaid = runMermaid;</script>
             <span class="n">request_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">request_id</span> <span class="ow">in</span> <span class="n">seen_requests</span> <span class="ow">or</span> <span class="n">request_id</span> <span class="ow">in</span> <span class="n">occupied_requests</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;request </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2"> is already pending&quot;</span>
+                    <span class="sa">f</span><span class="s2">"request </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2"> is already pending"</span>
                 <span class="p">)</span>
             <span class="n">seen_requests</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">request_id</span><span class="p">)</span>
             <span class="n">occupied_requests</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">request_id</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">requests</span><span class="p">)</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_pending</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;worker capacity would be exceeded&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"worker capacity would be exceeded"</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">requests</span><span class="p">:</span>
             <span class="n">request_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">)</span>
             <span class="n">candidate_ids</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">))</span>
             <span class="n">pending_same_plan</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
-                <span class="n">pending</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;plan_id&quot;</span><span class="p">)</span>
-                <span class="o">==</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;plan_id&quot;</span><span class="p">)</span>
-                <span class="ow">and</span> <span class="s2">&quot;replicate&quot;</span> <span class="ow">in</span> <span class="n">pending</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span>
-                <span class="ow">and</span> <span class="s2">&quot;replicate&quot;</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span>
+                <span class="n">pending</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan_id"</span><span class="p">)</span>
+                <span class="o">==</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan_id"</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="s2">"replicate"</span> <span class="ow">in</span> <span class="n">pending</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span>
+                <span class="ow">and</span> <span class="s2">"replicate"</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span>
                 <span class="k">for</span> <span class="n">pending</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">existing</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
-                <span class="n">pending_same_plan</span> <span class="ow">and</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;plan_id&quot;</span><span class="p">)</span> <span class="ow">in</span> <span class="n">plan_ids</span>
+                <span class="n">pending_same_plan</span> <span class="ow">and</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan_id"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">plan_ids</span>
             <span class="p">):</span>
                 <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                    <span class="s2">&quot;a candidate is pending in another request&quot;</span>
+                    <span class="s2">"a candidate is pending in another request"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">allow_replicates</span> <span class="ow">and</span> <span class="n">batch_candidates</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                    <span class="s2">&quot;a candidate is present in more than one request&quot;</span>
+                    <span class="s2">"a candidate is present in more than one request"</span>
                 <span class="p">)</span>
             <span class="n">estimated_cost</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
-                <span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;estimated_cost&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">))</span>
+                <span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"estimated_cost"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">))</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">estimated_cost</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">estimated_cost</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;estimated_cost must be finite and non-negative&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"estimated_cost must be finite and non-negative"</span><span class="p">)</span>
             <span class="k">if</span> <span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">max_reserved_fe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
                 <span class="ow">and</span> <span class="n">reserved_fe</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_reserved_fe</span>
             <span class="p">):</span>
                 <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                    <span class="s2">&quot;reserved evaluation budget would be exceeded&quot;</span>
+                    <span class="s2">"reserved evaluation budget would be exceeded"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">max_reserved_cost</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
                 <span class="ow">and</span> <span class="n">fsum</span><span class="p">((</span><span class="n">reserved_cost</span><span class="p">,</span> <span class="n">estimated_cost</span><span class="p">))</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_reserved_cost</span>
             <span class="p">):</span>
-                <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;reserved cost budget would be exceeded&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"reserved cost budget would be exceeded"</span><span class="p">)</span>
             <span class="n">plans</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">request</span><span class="p">,</span> <span class="n">estimated_cost</span><span class="p">))</span>
             <span class="n">batch_candidates</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">allow_replicates</span><span class="p">:</span>
@@ -1259,18 +1259,18 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">proposal_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get_state</span><span class="p">(</span><span class="n">PROPOSALS_CURRENT</span><span class="p">))</span>
                 <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
                     <span class="n">proposal_id</span> <span class="o">=</span> <span class="kc">None</span>
-                <span class="k">if</span> <span class="n">proposal_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">&quot;proposal_id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">proposal_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"proposal_id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">:</span>
                     <span class="n">request</span> <span class="o">=</span> <span class="n">EvaluationRequest</span><span class="p">(</span>
                         <span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span>
                         <span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
                         <span class="n">request</span><span class="o">.</span><span class="n">payload</span><span class="p">,</span>
                         <span class="n">request</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span>
-                        <span class="p">{</span><span class="o">**</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span> <span class="s2">&quot;proposal_id&quot;</span><span class="p">:</span> <span class="n">proposal_id</span><span class="p">},</span>
+                        <span class="p">{</span><span class="o">**</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span> <span class="s2">"proposal_id"</span><span class="p">:</span> <span class="n">proposal_id</span><span class="p">},</span>
                     <span class="p">)</span>
                 <span class="n">handle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span>
                 <span class="n">started</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">request_id</span><span class="p">,</span> <span class="n">handle</span><span class="p">))</span>
                 <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
-                    <span class="s2">&quot;Evaluation submitted: request_id=</span><span class="si">%s</span><span class="s2"> candidates=</span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span>
+                    <span class="s2">"Evaluation submitted: request_id=</span><span class="si">%s</span><span class="s2"> candidates=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
                     <span class="n">request_id</span><span class="p">,</span>
                     <span class="nb">len</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">),</span>
                 <span class="p">)</span>
@@ -1302,8 +1302,8 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">pending_evaluations</span><span class="o">=</span><span class="n">pending_map</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="k">raise</span> <span class="n">EvaluationSubmissionError</span><span class="p">(</span>
-                    <span class="s2">&quot;submission failed and started handles cannot be cleaned up: &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">cleanup_failed</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                    <span class="s2">"submission failed and started handles cannot be cleaned up: "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cleanup_failed</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                     <span class="n">partial</span><span class="p">,</span>
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
             <span class="k">raise</span>
@@ -1326,23 +1326,23 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluationScheduler.cancel">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.AsyncEvaluationScheduler.html#saealib.execution.AsyncEvaluationScheduler.cancel">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">cancel</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">request_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OptimizationState</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Cancel a pending request and commit its terminal update.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Cancel a pending request and commit its terminal update."""</span>
         <span class="n">pending</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">request_id</span><span class="p">)</span>
         <span class="n">handle</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">evaluation_handles</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">request_id</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">pending</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">handle</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;request </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2"> is not pending&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"request </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2"> is not pending"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">cancel</span><span class="p">(</span><span class="n">handle</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;request </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2"> cannot be cancelled&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"request </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2"> cannot be cancelled"</span><span class="p">)</span>
         <span class="n">update</span> <span class="o">=</span> <span class="n">EvaluationUpdate</span><span class="p">(</span>
             <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="n">request_id</span><span class="p">),</span>
             <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">CANCELLED</span><span class="p">,</span>
             <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
-            <span class="n">error</span><span class="o">=</span><span class="n">EvaluationErrorInfo</span><span class="p">(</span><span class="s2">&quot;Cancelled&quot;</span><span class="p">,</span> <span class="s2">&quot;evaluation cancelled&quot;</span><span class="p">),</span>
+            <span class="n">error</span><span class="o">=</span><span class="n">EvaluationErrorInfo</span><span class="p">(</span><span class="s2">"Cancelled"</span><span class="p">,</span> <span class="s2">"evaluation cancelled"</span><span class="p">),</span>
             <span class="n">sequence</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">last_delivered_sequence</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">handle</span><span class="o">.</span><span class="n">_delivered_sequence</span> <span class="o">=</span> <span class="n">update</span><span class="o">.</span><span class="n">sequence</span>
         <span class="n">current</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_commit_update</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">pending</span><span class="p">,</span> <span class="n">handle</span><span class="p">,</span> <span class="n">update</span><span class="p">)</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Evaluation cancelled: request_id=</span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">request_id</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Evaluation cancelled: request_id=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">request_id</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">current</span></div>
 
 
@@ -1351,7 +1351,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">poll</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">wait</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OptimizationState</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Collect completed work and commit updates serially.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Collect completed work and commit updates serially."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">poll_result</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">wait</span><span class="o">=</span><span class="n">wait</span><span class="p">)</span><span class="o">.</span><span class="n">state</span></div>
 
 
@@ -1360,7 +1360,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">poll_result</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">wait</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PollResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Collect completed work and report whether this call made progress.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Collect completed work and report whether this call made progress."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">state</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">PollResult</span><span class="p">(</span><span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span> <span class="n">progressed</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">pending</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
@@ -1373,7 +1373,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">fatal</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">_</span><span class="p">,</span> <span class="n">fatal_state</span> <span class="o">=</span> <span class="n">fatal</span>
             <span class="k">raise</span> <span class="n">EvaluationFatalError</span><span class="p">(</span>
-                <span class="s2">&quot;async update has a persistent fatal state&quot;</span><span class="p">,</span> <span class="n">fatal_state</span>
+                <span class="s2">"async update has a persistent fatal state"</span><span class="p">,</span> <span class="n">fatal_state</span>
             <span class="p">)</span>
         <span class="n">current</span> <span class="o">=</span> <span class="n">state</span>
         <span class="n">progressed</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1391,17 +1391,17 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">cancelled</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">cancel</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span>
                     <span class="n">detached</span> <span class="o">=</span> <span class="kc">False</span> <span class="k">if</span> <span class="n">cancelled</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">detach</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span>
                     <span class="n">recovery</span> <span class="o">=</span> <span class="p">(</span>
-                        <span class="s2">&quot;cancel&quot;</span> <span class="k">if</span> <span class="n">cancelled</span> <span class="k">else</span> <span class="s2">&quot;detach&quot;</span> <span class="k">if</span> <span class="n">detached</span> <span class="k">else</span> <span class="s2">&quot;none&quot;</span>
+                        <span class="s2">"cancel"</span> <span class="k">if</span> <span class="n">cancelled</span> <span class="k">else</span> <span class="s2">"detach"</span> <span class="k">if</span> <span class="n">detached</span> <span class="k">else</span> <span class="s2">"none"</span>
                     <span class="p">)</span>
                     <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
-                        <span class="s2">&quot;Evaluation timed out: request_id=</span><span class="si">%s</span><span class="s2"> recovery=</span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span>
+                        <span class="s2">"Evaluation timed out: request_id=</span><span class="si">%s</span><span class="s2"> recovery=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
                         <span class="n">request_id</span><span class="p">,</span>
                         <span class="n">recovery</span><span class="p">,</span>
                     <span class="p">)</span>
                     <span class="k">if</span> <span class="ow">not</span> <span class="n">cancelled</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">detached</span><span class="p">:</span>
                         <span class="n">error</span> <span class="o">=</span> <span class="n">EvaluationErrorInfo</span><span class="p">(</span>
-                            <span class="s2">&quot;Timeout&quot;</span><span class="p">,</span>
-                            <span class="s2">&quot;evaluation timed out and backend cannot terminate&quot;</span><span class="p">,</span>
+                            <span class="s2">"Timeout"</span><span class="p">,</span>
+                            <span class="s2">"evaluation timed out and backend cannot terminate"</span><span class="p">,</span>
                         <span class="p">)</span>
                         <span class="n">pending_map</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="p">)</span>
                         <span class="n">pending_map</span><span class="p">[</span><span class="n">request_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">PendingEvaluation</span><span class="p">(</span>
@@ -1410,7 +1410,7 @@ window.runMermaid = runMermaid;</script>
                             <span class="n">pending</span><span class="o">.</span><span class="n">applied_candidate_ids</span><span class="p">,</span>
                             <span class="n">pending</span><span class="o">.</span><span class="n">last_delivered_sequence</span><span class="p">,</span>
                             <span class="n">pending</span><span class="o">.</span><span class="n">last_acknowledged_sequence</span><span class="p">,</span>
-                            <span class="p">{</span><span class="o">**</span><span class="n">pending</span><span class="o">.</span><span class="n">processing</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span> <span class="s2">&quot;timeout-fatal&quot;</span><span class="p">},</span>
+                            <span class="p">{</span><span class="o">**</span><span class="n">pending</span><span class="o">.</span><span class="n">processing</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span> <span class="s2">"timeout-fatal"</span><span class="p">},</span>
                             <span class="n">pending</span><span class="o">.</span><span class="n">buffered_updates</span><span class="p">,</span>
                             <span class="n">pending</span><span class="o">.</span><span class="n">reserved_cost</span><span class="p">,</span>
                             <span class="n">pending</span><span class="o">.</span><span class="n">retry_count</span><span class="p">,</span>
@@ -1421,8 +1421,8 @@ window.runMermaid = runMermaid;</script>
                             <span class="n">pending</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span>
                         <span class="p">)</span>
                         <span class="n">async_fatal</span> <span class="o">=</span> <span class="p">{</span>
-                            <span class="s2">&quot;request_id&quot;</span><span class="p">:</span> <span class="n">request_id</span><span class="p">,</span>
-                            <span class="s2">&quot;reason&quot;</span><span class="p">:</span> <span class="n">error</span><span class="o">.</span><span class="n">message</span><span class="p">,</span>
+                            <span class="s2">"request_id"</span><span class="p">:</span> <span class="n">request_id</span><span class="p">,</span>
+                            <span class="s2">"reason"</span><span class="p">:</span> <span class="n">error</span><span class="o">.</span><span class="n">message</span><span class="p">,</span>
                         <span class="p">}</span>
                         <span class="n">current</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
                             <span class="n">async_fatal</span><span class="o">=</span><span class="n">async_fatal</span><span class="p">,</span>
@@ -1435,13 +1435,13 @@ window.runMermaid = runMermaid;</script>
                         <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="n">request_id</span><span class="p">),</span>
                         <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">CANCELLED</span><span class="p">,</span>
                         <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
-                        <span class="n">error</span><span class="o">=</span><span class="n">EvaluationErrorInfo</span><span class="p">(</span><span class="s2">&quot;Timeout&quot;</span><span class="p">,</span> <span class="s2">&quot;evaluation timed out&quot;</span><span class="p">),</span>
+                        <span class="n">error</span><span class="o">=</span><span class="n">EvaluationErrorInfo</span><span class="p">(</span><span class="s2">"Timeout"</span><span class="p">,</span> <span class="s2">"evaluation timed out"</span><span class="p">),</span>
                         <span class="n">sequence</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">last_delivered_sequence</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
                     <span class="p">)</span>
                     <span class="n">handle</span><span class="o">.</span><span class="n">_delivered_sequence</span> <span class="o">=</span> <span class="n">update</span><span class="o">.</span><span class="n">sequence</span>
                     <span class="n">ready</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                         <span class="p">(</span>
-                            <span class="nb">getattr</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="s2">&quot;_completed_at&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">(),</span>
+                            <span class="nb">getattr</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="s2">"_completed_at"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">(),</span>
                             <span class="n">request_id</span><span class="p">,</span>
                             <span class="n">handle</span><span class="p">,</span>
                             <span class="n">update</span><span class="p">,</span>
@@ -1451,14 +1451,14 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">updates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">wait</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
                 <span class="k">for</span> <span class="n">update</span> <span class="ow">in</span> <span class="n">updates</span><span class="p">:</span>
                     <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
-                        <span class="s2">&quot;Evaluation collected: request_id=</span><span class="si">%s</span><span class="s2"> status=</span><span class="si">%s</span><span class="s2"> sequence=</span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span>
+                        <span class="s2">"Evaluation collected: request_id=</span><span class="si">%s</span><span class="s2"> status=</span><span class="si">%s</span><span class="s2"> sequence=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
                         <span class="n">request_id</span><span class="p">,</span>
                         <span class="n">update</span><span class="o">.</span><span class="n">status</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
                         <span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span>
                     <span class="p">)</span>
                     <span class="n">ready</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                         <span class="p">(</span>
-                            <span class="nb">getattr</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="s2">&quot;_completed_at&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">(),</span>
+                            <span class="nb">getattr</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="s2">"_completed_at"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">(),</span>
                             <span class="n">request_id</span><span class="p">,</span>
                             <span class="n">handle</span><span class="p">,</span>
                             <span class="n">update</span><span class="p">,</span>
@@ -1487,12 +1487,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluationScheduler.checkpoint">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.AsyncEvaluationScheduler.html#saealib.execution.AsyncEvaluationScheduler.checkpoint">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">checkpoint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Save pending state only when the evaluator can reattach it.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Save pending state only when the evaluator can reattach it."""</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
             <span class="n">pending</span><span class="o">.</span><span class="n">fatal_error</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">can_reattach</span><span class="p">(</span><span class="n">pending</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">pending</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">CheckpointError</span><span class="p">(</span><span class="s2">&quot;evaluator cannot reattach asynchronous pending work&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">CheckpointError</span><span class="p">(</span><span class="s2">"evaluator cannot reattach asynchronous pending work"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_feedback_accumulator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">state</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
                 <span class="n">feedback_accumulator</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_feedback_accumulator</span><span class="o">.</span><span class="n">to_state</span><span class="p">()</span>
@@ -1503,7 +1503,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluationScheduler.reattach">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.AsyncEvaluationScheduler.html#saealib.execution.AsyncEvaluationScheduler.reattach">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">reattach</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OptimizationState</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Rebuild runtime handles for checkpointed requests.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Rebuild runtime handles for checkpointed requests."""</span>
         <span class="n">handles</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">evaluation_handles</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">request_id</span><span class="p">,</span> <span class="n">pending</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">fatal_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1515,11 +1515,11 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">FAILED</span><span class="p">,</span>
                     <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">CANCELLED</span><span class="p">,</span>
                 <span class="p">}</span>
-                <span class="ow">and</span> <span class="s2">&quot;callback-completed&quot;</span> <span class="ow">in</span> <span class="n">pending</span><span class="o">.</span><span class="n">processing</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+                <span class="ow">and</span> <span class="s2">"callback-completed"</span> <span class="ow">in</span> <span class="n">pending</span><span class="o">.</span><span class="n">processing</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
             <span class="p">):</span>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">can_reattach</span><span class="p">(</span><span class="n">pending</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">CheckpointError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;evaluator cannot reattach request </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">CheckpointError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"evaluator cannot reattach request </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="n">handles</span><span class="p">[</span><span class="n">request_id</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">reattach</span><span class="p">(</span><span class="n">pending</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span>
         <span class="n">current</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">evaluation_handles</span><span class="o">=</span><span class="n">handles</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_feedback_accumulator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1539,22 +1539,22 @@ window.runMermaid = runMermaid;</script>
                     <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_feedback_accumulator</span><span class="o">.</span><span class="n">ready_count</span> <span class="o">==</span> <span class="mi">0</span>
                 <span class="p">):</span>
                     <span class="k">raise</span> <span class="n">CheckpointError</span><span class="p">(</span>
-                        <span class="s2">&quot;checkpoint has partial feedback updates but no &quot;</span>
-                        <span class="s2">&quot;FeedbackAccumulator buffer&quot;</span>
+                        <span class="s2">"checkpoint has partial feedback updates but no "</span>
+                        <span class="s2">"FeedbackAccumulator buffer"</span>
                     <span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="c1"># Nothing was buffered, so rebuild from the pending requests.</span>
                 <span class="k">if</span> <span class="n">has_partial_feedback</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">CheckpointError</span><span class="p">(</span>
-                        <span class="s2">&quot;checkpoint is missing FeedbackAccumulator state for &quot;</span>
-                        <span class="s2">&quot;partial feedback&quot;</span>
+                        <span class="s2">"checkpoint is missing FeedbackAccumulator state for "</span>
+                        <span class="s2">"partial feedback"</span>
                     <span class="p">)</span>
                 <span class="k">for</span> <span class="n">pending</span> <span class="ow">in</span> <span class="n">current</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_restore_accumulated_feedback</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">pending</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">request_id</span><span class="p">,</span> <span class="n">pending</span> <span class="ow">in</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
             <span class="n">handle</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">evaluation_handles</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">request_id</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">update</span> <span class="ow">in</span> <span class="n">pending</span><span class="o">.</span><span class="n">buffered_updates</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">processing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;committed&quot;</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">processing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"committed"</span><span class="p">:</span>
                     <span class="k">continue</span>
                 <span class="n">current</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_commit_update</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">pending</span><span class="p">,</span> <span class="n">handle</span><span class="p">,</span> <span class="n">update</span><span class="p">)</span>
                 <span class="n">pending</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">request_id</span><span class="p">)</span>
@@ -1576,12 +1576,12 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">state</span>
         <span class="n">original_ids</span> <span class="o">=</span> <span class="n">current_pending</span><span class="o">.</span><span class="n">original_candidate_ids</span>
         <span class="k">if</span> <span class="n">original_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;pending original candidate IDs are missing&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"pending original candidate IDs are missing"</span><span class="p">)</span>
         <span class="n">processing</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">current_pending</span><span class="o">.</span><span class="n">processing</span><span class="p">)</span>
         <span class="n">key</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">processing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;committed&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">processing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"committed"</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">state</span>
-        <span class="k">if</span> <span class="n">processing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;callback-completed&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">processing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"callback-completed"</span><span class="p">:</span>
             <span class="n">previous</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
                 <span class="p">(</span>
                     <span class="n">item</span>
@@ -1592,7 +1592,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">previous</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_same_update</span><span class="p">(</span><span class="n">previous</span><span class="p">,</span> <span class="n">update</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                    <span class="s2">&quot;redelivered callback update payload differs&quot;</span>
+                    <span class="s2">"redelivered callback update payload differs"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">update</span><span class="o">.</span><span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span>
                 <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span><span class="p">,</span>
@@ -1611,17 +1611,17 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">evaluation_handles</span><span class="o">=</span><span class="n">handles</span><span class="p">,</span>
                 <span class="n">evaluation_owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="n">processing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;tell-started&quot;</span><span class="p">,</span> <span class="s2">&quot;callback-started&quot;</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="n">processing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"tell-started"</span><span class="p">,</span> <span class="s2">"callback-started"</span><span class="p">}:</span>
             <span class="k">if</span> <span class="n">current_pending</span><span class="o">.</span><span class="n">fatal_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">EvaluationFatalError</span><span class="p">(</span><span class="n">current_pending</span><span class="o">.</span><span class="n">fatal_error</span><span class="o">.</span><span class="n">message</span><span class="p">,</span> <span class="n">state</span><span class="p">)</span>
             <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                <span class="s2">&quot;update has a fatal post-effect failure and cannot be retried&quot;</span>
+                <span class="s2">"update has a fatal post-effect failure and cannot be retried"</span>
             <span class="p">)</span>
         <span class="n">replay</span> <span class="o">=</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">processing</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">replay</span> <span class="ow">and</span> <span class="n">update</span><span class="o">.</span><span class="n">sequence</span> <span class="o">!=</span> <span class="p">(</span>
             <span class="n">current_pending</span><span class="o">.</span><span class="n">last_delivered_sequence</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;async update sequence is not contiguous&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"async update sequence is not contiguous"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">replay</span><span class="p">:</span>
             <span class="n">previous</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
                 <span class="p">(</span>
@@ -1632,7 +1632,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="kc">None</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">previous</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_same_update</span><span class="p">(</span><span class="n">previous</span><span class="p">,</span> <span class="n">update</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;redelivered update payload differs&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"redelivered update payload differs"</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_validate_update</span><span class="p">(</span><span class="n">current_pending</span><span class="p">,</span> <span class="n">update</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
@@ -1641,7 +1641,7 @@ window.runMermaid = runMermaid;</script>
             <span class="ow">and</span> <span class="n">update</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span>
         <span class="p">):</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
-                <span class="s2">&quot;Evaluation retry completed: request_id=</span><span class="si">%s</span><span class="s2"> attempt=</span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="s2">"Evaluation retry completed: request_id=</span><span class="si">%s</span><span class="s2"> attempt=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">request_id</span><span class="p">,</span>
                 <span class="n">current_pending</span><span class="o">.</span><span class="n">retry_count</span><span class="p">,</span>
             <span class="p">)</span>
@@ -1699,7 +1699,7 @@ window.runMermaid = runMermaid;</script>
                         <span class="n">current_pending</span><span class="o">.</span><span class="n">applied_candidate_ids</span><span class="p">,</span>
                         <span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span>
                         <span class="n">current_pending</span><span class="o">.</span><span class="n">last_acknowledged_sequence</span><span class="p">,</span>
-                        <span class="p">{</span><span class="o">**</span><span class="n">processing</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="s2">&quot;received&quot;</span><span class="p">},</span>
+                        <span class="p">{</span><span class="o">**</span><span class="n">processing</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="s2">"received"</span><span class="p">},</span>
                         <span class="nb">tuple</span><span class="p">(</span><span class="n">buffered</span><span class="p">),</span>
                         <span class="n">current_pending</span><span class="o">.</span><span class="n">reserved_cost</span><span class="p">,</span>
                         <span class="n">current_pending</span><span class="o">.</span><span class="n">retry_count</span><span class="p">,</span>
@@ -1760,10 +1760,10 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">current_plan</span><span class="p">,</span> <span class="n">current</span><span class="o">.</span><span class="n">evaluation_plan_updates</span><span class="p">,</span> <span class="n">current</span>
                 <span class="p">)</span>
                 <span class="k">if</span> <span class="n">continuation_plan</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">promoted_id</span> <span class="o">=</span> <span class="n">continuation_plan</span><span class="o">.</span><span class="n">artifacts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;promoted_request_id&quot;</span><span class="p">)</span>
+                    <span class="n">promoted_id</span> <span class="o">=</span> <span class="n">continuation_plan</span><span class="o">.</span><span class="n">artifacts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"promoted_request_id"</span><span class="p">)</span>
                     <span class="k">if</span> <span class="n">promoted_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                         <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                            <span class="s2">&quot;fidelity continuation is missing its request ID&quot;</span>
+                            <span class="s2">"fidelity continuation is missing its request ID"</span>
                         <span class="p">)</span>
                     <span class="n">current</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
                         <span class="n">evaluation_plan</span><span class="o">=</span><span class="n">continuation_plan</span><span class="p">,</span>
@@ -1826,55 +1826,55 @@ window.runMermaid = runMermaid;</script>
                 <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">population_update</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
             <span class="p">)</span>
         <span class="n">ranks</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="s2">&quot;received&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-            <span class="s2">&quot;population-applied&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-            <span class="s2">&quot;archived&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-            <span class="s2">&quot;feedback-applied&quot;</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
-            <span class="s2">&quot;told&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
-            <span class="s2">&quot;fe-applied&quot;</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
-            <span class="s2">&quot;acknowledged&quot;</span><span class="p">:</span> <span class="mi">6</span><span class="p">,</span>
-            <span class="s2">&quot;committed&quot;</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span>
-            <span class="s2">&quot;callback-completed&quot;</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>
+            <span class="s2">"received"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+            <span class="s2">"population-applied"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+            <span class="s2">"archived"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+            <span class="s2">"feedback-applied"</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
+            <span class="s2">"told"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
+            <span class="s2">"fe-applied"</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
+            <span class="s2">"acknowledged"</span><span class="p">:</span> <span class="mi">6</span><span class="p">,</span>
+            <span class="s2">"committed"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span>
+            <span class="s2">"callback-completed"</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>
         <span class="p">}</span>
-        <span class="n">stage_rank</span> <span class="o">=</span> <span class="n">ranks</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">processing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">&quot;received&quot;</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="n">stage_rank</span> <span class="o">=</span> <span class="n">ranks</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">processing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">"received"</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">population_update</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">stage_rank</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">has_rows</span><span class="p">:</span>
             <span class="n">current</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_apply_population</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">population_update</span><span class="p">)</span>
-            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">&quot;population-applied&quot;</span><span class="p">)</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"population-applied"</span><span class="p">)</span>
             <span class="n">stage_rank</span> <span class="o">=</span> <span class="mi">1</span>
         <span class="k">if</span> <span class="n">accumulator_update</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">stage_rank</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">has_rows</span><span class="p">:</span>
             <span class="n">current</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_apply_archive</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">accumulator_update</span><span class="p">)</span>
-            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">&quot;archived&quot;</span><span class="p">)</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"archived"</span><span class="p">)</span>
             <span class="n">stage_rank</span> <span class="o">=</span> <span class="mi">2</span>
         <span class="k">if</span> <span class="n">accumulator_update</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">stage_rank</span> <span class="o">&lt;</span> <span class="mi">3</span> <span class="ow">and</span> <span class="n">has_rows</span><span class="p">:</span>
             <span class="n">current</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_apply_feedback</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">accumulator_update</span><span class="p">)</span>
-            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">&quot;feedback-applied&quot;</span><span class="p">)</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"feedback-applied"</span><span class="p">)</span>
             <span class="n">stage_rank</span> <span class="o">=</span> <span class="mi">3</span>
         <span class="k">if</span> <span class="n">accumulator_update</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">stage_rank</span> <span class="o">&lt;</span> <span class="mi">4</span> <span class="ow">and</span> <span class="n">has_rows</span><span class="p">:</span>
             <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span>
                 <span class="n">current</span><span class="p">,</span>
-                <span class="s2">&quot;tell-started&quot;</span><span class="p">,</span>
+                <span class="s2">"tell-started"</span><span class="p">,</span>
                 <span class="n">fatal_error</span><span class="o">=</span><span class="n">EvaluationErrorInfo</span><span class="p">(</span>
-                    <span class="s2">&quot;TellFatal&quot;</span><span class="p">,</span> <span class="s2">&quot;algorithm tell started and cannot be retried&quot;</span>
+                    <span class="s2">"TellFatal"</span><span class="p">,</span> <span class="s2">"algorithm tell started and cannot be retried"</span>
                 <span class="p">),</span>
             <span class="p">)</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">current</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_apply_feedback_delivery</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">accumulator_update</span><span class="p">)</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">EvaluationFatalError</span><span class="p">(</span>
-                    <span class="s2">&quot;algorithm tell failed after side effects; update is fatal&quot;</span><span class="p">,</span>
+                    <span class="s2">"algorithm tell failed after side effects; update is fatal"</span><span class="p">,</span>
                     <span class="n">current</span><span class="p">,</span>
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
-            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">&quot;told&quot;</span><span class="p">)</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"told"</span><span class="p">)</span>
             <span class="n">stage_rank</span> <span class="o">=</span> <span class="mi">4</span>
         <span class="k">if</span> <span class="n">stage_rank</span> <span class="o">&lt;</span> <span class="mi">5</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">current</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">fe</span><span class="o">=</span><span class="n">current</span><span class="o">.</span><span class="n">fe</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">))</span>
-            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">&quot;fe-applied&quot;</span><span class="p">)</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"fe-applied"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">stage_rank</span> <span class="o">&lt;</span> <span class="mi">6</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">acknowledge</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">)</span>
             <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span>
                 <span class="n">current</span><span class="p">,</span>
-                <span class="s2">&quot;acknowledged&quot;</span><span class="p">,</span>
+                <span class="s2">"acknowledged"</span><span class="p">,</span>
                 <span class="n">acknowledged_sequence</span><span class="o">=</span><span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">applied</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span>
@@ -1931,11 +1931,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="bp">self</span><span class="o">.</span><span class="n">max_reserved_cost</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
                 <span class="ow">and</span> <span class="n">fsum</span><span class="p">((</span><span class="n">other_reserved_cost</span><span class="p">,</span> <span class="n">retry_cost</span><span class="p">))</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_reserved_cost</span>
             <span class="p">):</span>
-                <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;retry would exceed reserved cost budget&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"retry would exceed reserved cost budget"</span><span class="p">)</span>
             <span class="n">retry_count</span> <span class="o">=</span> <span class="n">current_pending</span><span class="o">.</span><span class="n">retry_count</span> <span class="o">+</span> <span class="mi">1</span>
             <span class="n">new_handle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
-                <span class="s2">&quot;Evaluation retry submitted: request_id=</span><span class="si">%s</span><span class="s2"> attempt=</span><span class="si">%s</span><span class="s2"> candidates=</span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="s2">"Evaluation retry submitted: request_id=</span><span class="si">%s</span><span class="s2"> attempt=</span><span class="si">%s</span><span class="s2"> candidates=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">request_id</span><span class="p">,</span>
                 <span class="n">retry_count</span><span class="p">,</span>
                 <span class="nb">len</span><span class="p">(</span><span class="n">remaining</span><span class="p">),</span>
@@ -1975,7 +1975,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">applied</span><span class="p">,</span>
                 <span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span>
                 <span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span>
-                <span class="p">{</span><span class="o">**</span><span class="n">processing</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="s2">&quot;committed&quot;</span><span class="p">},</span>
+                <span class="p">{</span><span class="o">**</span><span class="n">processing</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="s2">"committed"</span><span class="p">},</span>
                 <span class="nb">tuple</span><span class="p">(</span><span class="n">buffered</span><span class="p">),</span>
                 <span class="n">current_pending</span><span class="o">.</span><span class="n">reserved_cost</span><span class="p">,</span>
                 <span class="n">current_pending</span><span class="o">.</span><span class="n">retry_count</span><span class="p">,</span>
@@ -1998,7 +1998,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">applied</span><span class="p">,</span>
                 <span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span>
                 <span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span>
-                <span class="p">{</span><span class="o">**</span><span class="n">processing</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="s2">&quot;committed&quot;</span><span class="p">},</span>
+                <span class="p">{</span><span class="o">**</span><span class="n">processing</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="s2">"committed"</span><span class="p">},</span>
                 <span class="nb">tuple</span><span class="p">(</span><span class="n">buffered</span><span class="p">),</span>
                 <span class="n">current_pending</span><span class="o">.</span><span class="n">reserved_cost</span><span class="p">,</span>
                 <span class="n">current_pending</span><span class="o">.</span><span class="n">retry_count</span><span class="p">,</span>
@@ -2034,10 +2034,10 @@ window.runMermaid = runMermaid;</script>
         <span class="p">):</span>
             <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span>
                 <span class="n">current</span><span class="p">,</span>
-                <span class="s2">&quot;callback-started&quot;</span><span class="p">,</span>
+                <span class="s2">"callback-started"</span><span class="p">,</span>
                 <span class="n">applied</span><span class="o">=</span><span class="n">applied</span><span class="p">,</span>
                 <span class="n">fatal_error</span><span class="o">=</span><span class="n">EvaluationErrorInfo</span><span class="p">(</span>
-                    <span class="s2">&quot;CallbackFatal&quot;</span><span class="p">,</span> <span class="s2">&quot;callback started and cannot be retried&quot;</span>
+                    <span class="s2">"CallbackFatal"</span><span class="p">,</span> <span class="s2">"callback started and cannot be retried"</span>
                 <span class="p">),</span>
             <span class="p">)</span>
             <span class="n">offspring</span> <span class="o">=</span> <span class="kc">None</span>
@@ -2057,9 +2057,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">EvaluationFatalError</span><span class="p">(</span>
-                    <span class="s2">&quot;post-evaluation callback failed; update is fatal&quot;</span><span class="p">,</span> <span class="n">current</span>
+                    <span class="s2">"post-evaluation callback failed; update is fatal"</span><span class="p">,</span> <span class="n">current</span>
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
-            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">&quot;callback-completed&quot;</span><span class="p">,</span> <span class="n">applied</span><span class="o">=</span><span class="n">applied</span><span class="p">)</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">progress</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"callback-completed"</span><span class="p">,</span> <span class="n">applied</span><span class="o">=</span><span class="n">applied</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">terminal</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">retried</span><span class="p">:</span>
             <span class="n">pending_map</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="p">)</span>
             <span class="n">pending_map</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">request_id</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -2100,7 +2100,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span>
             <span class="n">plan</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span>
-            <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="s2">&quot;replicate&quot;</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span> <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="s2">"replicate"</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">metadata</span> <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">)</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_aggregate_plan_update</span><span class="p">(</span>
@@ -2116,32 +2116,32 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">request_id</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">int</span><span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                <span class="s2">&quot;update request_id does not match pending work&quot;</span>
+                <span class="s2">"update request_id does not match pending work"</span>
             <span class="p">)</span>
         <span class="n">requested</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">pending</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">))</span>
         <span class="n">incoming</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">update</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">))</span>
         <span class="n">applied</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">pending</span><span class="o">.</span><span class="n">applied_candidate_ids</span><span class="p">))</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">incoming</span><span class="o">.</span><span class="n">issubset</span><span class="p">(</span><span class="n">requested</span><span class="p">)</span> <span class="ow">or</span> <span class="n">incoming</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">applied</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;async result candidate IDs are invalid&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"async result candidate IDs are invalid"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
             <span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="kc">None</span>
             <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">update</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;result candidate IDs do not match update&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"result candidate IDs do not match update"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">update</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="p">{</span><span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">PENDING</span><span class="p">,</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">RUNNING</span><span class="p">}</span> <span class="ow">and</span> <span class="p">(</span>
             <span class="n">update</span><span class="o">.</span><span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                <span class="s2">&quot;non-terminal running updates cannot carry results&quot;</span>
+                <span class="s2">"non-terminal running updates cannot carry results"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">update</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">PARTIAL</span> <span class="ow">and</span> <span class="p">(</span>
             <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="ow">or</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;partial updates require result rows&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"partial updates require result rows"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">update</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span> <span class="ow">and</span> <span class="p">(</span>
             <span class="nb">len</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;completed result rows require a result&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"completed result rows require a result"</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">update</span><span class="o">.</span><span class="n">status</span>
             <span class="ow">in</span> <span class="p">{</span>
@@ -2150,23 +2150,23 @@ window.runMermaid = runMermaid;</script>
             <span class="p">}</span>
             <span class="ow">and</span> <span class="n">update</span><span class="o">.</span><span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;terminal failure requires error details&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"terminal failure requires error details"</span><span class="p">)</span>
         <span class="n">original_ids</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">original_candidate_ids</span>
         <span class="k">if</span> <span class="n">original_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;pending original candidate IDs are missing&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"pending original candidate IDs are missing"</span><span class="p">)</span>
         <span class="n">original</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">original_ids</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">update</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span> <span class="ow">and</span> <span class="p">(</span>
             <span class="n">incoming</span> <span class="o">|</span> <span class="n">applied</span> <span class="o">!=</span> <span class="n">original</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-                <span class="s2">&quot;completed update does not account for all requested candidates&quot;</span>
+                <span class="s2">"completed update does not account for all requested candidates"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="p">{</span>
             <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span><span class="p">,</span>
             <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">FAILED</span><span class="p">,</span>
             <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">CANCELLED</span><span class="p">,</span>
         <span class="p">}:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;terminal evaluation cannot transition&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"terminal evaluation cannot transition"</span><span class="p">)</span>
         <span class="n">allowed</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">PENDING</span><span class="p">:</span> <span class="p">{</span>
                 <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">RUNNING</span><span class="p">,</span>
@@ -2189,7 +2189,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">},</span>
         <span class="p">}</span>
         <span class="k">if</span> <span class="n">update</span><span class="o">.</span><span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">allowed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="nb">set</span><span class="p">()):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;invalid evaluation status transition&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"invalid evaluation status transition"</span><span class="p">)</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_same_update</span><span class="p">(</span><span class="n">left</span><span class="p">:</span> <span class="n">EvaluationUpdate</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">EvaluationUpdate</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -2245,19 +2245,19 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_owner</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">request_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="n">owner</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">evaluation_owners</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">request_id</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">offspring</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;async evaluation owner is missing&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"async evaluation owner is missing"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">owner</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_proposal_id</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">request_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
         <span class="n">pending</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">request_id</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">pending</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">value</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;proposal_id&quot;</span><span class="p">)</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"proposal_id"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get_state</span><span class="p">(</span><span class="n">PROPOSALS_CURRENT</span><span class="p">))</span>
         <span class="k">except</span> <span class="ne">KeyError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;feedback proposal ID is missing&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"feedback proposal ID is missing"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_capture_proposal_owner</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -2275,28 +2275,28 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">owners</span> <span class="o">=</span> <span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="o">*</span><span class="n">owners</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">owner</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
-            <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">owner</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">owner</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">owner</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+            <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">owner</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
             <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">candidates</span><span class="p">))</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">):</span>
                 <span class="n">captured</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_feedback_proposal_owners</span><span class="p">[</span><span class="n">proposal_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">captured</span>
                 <span class="k">return</span> <span class="n">captured</span>
         <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;async proposal </span><span class="si">{</span><span class="n">proposal_id</span><span class="si">}</span><span class="s2"> owner is missing candidate rows&quot;</span>
+            <span class="sa">f</span><span class="s2">"async proposal </span><span class="si">{</span><span class="n">proposal_id</span><span class="si">}</span><span class="s2"> owner is missing candidate rows"</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_rows</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">request_id</span><span class="p">:</span> <span class="nb">int</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="n">owner</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_owner</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">request_id</span><span class="p">)</span>
-        <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">owner</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;async updates require offspring IDs&quot;</span><span class="p">)</span>
-        <span class="n">source</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">owner</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"async updates require offspring IDs"</span><span class="p">)</span>
+        <span class="n">source</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">source</span> <span class="o">==</span> <span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">]</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;async result candidate is not in offspring&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"async result candidate is not in offspring"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="nb">int</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_apply_population</span><span class="p">(</span>
@@ -2311,9 +2311,9 @@ window.runMermaid = runMermaid;</script>
             <span class="p">{</span>
                 <span class="n">name</span><span class="p">:</span> <span class="n">value</span>
                 <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">{</span>
-                    <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">,</span>
-                    <span class="s2">&quot;g&quot;</span><span class="p">:</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">g</span><span class="p">,</span>
-                    <span class="s2">&quot;cv&quot;</span><span class="p">:</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">cv</span><span class="p">,</span>
+                    <span class="s2">"f"</span><span class="p">:</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">,</span>
+                    <span class="s2">"g"</span><span class="p">:</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">g</span><span class="p">,</span>
+                    <span class="s2">"cv"</span><span class="p">:</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">cv</span><span class="p">,</span>
                 <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
                 <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">owner</span><span class="o">.</span><span class="n">schema</span>
             <span class="p">},</span>
@@ -2337,10 +2337,10 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">schema</span>
                     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">owner</span><span class="o">.</span><span class="n">schema</span>
                 <span class="p">}</span>
-                <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
-                    <span class="n">values</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)</span>
-                <span class="k">if</span> <span class="s2">&quot;request_id&quot;</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
-                    <span class="n">values</span><span class="p">[</span><span class="s2">&quot;request_id&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">request_id</span><span class="p">)</span>
+                <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+                    <span class="n">values</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)</span>
+                <span class="k">if</span> <span class="s2">"request_id"</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+                    <span class="n">values</span><span class="p">[</span><span class="s2">"request_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">request_id</span><span class="p">)</span>
                 <span class="n">values_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">values_list</span>
 
@@ -2357,32 +2357,32 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">archive</span><span class="o">.</span><span class="n">_structure_version</span><span class="p">,</span>
                     <span class="n">archive</span><span class="o">.</span><span class="n">_value_version</span><span class="p">,</span>
                     <span class="nb">dict</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">_cache</span><span class="p">),</span>
-                    <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;_kdtree&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+                    <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">"_kdtree"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">archive</span> <span class="ow">in</span> <span class="n">archives</span><span class="p">:</span>
                 <span class="k">for</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">values_for</span><span class="p">(</span><span class="n">archive</span><span class="p">):</span>
-                    <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">in</span> <span class="n">values</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">):</span>
-                        <span class="n">ids</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)]</span>
-                        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">ids</span> <span class="o">==</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]):</span>
-                            <span class="n">policy</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;duplicate_policy&quot;</span><span class="p">,</span> <span class="s2">&quot;keep_first&quot;</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">in</span> <span class="n">values</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">):</span>
+                        <span class="n">ids</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)]</span>
+                        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">ids</span> <span class="o">==</span> <span class="n">values</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]):</span>
+                            <span class="n">policy</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">"duplicate_policy"</span><span class="p">,</span> <span class="s2">"keep_first"</span><span class="p">)</span>
                             <span class="k">if</span> <span class="p">(</span>
-                                <span class="n">policy</span> <span class="o">==</span> <span class="s2">&quot;keep_first&quot;</span>
+                                <span class="n">policy</span> <span class="o">==</span> <span class="s2">"keep_first"</span>
                                 <span class="ow">and</span> <span class="n">archive</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">state</span><span class="o">.</span><span class="n">pareto_archive</span>
                             <span class="p">):</span>
                                 <span class="k">continue</span>
-                            <span class="k">if</span> <span class="n">policy</span> <span class="o">==</span> <span class="s2">&quot;append&quot;</span><span class="p">:</span>
-                                <span class="n">request_ids</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;request_id&quot;</span><span class="p">)[</span>
+                            <span class="k">if</span> <span class="n">policy</span> <span class="o">==</span> <span class="s2">"append"</span><span class="p">:</span>
+                                <span class="n">request_ids</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"request_id"</span><span class="p">)[</span>
                                     <span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
                                 <span class="p">]</span>
                                 <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span>
-                                    <span class="p">(</span><span class="n">ids</span> <span class="o">==</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">])</span>
-                                    <span class="o">&amp;</span> <span class="p">(</span><span class="n">request_ids</span> <span class="o">==</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;request_id&quot;</span><span class="p">))</span>
+                                    <span class="p">(</span><span class="n">ids</span> <span class="o">==</span> <span class="n">values</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
+                                    <span class="o">&amp;</span> <span class="p">(</span><span class="n">request_ids</span> <span class="o">==</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"request_id"</span><span class="p">))</span>
                                 <span class="p">):</span>
                                     <span class="k">continue</span>
                             <span class="k">else</span><span class="p">:</span>
-                                <span class="n">archive</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">ids</span> <span class="o">==</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]))</span>
+                                <span class="n">archive</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">ids</span> <span class="o">==</span> <span class="n">values</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]))</span>
                     <span class="n">archive</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_restore_archive_snapshots</span><span class="p">(</span><span class="n">snapshots</span><span class="p">)</span>
@@ -2404,10 +2404,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">archive</span><span class="o">.</span><span class="n">_structure_version</span> <span class="o">=</span> <span class="n">structure_version</span>
             <span class="n">archive</span><span class="o">.</span><span class="n">_value_version</span> <span class="o">=</span> <span class="n">value_version</span>
             <span class="n">archive</span><span class="o">.</span><span class="n">_cache</span> <span class="o">=</span> <span class="n">cache</span>
-            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;_kdtree&quot;</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">"_kdtree"</span><span class="p">):</span>
                 <span class="n">archive</span><span class="o">.</span><span class="n">_kdtree</span> <span class="o">=</span> <span class="n">kdtree</span>
             <span class="c1"># Rebuild opaque service indexes from restored rows after rollback.</span>
-            <span class="n">invalidate</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;_invalidate_service_indexes&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">invalidate</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">"_invalidate_service_indexes"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">invalidate</span><span class="p">):</span>
                 <span class="n">invalidate</span><span class="p">()</span>
 
@@ -2428,11 +2428,11 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">):</span>
             <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">request_id</span><span class="p">))</span>
-            <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">}</span>
-            <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">g</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">&quot;g&quot;</span> <span class="ow">in</span> <span class="n">owner</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
-                <span class="n">values</span><span class="p">[</span><span class="s2">&quot;g&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">g</span>
-            <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">cv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">&quot;cv&quot;</span> <span class="ow">in</span> <span class="n">owner</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
-                <span class="n">values</span><span class="p">[</span><span class="s2">&quot;cv&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">cv</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"f"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">}</span>
+            <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">g</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"g"</span> <span class="ow">in</span> <span class="n">owner</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+                <span class="n">values</span><span class="p">[</span><span class="s2">"g"</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">g</span>
+            <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">cv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"cv"</span> <span class="ow">in</span> <span class="n">owner</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+                <span class="n">values</span><span class="p">[</span><span class="s2">"cv"</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">cv</span>
             <span class="n">owner</span><span class="o">.</span><span class="n">update_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">values</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">state</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">feedback_result</span><span class="o">=</span><span class="n">result</span><span class="p">)</span>
 
@@ -2455,7 +2455,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">feedback</span> <span class="o">=</span> <span class="n">_feedback_batch_from_result</span><span class="p">(</span>
             <span class="n">state</span><span class="o">.</span><span class="n">feedback_result</span><span class="p">,</span>
             <span class="n">proposal_id</span><span class="o">=</span><span class="n">proposal_id</span><span class="p">,</span>
-            <span class="n">channel</span><span class="o">=</span><span class="s2">&quot;true&quot;</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="s2">"true"</span><span class="p">,</span>
             <span class="n">final</span><span class="o">=</span><span class="n">update</span><span class="o">.</span><span class="n">status</span>
             <span class="ow">in</span> <span class="p">{</span>
                 <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span><span class="p">,</span>
@@ -2597,7 +2597,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">candidate_ids</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">pending</span><span class="o">.</span><span class="n">original_candidate_ids</span><span class="p">))</span>
         <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">pending_evaluations</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
             <span class="k">if</span> <span class="p">(</span>
-                <span class="n">other</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;proposal_id&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">proposal_id</span>
+                <span class="n">other</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"proposal_id"</span><span class="p">)</span> <span class="o">==</span> <span class="n">proposal_id</span>
                 <span class="ow">and</span> <span class="n">other</span><span class="o">.</span><span class="n">original_candidate_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="p">):</span>
                 <span class="n">candidate_ids</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">other</span><span class="o">.</span><span class="n">original_candidate_ids</span><span class="p">))</span>
@@ -2664,7 +2664,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">feedback</span> <span class="o">=</span> <span class="n">_feedback_batch_from_result</span><span class="p">(</span>
                 <span class="n">feedback_result</span><span class="p">,</span>
                 <span class="n">proposal_id</span><span class="o">=</span><span class="n">proposal_id</span><span class="p">,</span>
-                <span class="n">channel</span><span class="o">=</span><span class="s2">&quot;true&quot;</span><span class="p">,</span>
+                <span class="n">channel</span><span class="o">=</span><span class="s2">"true"</span><span class="p">,</span>
                 <span class="n">final</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                 <span class="n">sequence</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">sequence</span><span class="p">),</span>
             <span class="p">)</span>
@@ -2728,7 +2728,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

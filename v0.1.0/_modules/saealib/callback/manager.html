@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -956,7 +956,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.callback.manager</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;CallbackManager: manages event handler registration and dispatch.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""CallbackManager: manages event handler registration and dispatch."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -966,13 +966,13 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.callback.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">Event</span>
 
-<span class="n">E</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">&quot;E&quot;</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="n">Event</span><span class="p">)</span>
+<span class="n">E</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"E"</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="n">Event</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="CallbackManager">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CallbackManager.html#saealib.CallbackManager">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CallbackManager</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Manages event handlers.</span>
 
 <span class="sd">    Handlers are registered per concrete event type and called in</span>
@@ -982,7 +982,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    handlers : defaultdict[type[Event], list[Callable]]</span>
 <span class="sd">        Mapping from event class to list of registered handler functions.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="CallbackManager.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CallbackManager.html#saealib.CallbackManager.__init__">[docs]</a>
@@ -993,7 +993,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CallbackManager.register">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CallbackManager.html#saealib.CallbackManager.register">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">register</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">E</span><span class="p">],</span> <span class="n">func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">E</span><span class="p">],</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Register a handler for an event type.</span>
 
 <span class="sd">        Parameters</span>
@@ -1002,14 +1002,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            The concrete event class to listen for.</span>
 <span class="sd">        func : Callable[[E], None]</span>
 <span class="sd">            Handler function. Receives the event object and returns nothing.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">handlers</span><span class="p">[</span><span class="n">event_type</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">func</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="CallbackManager.dispatch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CallbackManager.html#saealib.CallbackManager.dispatch">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">dispatch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event</span><span class="p">:</span> <span class="n">Event</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Invoke all handlers registered for the type of *event*.</span>
 
 <span class="sd">        Parameters</span>
@@ -1017,7 +1017,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        event : Event</span>
 <span class="sd">            The event object to dispatch. Handlers receive this object</span>
 <span class="sd">            directly and may modify its mutable fields.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">for</span> <span class="n">handler</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">handlers</span><span class="p">[</span><span class="nb">type</span><span class="p">(</span><span class="n">event</span><span class="p">)]:</span>
             <span class="n">handler</span><span class="p">(</span><span class="n">event</span><span class="p">)</span></div>
 
@@ -1025,7 +1025,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CallbackManager.unregister">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CallbackManager.html#saealib.CallbackManager.unregister">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">unregister</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">E</span><span class="p">],</span> <span class="n">func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">E</span><span class="p">],</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Remove a previously registered handler.</span>
 
 <span class="sd">        Parameters</span>
@@ -1034,7 +1034,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            The event class the handler was registered for.</span>
 <span class="sd">        func : Callable[[E], None]</span>
 <span class="sd">            The handler to remove. Raises ``ValueError`` if not found.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">handlers</span><span class="p">[</span><span class="n">event_type</span><span class="p">]</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">func</span><span class="p">)</span></div>
 
 
@@ -1046,7 +1046,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">old</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">E</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span>
         <span class="n">new</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">E</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Replace a registered handler with another.</span>
 
 <span class="sd">        Parameters</span>
@@ -1057,7 +1057,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            The handler to replace. Raises ``ValueError`` if not found.</span>
 <span class="sd">        new : Callable[[E], None]</span>
 <span class="sd">            The replacement handler.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">handlers</span><span class="p">[</span><span class="n">event_type</span><span class="p">]</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">old</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">handlers</span><span class="p">[</span><span class="n">event_type</span><span class="p">][</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">new</span></div>
 </div>
@@ -1112,7 +1112,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

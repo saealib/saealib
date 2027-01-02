@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/translations.js?v=4755f45a"></script>
@@ -899,15 +899,15 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Branch</span><span class="p">,</span> <span class="n">Loop</span><span class="p">,</span> <span class="n">Pipeline</span><span class="p">,</span> <span class="n">Repeat</span>
 
 <span class="n">pipeline</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">(</span>
-    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;generation&quot;</span><span class="p">,</span>
+    <span class="n">name</span><span class="o">=</span><span class="s2">"generation"</span><span class="p">,</span>
     <span class="n">steps</span><span class="o">=</span><span class="p">[</span>
         <span class="n">Repeat</span><span class="p">(</span>
-            <span class="n">Pipeline</span><span class="p">(</span><span class="n">steps</span><span class="o">=</span><span class="p">[</span><span class="n">ask</span><span class="p">,</span> <span class="n">acquire</span><span class="p">,</span> <span class="n">tell</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;surrogate_generation&quot;</span><span class="p">),</span>
+            <span class="n">Pipeline</span><span class="p">(</span><span class="n">steps</span><span class="o">=</span><span class="p">[</span><span class="n">ask</span><span class="p">,</span> <span class="n">acquire</span><span class="p">,</span> <span class="n">tell</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="s2">"surrogate_generation"</span><span class="p">),</span>
             <span class="n">count</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;surrogate_generations&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"surrogate_generations"</span><span class="p">,</span>
         <span class="p">),</span>
-        <span class="n">Loop</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="n">budget_reached</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;evaluation_loop&quot;</span><span class="p">),</span>
-        <span class="n">Branch</span><span class="p">(</span><span class="n">route</span><span class="p">,</span> <span class="n">then</span><span class="o">=</span><span class="n">fast_path</span><span class="p">,</span> <span class="n">else_</span><span class="o">=</span><span class="n">safe_path</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;route&quot;</span><span class="p">),</span>
+        <span class="n">Loop</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="n">budget_reached</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"evaluation_loop"</span><span class="p">),</span>
+        <span class="n">Branch</span><span class="p">(</span><span class="n">route</span><span class="p">,</span> <span class="n">then</span><span class="o">=</span><span class="n">fast_path</span><span class="p">,</span> <span class="n">else_</span><span class="o">=</span><span class="n">safe_path</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"route"</span><span class="p">),</span>
     <span class="p">],</span>
 <span class="p">)</span>
 </pre></div>
@@ -1030,7 +1030,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

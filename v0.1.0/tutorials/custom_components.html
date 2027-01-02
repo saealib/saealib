@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/design-tabs.js?v=f930bc37"></script>
@@ -679,8 +679,8 @@ Add <code class="docutils literal notranslate"><span class="pre">&#64;register()
 Then run <code class="docutils literal notranslate"><span class="pre">Optimizer(problem).set_evaluator(...)</span></code> with a short <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> and check contract validation and the execution path.
 Listing abstract base classes and changing the execution framework are outside this guide; see the relevant API reference or framework-extension documentation.</p>
 </section>
-<section id="port-external-operators-to-native-saealib-components">
-<span id="port-operators-to-native-saealib-code"></span><h2>Port external operators to native saealib components<a class="headerlink" href="#port-external-operators-to-native-saealib-components" title="Link to this heading">#</a></h2>
+<section id="port-operators-to-native-saealib-code">
+<span id="port-external-operators-to-native-saealib-components"></span><h2>Port external operators to native saealib components<a class="headerlink" href="#port-operators-to-native-saealib-code" title="Link to this heading">#</a></h2>
 <p>Wrapping an external operator with a <a class="reference internal" href="external_libraries.html"><span class="std std-doc">pymoo adapter</span></a> keeps a runtime dependency on that library.
 The pymoo adapters already preserve population-level vectorization in <code class="docutils literal notranslate"><span class="pre">GA</span></code>’s default batch mode, calling the wrapped operator once for the whole batch or gated subset, so porting is not normally needed to remove per-item calling overhead.
 Port an operator when you want to remove the runtime dependency, or when its logic should be directly auditable and citable as native saealib code for a software paper.
@@ -896,7 +896,7 @@ For a new graph-native component, do not reuse the Stage’s <code class="docuti
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#extend-a-synchronous-evaluator-on-the-stage-compatibility-path">Extend a synchronous Evaluator on the Stage compatibility path</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#register-or-compose-the-component">Register or compose the component</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#add-a-minimal-test">Add a minimal test</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#port-external-operators-to-native-saealib-components">Port external operators to native saealib components</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#port-operators-to-native-saealib-code">Port external operators to native saealib components</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#port-from-pymoo">Port from pymoo</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#port-from-deap">Port from DEAP</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#port-an-algorithm-and-problem">Port an Algorithm and Problem</a></li>
@@ -951,7 +951,7 @@ For a new graph-native component, do not reuse the Stage’s <code class="docuti
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

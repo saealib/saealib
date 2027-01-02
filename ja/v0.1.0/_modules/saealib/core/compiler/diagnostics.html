@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/translations.js?v=4755f45a"></script>
@@ -967,28 +967,28 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;DIAGNOSTIC_CODES&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ContractPath&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Diagnostic&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;DiagnosticBag&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;DiagnosticCodeVocabulary&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Severity&quot;</span><span class="p">,</span>
+    <span class="s2">"DIAGNOSTIC_CODES"</span><span class="p">,</span>
+    <span class="s2">"ContractPath"</span><span class="p">,</span>
+    <span class="s2">"Diagnostic"</span><span class="p">,</span>
+    <span class="s2">"DiagnosticBag"</span><span class="p">,</span>
+    <span class="s2">"DiagnosticCodeVocabulary"</span><span class="p">,</span>
+    <span class="s2">"Severity"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">Severity</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Severity levels available to compiler diagnostics.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Severity levels available to compiler diagnostics."""</span>
 
-    <span class="n">ERROR</span> <span class="o">=</span> <span class="s2">&quot;error&quot;</span>
-    <span class="n">WARNING</span> <span class="o">=</span> <span class="s2">&quot;warning&quot;</span>
-    <span class="n">INFO</span> <span class="o">=</span> <span class="s2">&quot;info&quot;</span>
+    <span class="n">ERROR</span> <span class="o">=</span> <span class="s2">"error"</span>
+    <span class="n">WARNING</span> <span class="o">=</span> <span class="s2">"warning"</span>
+    <span class="n">INFO</span> <span class="o">=</span> <span class="s2">"info"</span>
 
 
 <div class="viewcode-block" id="ContractPath">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.compiler.ContractPath.html#saealib.core.compiler.ContractPath">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ContractPath</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;An ordered component path with an optional role and port.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""An ordered component path with an optional role and port."""</span>
 
     <span class="n">components</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">role</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -999,19 +999,19 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">components</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
             <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">component</span> <span class="k">for</span> <span class="n">component</span> <span class="ow">in</span> <span class="n">components</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A contract path must contain a component id&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A contract path must contain a component id"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">role</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A contract path role must be a non-empty string&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A contract path role must be a non-empty string"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A contract path port must be a non-empty string&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;components&quot;</span><span class="p">,</span> <span class="n">components</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A contract path port must be a non-empty string"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"components"</span><span class="p">,</span> <span class="n">components</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="n">rendered</span> <span class="o">=</span> <span class="s2">&quot;.&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">components</span><span class="p">)</span>
+        <span class="n">rendered</span> <span class="o">=</span> <span class="s2">"."</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">components</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">role</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">rendered</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot;[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="si">}</span><span class="s2">]&quot;</span>
+            <span class="n">rendered</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="si">}</span><span class="s2">]"</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">rendered</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot;.</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="n">rendered</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">return</span> <span class="n">rendered</span></div>
 
 
@@ -1019,131 +1019,131 @@ window.runMermaid = runMermaid;</script>
 <span class="n">DiagnosticCodeVocabulary</span> <span class="o">=</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">VocabularyDescriptor</span><span class="p">]</span>
 <span class="n">DIAGNOSTIC_CODES</span> <span class="o">=</span> <span class="n">DiagnosticCodeVocabulary</span><span class="p">()</span>
 <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;unknown_data_spec&quot;</span><span class="p">,</span>
+    <span class="s2">"unknown_data_spec"</span><span class="p">,</span>
     <span class="n">VocabularyDescriptor</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;unknown_data_spec&quot;</span><span class="p">,</span>
-        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;A data specification kind has not been registered.&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"unknown_data_spec"</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">"A data specification kind has not been registered."</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">)</span>
 <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_description</span> <span class="ow">in</span> <span class="p">(</span>
-    <span class="p">(</span><span class="s2">&quot;uninitialized_state_write&quot;</span><span class="p">,</span> <span class="s2">&quot;A state write has no initialized predecessor.&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;concurrent_state_write&quot;</span><span class="p">,</span> <span class="s2">&quot;Two state writes are not ordered.&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;unreachable_state_read&quot;</span><span class="p">,</span> <span class="s2">&quot;A state read has no reachable initialized writer.&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;concurrent_state_read_write&quot;</span><span class="p">,</span> <span class="s2">&quot;A state read and write are not ordered.&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;unknown_role&quot;</span><span class="p">,</span> <span class="s2">&quot;A component contract role has not been registered.&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;unknown_schema_variable&quot;</span><span class="p">,</span> <span class="s2">&quot;A data binding key has not been registered.&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;unknown_cardinality&quot;</span><span class="p">,</span> <span class="s2">&quot;A port cardinality has not been registered.&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;unknown_service&quot;</span><span class="p">,</span> <span class="s2">&quot;A port service requirement has not been registered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"uninitialized_state_write"</span><span class="p">,</span> <span class="s2">"A state write has no initialized predecessor."</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"concurrent_state_write"</span><span class="p">,</span> <span class="s2">"Two state writes are not ordered."</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"unreachable_state_read"</span><span class="p">,</span> <span class="s2">"A state read has no reachable initialized writer."</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"concurrent_state_read_write"</span><span class="p">,</span> <span class="s2">"A state read and write are not ordered."</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"unknown_role"</span><span class="p">,</span> <span class="s2">"A component contract role has not been registered."</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"unknown_schema_variable"</span><span class="p">,</span> <span class="s2">"A data binding key has not been registered."</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"unknown_cardinality"</span><span class="p">,</span> <span class="s2">"A port cardinality has not been registered."</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"unknown_service"</span><span class="p">,</span> <span class="s2">"A port service requirement has not been registered."</span><span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;unresolved_service&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A declared port service is registered but is not provided by &quot;</span>
-        <span class="s2">&quot;the bound context.&quot;</span><span class="p">,</span>
+        <span class="s2">"unresolved_service"</span><span class="p">,</span>
+        <span class="s2">"A declared port service is registered but is not provided by "</span>
+        <span class="s2">"the bound context."</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;unknown_state_namespace&quot;</span><span class="p">,</span> <span class="s2">&quot;A state-key namespace has not been registered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"unknown_state_namespace"</span><span class="p">,</span> <span class="s2">"A state-key namespace has not been registered."</span><span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;unknown_runtime_capability&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A required runtime capability has not been registered.&quot;</span><span class="p">,</span>
+        <span class="s2">"unknown_runtime_capability"</span><span class="p">,</span>
+        <span class="s2">"A required runtime capability has not been registered."</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;unknown_assumption_key&quot;</span><span class="p">,</span> <span class="s2">&quot;An assumption key has not been registered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"unknown_assumption_key"</span><span class="p">,</span> <span class="s2">"An assumption key has not been registered."</span><span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;contract_unavailable&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A component contract exists but cannot be called or has the wrong type.&quot;</span><span class="p">,</span>
-    <span class="p">),</span>
-    <span class="p">(</span>
-        <span class="s2">&quot;part_contract_mismatch&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A declared part is missing, has no callable contract, or disagrees &quot;</span>
-        <span class="s2">&quot;with its held component.&quot;</span><span class="p">,</span>
+        <span class="s2">"contract_unavailable"</span><span class="p">,</span>
+        <span class="s2">"A component contract exists but cannot be called or has the wrong type."</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;duplicate_component_id&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A component id occurs more than once in a component graph.&quot;</span><span class="p">,</span>
+        <span class="s2">"part_contract_mismatch"</span><span class="p">,</span>
+        <span class="s2">"A declared part is missing, has no callable contract, or disagrees "</span>
+        <span class="s2">"with its held component."</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;invalid_graph_edge&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A graph edge refers to a node that is not present in the graph.&quot;</span><span class="p">,</span>
+        <span class="s2">"duplicate_component_id"</span><span class="p">,</span>
+        <span class="s2">"A component id occurs more than once in a component graph."</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;invalid_entry_point&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A graph entry point is empty or refers to a missing node.&quot;</span><span class="p">,</span>
+        <span class="s2">"invalid_graph_edge"</span><span class="p">,</span>
+        <span class="s2">"A graph edge refers to a node that is not present in the graph."</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;unreachable_node&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A graph node cannot be reached from any declared entry point.&quot;</span><span class="p">,</span>
-    <span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;conflicting_rewrite&quot;</span><span class="p">,</span> <span class="s2">&quot;Two resolution rules claimed the same graph location.&quot;</span><span class="p">),</span>
-    <span class="p">(</span>
-        <span class="s2">&quot;unstable_compilation&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;Resolution did not reach a fixed point within the compilation limit.&quot;</span><span class="p">,</span>
+        <span class="s2">"invalid_entry_point"</span><span class="p">,</span>
+        <span class="s2">"A graph entry point is empty or refers to a missing node."</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;unclaimed_rewrite&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A resolution rule changed a graph location without claiming it.&quot;</span><span class="p">,</span>
+        <span class="s2">"unreachable_node"</span><span class="p">,</span>
+        <span class="s2">"A graph node cannot be reached from any declared entry point."</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">"conflicting_rewrite"</span><span class="p">,</span> <span class="s2">"Two resolution rules claimed the same graph location."</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">"unstable_compilation"</span><span class="p">,</span>
+        <span class="s2">"Resolution did not reach a fixed point within the compilation limit."</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;structured_execution_mutation&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A resolution rule changed the lowered structured execution tree.&quot;</span><span class="p">,</span>
+        <span class="s2">"unclaimed_rewrite"</span><span class="p">,</span>
+        <span class="s2">"A resolution rule changed a graph location without claiming it."</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;incompatible_port&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A data connection does not satisfy its producer and consumer port contracts.&quot;</span><span class="p">,</span>
+        <span class="s2">"structured_execution_mutation"</span><span class="p">,</span>
+        <span class="s2">"A resolution rule changed the lowered structured execution tree."</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;unknown_port&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A data connection names a port that is not declared at its graph endpoint.&quot;</span><span class="p">,</span>
+        <span class="s2">"incompatible_port"</span><span class="p">,</span>
+        <span class="s2">"A data connection does not satisfy its producer and consumer port contracts."</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;ambiguous_port&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;A data connection names a port shared by multiple roles without &quot;</span>
-        <span class="s2">&quot;selecting one.&quot;</span><span class="p">,</span>
+        <span class="s2">"unknown_port"</span><span class="p">,</span>
+        <span class="s2">"A data connection names a port that is not declared at its graph endpoint."</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;unresolved_input&quot;</span><span class="p">,</span> <span class="s2">&quot;A required input has no compatible upstream producer.&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;ambiguous_input&quot;</span><span class="p">,</span> <span class="s2">&quot;An input has multiple compatible upstream producers.&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">"ambiguous_port"</span><span class="p">,</span>
+        <span class="s2">"A data connection names a port shared by multiple roles without "</span>
+        <span class="s2">"selecting one."</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">"unresolved_input"</span><span class="p">,</span> <span class="s2">"A required input has no compatible upstream producer."</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"ambiguous_input"</span><span class="p">,</span> <span class="s2">"An input has multiple compatible upstream producers."</span><span class="p">),</span>
 <span class="p">):</span>
     <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
         <span class="n">_name</span><span class="p">,</span>
         <span class="n">VocabularyDescriptor</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">_name</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="n">_description</span><span class="p">),</span>
     <span class="p">)</span>
 <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;schema_variable_unbound&quot;</span><span class="p">,</span>
+    <span class="s2">"schema_variable_unbound"</span><span class="p">,</span>
     <span class="n">VocabularyDescriptor</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;schema_variable_unbound&quot;</span><span class="p">,</span>
-        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;A schema variable could not be bound during compilation.&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"schema_variable_unbound"</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">"A schema variable could not be bound during compilation."</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">)</span>
 <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;incompatible_representation&quot;</span><span class="p">,</span>
+    <span class="s2">"incompatible_representation"</span><span class="p">,</span>
     <span class="n">VocabularyDescriptor</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;incompatible_representation&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"incompatible_representation"</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-            <span class="s2">&quot;A component requires a representation kind the provided &quot;</span>
-            <span class="s2">&quot;space does not offer. The diagnostic names both the &quot;</span>
-            <span class="s2">&quot;provided and the required kind.&quot;</span>
+            <span class="s2">"A component requires a representation kind the provided "</span>
+            <span class="s2">"space does not offer. The diagnostic names both the "</span>
+            <span class="s2">"provided and the required kind."</span>
         <span class="p">),</span>
     <span class="p">),</span>
 <span class="p">)</span>
 <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;pymoo_partial_feedback_unsupported&quot;</span><span class="p">,</span>
+    <span class="s2">"pymoo_partial_feedback_unsupported"</span><span class="p">,</span>
     <span class="n">VocabularyDescriptor</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pymoo_partial_feedback_unsupported&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"pymoo_partial_feedback_unsupported"</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-            <span class="s2">&quot;A Pymoo feedback consumer requires complete batches but the &quot;</span>
-            <span class="s2">&quot;runtime may deliver partial feedback.&quot;</span>
+            <span class="s2">"A Pymoo feedback consumer requires complete batches but the "</span>
+            <span class="s2">"runtime may deliver partial feedback."</span>
         <span class="p">),</span>
     <span class="p">),</span>
 <span class="p">)</span>
 <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;unregistered_diagnostic_code&quot;</span><span class="p">,</span>
+    <span class="s2">"unregistered_diagnostic_code"</span><span class="p">,</span>
     <span class="n">VocabularyDescriptor</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;unregistered_diagnostic_code&quot;</span><span class="p">,</span>
-        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;A diagnostic was emitted with an unregistered code.&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"unregistered_diagnostic_code"</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">"A diagnostic was emitted with an unregistered code."</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">)</span>
 <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;ambiguous_adapter&quot;</span><span class="p">,</span>
+    <span class="s2">"ambiguous_adapter"</span><span class="p">,</span>
     <span class="n">VocabularyDescriptor</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;ambiguous_adapter&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"ambiguous_adapter"</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-            <span class="s2">&quot;More than one lossless adapter can be inserted for one connection.&quot;</span>
+            <span class="s2">"More than one lossless adapter can be inserted for one connection."</span>
         <span class="p">),</span>
     <span class="p">),</span>
 <span class="p">)</span>
@@ -1153,7 +1153,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.compiler.Diagnostic.html#saealib.core.compiler.Diagnostic">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Diagnostic</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A structured compiler finding attached to a contract path.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A structured compiler finding attached to a contract path."""</span>
 
     <span class="n">severity</span><span class="p">:</span> <span class="n">Severity</span>
     <span class="n">code</span><span class="p">:</span> <span class="nb">str</span>
@@ -1164,37 +1164,37 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">ContractPath</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Diagnostic paths must be ContractPath values&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Diagnostic paths must be ContractPath values"</span><span class="p">)</span>
         <span class="n">related</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">related</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">ContractPath</span><span class="p">)</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">related</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;Related diagnostic paths must be ContractPath values&quot;</span>
+                <span class="s2">"Related diagnostic paths must be ContractPath values"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;related&quot;</span><span class="p">,</span> <span class="n">related</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;resolutions&quot;</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">resolutions</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"related"</span><span class="p">,</span> <span class="n">related</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"resolutions"</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">resolutions</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">severity</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2"> [</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">code</span><span class="si">}</span><span class="s2">] at </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span></div>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">severity</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2"> [</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">code</span><span class="si">}</span><span class="s2">] at </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s2">"</span></div>
 
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">DiagnosticBag</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;An append-only collection of diagnostics.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""An append-only collection of diagnostics."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diagnostics</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostics</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diagnostic</span><span class="p">:</span> <span class="n">Diagnostic</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Append one diagnostic.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Append one diagnostic."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">diagnostic</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">extend</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diagnostics</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Append diagnostics from an iterable.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Append diagnostics from an iterable."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostics</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">has_errors</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether an error diagnostic is present.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether an error diagnostic is present."""</span>
         <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
             <span class="n">diagnostic</span><span class="o">.</span><span class="n">severity</span> <span class="ow">is</span> <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span> <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostics</span>
         <span class="p">)</span>
@@ -1207,32 +1207,32 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;missing_genome_codec&quot;</span><span class="p">,</span>
+    <span class="s2">"missing_genome_codec"</span><span class="p">,</span>
     <span class="n">VocabularyDescriptor</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;missing_genome_codec&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"missing_genome_codec"</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-            <span class="s2">&quot;Portable population state requires a GenomeCodec offered by the &quot;</span>
-            <span class="s2">&quot;configured search space.&quot;</span>
+            <span class="s2">"Portable population state requires a GenomeCodec offered by the "</span>
+            <span class="s2">"configured search space."</span>
         <span class="p">),</span>
     <span class="p">),</span>
 <span class="p">)</span>
 <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;missing_runtime_capability&quot;</span><span class="p">,</span>
+    <span class="s2">"missing_runtime_capability"</span><span class="p">,</span>
     <span class="n">VocabularyDescriptor</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;missing_runtime_capability&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"missing_runtime_capability"</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-            <span class="s2">&quot;A graph node requires a runtime capability absent from the &quot;</span>
-            <span class="s2">&quot;configured runtime offer.&quot;</span>
+            <span class="s2">"A graph node requires a runtime capability absent from the "</span>
+            <span class="s2">"configured runtime offer."</span>
         <span class="p">),</span>
     <span class="p">),</span>
 <span class="p">)</span>
 <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;incompatible_feedback_lifecycle&quot;</span><span class="p">,</span>
+    <span class="s2">"incompatible_feedback_lifecycle"</span><span class="p">,</span>
     <span class="n">VocabularyDescriptor</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;incompatible_feedback_lifecycle&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"incompatible_feedback_lifecycle"</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-            <span class="s2">&quot;A feedback producer&#39;s delivery lifecycle does not satisfy the &quot;</span>
-            <span class="s2">&quot;consumer&#39;s declared FeedbackContract.&quot;</span>
+            <span class="s2">"A feedback producer's delivery lifecycle does not satisfy the "</span>
+            <span class="s2">"consumer's declared FeedbackContract."</span>
         <span class="p">),</span>
     <span class="p">),</span>
 <span class="p">)</span>
@@ -1286,7 +1286,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

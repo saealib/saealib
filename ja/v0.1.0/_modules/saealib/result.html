@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.result のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Optimization result returned by the high-level API.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Optimization result returned by the high-level API."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -975,16 +975,16 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">_HISTORY_X_NAMES</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;fe&quot;</span><span class="p">:</span> <span class="s2">&quot;Function evaluations&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;gen&quot;</span><span class="p">:</span> <span class="s2">&quot;Generations&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;decision_count&quot;</span><span class="p">:</span> <span class="s2">&quot;Decisions&quot;</span><span class="p">,</span>
+    <span class="s2">"fe"</span><span class="p">:</span> <span class="s2">"Function evaluations"</span><span class="p">,</span>
+    <span class="s2">"gen"</span><span class="p">:</span> <span class="s2">"Generations"</span><span class="p">,</span>
+    <span class="s2">"decision_count"</span><span class="p">:</span> <span class="s2">"Decisions"</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="n">_HISTORY_X</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">_HISTORY_X_NAMES</span><span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">HistorySeries</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A history series and the names used to describe its coordinates.</span>
+<span class="w">    </span><span class="sd">"""A history series and the names used to describe its coordinates.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -996,7 +996,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Display name for the independent coordinate.</span>
 <span class="sd">    y_name : str</span>
 <span class="sd">        Display name for the dependent coordinate.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
@@ -1008,7 +1008,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Result.html#saealib.Result">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Result</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Optimization result returned by :func:`minimize` / :func:`maximize`.</span>
+<span class="w">    </span><span class="sd">"""Optimization result returned by :func:`minimize` / :func:`maximize`.</span>
 
 <span class="sd">    ``x``/``f``/``fe``/``gen`` are fixed at creation time (the arrays are</span>
 <span class="sd">    copied).  ``ctx``/``history``/``archive``/``pareto_archive``/``population``</span>
@@ -1033,7 +1033,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Execution history recorded during the run.</span>
 <span class="sd">    ctx : OptimizationState</span>
 <span class="sd">        Full optimization context providing access to the archive and more.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
@@ -1046,13 +1046,13 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Result.html#saealib.Result.from_state">[ドキュメント]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_state</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a result from the final or currently observed state.</span>
+<span class="w">        </span><span class="sd">"""Build a result from the final or currently observed state.</span>
 
 <span class="sd">        Result feasibility uses ``problem.eps_cv`` and intentionally differs</span>
 <span class="sd">        from ``problem.handler.feasibility_threshold``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">archive_f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">archive_cv</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="sd">        """</span>
+        <span class="n">archive_f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">archive_cv</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">direction</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span>
         <span class="n">eps</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">eps_cv</span>
 
@@ -1063,24 +1063,24 @@ window.runMermaid = runMermaid;</script>
             <span class="n">scores</span> <span class="o">=</span> <span class="n">archive_f</span><span class="p">[</span><span class="n">pool</span><span class="p">]</span> <span class="o">@</span> <span class="n">direction</span>
             <span class="n">best_idx</span> <span class="o">=</span> <span class="n">pool</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">scores</span><span class="p">))]</span>
             <span class="k">try</span><span class="p">:</span>
-                <span class="n">best_x</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)[</span><span class="n">best_idx</span><span class="p">]</span>
+                <span class="n">best_x</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)[</span><span class="n">best_idx</span><span class="p">]</span>
             <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
                 <span class="n">best_x</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="n">best_f</span> <span class="o">=</span> <span class="n">archive_f</span><span class="p">[</span><span class="n">best_idx</span><span class="p">]</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">pareto_archive</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
                 <span class="k">try</span><span class="p">:</span>
-                    <span class="n">best_x</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
+                    <span class="n">best_x</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)</span>
                 <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
                     <span class="n">best_x</span> <span class="o">=</span> <span class="kc">None</span>
-                <span class="n">best_f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+                <span class="n">best_f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">non_dominated_sort</span>
 
                 <span class="n">_</span><span class="p">,</span> <span class="n">fronts</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">archive_f</span><span class="p">[</span><span class="n">pool</span><span class="p">],</span> <span class="n">direction</span><span class="o">=</span><span class="n">direction</span><span class="p">)</span>
                 <span class="n">pareto_idx</span> <span class="o">=</span> <span class="n">pool</span><span class="p">[</span><span class="n">fronts</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
                 <span class="k">try</span><span class="p">:</span>
-                    <span class="n">best_x</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)[</span><span class="n">pareto_idx</span><span class="p">]</span>
+                    <span class="n">best_x</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)[</span><span class="n">pareto_idx</span><span class="p">]</span>
                 <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
                     <span class="n">best_x</span> <span class="o">=</span> <span class="kc">None</span>
                 <span class="n">best_f</span> <span class="o">=</span> <span class="n">archive_f</span><span class="p">[</span><span class="n">pareto_idx</span><span class="p">]</span>
@@ -1097,22 +1097,22 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">problem</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the problem referenced by the optimization state.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the problem referenced by the optimization state."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">problem</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">archive</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the archive referenced by the optimization state.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the archive referenced by the optimization state."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">pareto_archive</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the Pareto archive referenced by the optimization state.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the Pareto archive referenced by the optimization state."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">pareto_archive</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">population</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the population referenced by the optimization state.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the population referenced by the optimization state."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">population</span>
 
 <div class="viewcode-block" id="Result.history_series">
@@ -1121,25 +1121,25 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="nb">float</span><span class="p">],</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">x</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;fe&quot;</span><span class="p">,</span>
+        <span class="n">x</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"fe"</span><span class="p">,</span>
         <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">**</span><span class="n">value_kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HistorySeries</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one scalar value per recorded history generation.</span>
+<span class="w">        </span><span class="sd">"""Return one scalar value per recorded history generation.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        value : str or callable</span>
 <span class="sd">            Registered value name, or a callable mapping one history record to</span>
 <span class="sd">            a scalar. A callable also requires *channel*.</span>
-<span class="sd">        x : {&quot;fe&quot;, &quot;gen&quot;, &quot;decision_count&quot;}, optional</span>
+<span class="sd">        x : {"fe", "gen", "decision_count"}, optional</span>
 <span class="sd">            Column supplying the independent coordinate.</span>
 <span class="sd">        channel : str, optional</span>
 <span class="sd">            History channel whose records feed a callable *value*.</span>
 <span class="sd">        **value_kwargs</span>
 <span class="sd">            Arguments required by the registered value: ``reference_point``</span>
-<span class="sd">            for ``&quot;hypervolume&quot;``, ``reference_front`` for ``&quot;gd&quot;``,</span>
-<span class="sd">            ``&quot;gd_plus&quot;``, ``&quot;igd&quot;``, ``&quot;igd_plus&quot;`` and ``&quot;spread&quot;``.</span>
+<span class="sd">            for ``"hypervolume"``, ``reference_front`` for ``"gd"``,</span>
+<span class="sd">            ``"gd_plus"``, ``"igd"``, ``"igd_plus"`` and ``"spread"``.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1169,19 +1169,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        front; ``front_size`` collapsing to a single point is the visible sign.</span>
 
 <span class="sd">        Feasibility elsewhere in the series rests on different thresholds:</span>
-<span class="sd">        ``&quot;best&quot;`` selects from the archive under ``problem.eps_cv``, and</span>
-<span class="sd">        ``&quot;feasible_ratio&quot;`` counts the population under the running</span>
+<span class="sd">        ``"best"`` selects from the archive under ``problem.eps_cv``, and</span>
+<span class="sd">        ``"feasible_ratio"`` counts the population under the running</span>
 <span class="sd">        ``problem.handler.feasibility_threshold``. The three are independent</span>
 <span class="sd">        and can disagree, most visibly while epsilon is relaxed.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">x</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_HISTORY_X</span><span class="p">:</span>
-            <span class="n">valid</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">&quot;&#39;</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_HISTORY_X_NAMES</span><span class="p">)</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;x must be one of: </span><span class="si">{</span><span class="n">valid</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+            <span class="n">valid</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">"'</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_HISTORY_X_NAMES</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"x must be one of: </span><span class="si">{</span><span class="n">valid</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">history</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;history_series requires execution history, but the result has none. &quot;</span>
-                <span class="s2">&quot;Record it by passing history_channels=[...] to minimize() or by &quot;</span>
-                <span class="s2">&quot;enabling it on the Optimizer with set_history([...]).&quot;</span>
+                <span class="s2">"history_series requires execution history, but the result has none. "</span>
+                <span class="s2">"Record it by passing history_channels=[...] to minimize() or by "</span>
+                <span class="s2">"enabling it on the Optimizer with set_history([...])."</span>
             <span class="p">)</span>
 
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
@@ -1190,31 +1190,31 @@ window.runMermaid = runMermaid;</script>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">spec</span> <span class="o">=</span> <span class="n">_HISTORY_VALUES</span><span class="p">[</span><span class="n">value</span><span class="p">]</span>
             <span class="k">except</span> <span class="ne">KeyError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-                <span class="n">valid</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_HISTORY_VALUES</span><span class="p">)</span>
+                <span class="n">valid</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_HISTORY_VALUES</span><span class="p">)</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;Unknown history value </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">. Choose one of: </span><span class="si">{</span><span class="n">valid</span><span class="si">}</span><span class="s2">.&quot;</span>
+                    <span class="sa">f</span><span class="s2">"Unknown history value </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">. Choose one of: </span><span class="si">{</span><span class="n">valid</span><span class="si">}</span><span class="s2">."</span>
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">channel</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s1">&#39;history_series value &quot;</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s1">&quot; requires the &#39;</span>
-                    <span class="sa">f</span><span class="s1">&#39;&quot;</span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">channel</span><span class="si">}</span><span class="s1">&quot; history channel. &#39;</span>
-                    <span class="s2">&quot;Enable it with minimize(..., history_channels=[...]) or &quot;</span>
-                    <span class="s2">&quot;Optimizer.set_history([...]), then rerun the optimization.&quot;</span>
+                    <span class="sa">f</span><span class="s1">'history_series value "</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s1">" requires the '</span>
+                    <span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">channel</span><span class="si">}</span><span class="s1">" history channel. '</span>
+                    <span class="s2">"Enable it with minimize(..., history_channels=[...]) or "</span>
+                    <span class="s2">"Optimizer.set_history([...]), then rerun the optimization."</span>
                 <span class="p">)</span>
             <span class="n">y</span> <span class="o">=</span> <span class="n">_builtin_values</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">spec</span><span class="p">,</span> <span class="n">value_kwargs</span><span class="p">)</span>
             <span class="n">y_name</span> <span class="o">=</span> <span class="n">value</span>
         <span class="k">elif</span> <span class="nb">callable</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">channel</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;A callable history value requires channel=... so its &quot;</span>
-                    <span class="s2">&quot;records can be selected.&quot;</span>
+                    <span class="s2">"A callable history value requires channel=... so its "</span>
+                    <span class="s2">"records can be selected."</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">channel</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s1">&#39;history_series callable value requires the &quot;</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s1">&quot; &#39;</span>
-                    <span class="s2">&quot;history channel. Enable it with &quot;</span>
-                    <span class="s2">&quot;minimize(..., history_channels=[...]) or &quot;</span>
-                    <span class="s2">&quot;Optimizer.set_history([...]), then rerun the optimization.&quot;</span>
+                    <span class="sa">f</span><span class="s1">'history_series callable value requires the "</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s1">" '</span>
+                    <span class="s2">"history channel. Enable it with "</span>
+                    <span class="s2">"minimize(..., history_channels=[...]) or "</span>
+                    <span class="s2">"Optimizer.set_history([...]), then rerun the optimization."</span>
                 <span class="p">)</span>
             <span class="n">records</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="o">.</span><span class="n">records</span><span class="p">(</span><span class="n">channel</span><span class="p">))</span>
             <span class="k">try</span><span class="p">:</span>
@@ -1222,20 +1222,20 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">x_values</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="n">x</span><span class="p">])</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">]</span>
             <span class="k">except</span> <span class="ne">KeyError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s1">&#39;history channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s1"> is missing the &quot;</span><span class="si">{</span><span class="n">x</span><span class="si">}</span><span class="s1">&quot; column.&#39;</span>
+                    <span class="sa">f</span><span class="s1">'history channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s1"> is missing the "</span><span class="si">{</span><span class="n">x</span><span class="si">}</span><span class="s1">" column.'</span>
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
             <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;A callable history value must return a scalar number.&quot;</span>
+                    <span class="s2">"A callable history value must return a scalar number."</span>
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
             <span class="k">return</span> <span class="n">HistorySeries</span><span class="p">(</span>
                 <span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x_values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span>
                 <span class="n">y</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span>
                 <span class="n">x_name</span><span class="o">=</span><span class="n">_HISTORY_X_NAMES</span><span class="p">[</span><span class="n">x</span><span class="p">],</span>
-                <span class="n">y_name</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;__name__&quot;</span><span class="p">,</span> <span class="s2">&quot;callable&quot;</span><span class="p">),</span>
+                <span class="n">y_name</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="s2">"callable"</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;value must be a registered name or callable.&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"value must be a registered name or callable."</span><span class="p">)</span>
 
         <span class="n">x_values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">channel</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">HistorySeries</span><span class="p">(</span>
@@ -1296,7 +1296,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

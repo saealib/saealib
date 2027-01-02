@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.problem.constraint のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Constraint classes and handlers.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Constraint classes and handlers."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -974,7 +974,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="InequalityConstraint">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">InequalityConstraint</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    A single inequality constraint: g(x) &lt;= threshold.</span>
 
 <span class="sd">    Parameters</span>
@@ -983,7 +983,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Constraint function g(x). Should return a scalar float.</span>
 <span class="sd">    threshold : float, optional</span>
 <span class="sd">        Right-hand side of the constraint g(x) &lt;= threshold. Default: 0.0.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="InequalityConstraint.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint.__init__">[ドキュメント]</a>
@@ -995,14 +995,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="InequalityConstraint.evaluate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint.evaluate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the raw constraint value g(x).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the raw constraint value g(x)."""</span>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="p">(</span><span class="n">x</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="InequalityConstraint.violation_from_value">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint.violation_from_value">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">violation_from_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">g</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the violation for an already-evaluated raw value g(x).</span>
 
 <span class="sd">        This is the single source of truth for the per-constraint violation</span>
@@ -1020,21 +1020,21 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        float</span>
 <span class="sd">            Constraint violation: max(0, g - threshold).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">g</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="InequalityConstraint.violation">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint.violation">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">violation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return constraint violation: max(0, g(x) - threshold).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return constraint violation: max(0, g(x) - threshold)."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">violation_from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">x</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="InequalityConstraint.evaluate_with_violation">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint.evaluate_with_violation">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_with_violation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the raw value and violation with a single function evaluation.</span>
 
 <span class="sd">        Returns</span>
@@ -1043,7 +1043,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Raw constraint value g(x).</span>
 <span class="sd">        cv : float</span>
 <span class="sd">            Constraint violation: max(0, g(x) - threshold).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">g</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">g</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">violation_from_value</span><span class="p">(</span><span class="n">g</span><span class="p">)</span></div>
 
@@ -1051,7 +1051,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="InequalityConstraint.gradient">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint.gradient">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">gradient</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the gradient of g(x) with respect to x, if available.</span>
 
 <span class="sd">        Override this in a subclass to enable gradient-based constraint</span>
@@ -1068,7 +1068,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        np.ndarray or None</span>
 <span class="sd">            Gradient vector with shape = (dim, ), or ``None`` when no</span>
 <span class="sd">            gradient is available.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="kc">None</span></div>
 </div>
 
@@ -1077,7 +1077,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="EqualityConstraint">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EqualityConstraint.html#saealib.EqualityConstraint">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EqualityConstraint</span><span class="p">(</span><span class="n">InequalityConstraint</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    A single equality constraint: h(x) = 0, satisfied within a tolerance.</span>
 
 <span class="sd">    The violation is ``max(0, |h(x)| - tolerance)``, reusing the inequality</span>
@@ -1100,7 +1100,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -----</span>
 <span class="sd">    Provide an analytical Jacobian by overriding :meth:`gradient` to return</span>
 <span class="sd">    ``∇h(x)``; this enables gradient-based constraint handlers (e.g. repair).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="EqualityConstraint.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EqualityConstraint.html#saealib.EqualityConstraint.__init__">[ドキュメント]</a>
@@ -1112,7 +1112,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="EqualityConstraint.violation_from_value">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EqualityConstraint.html#saealib.EqualityConstraint.violation_from_value">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">violation_from_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">g</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return equality violation: max(0, abs(h(x)) - tolerance).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return equality violation: max(0, abs(h(x)) - tolerance)."""</span>
         <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">g</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">tolerance</span><span class="p">)</span></div>
 </div>
 
@@ -1121,7 +1121,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ConstraintHandler">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ConstraintHandler.html#saealib.ConstraintHandler">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ConstraintHandler</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Pluggable constraint-processing strategy.</span>
 
 <span class="sd">    A ``ConstraintHandler`` exposes the constraint-handling lifecycle as a set</span>
@@ -1135,13 +1135,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Ask            -&gt; [repair(x, constraints, lb, ub)]</span>
 <span class="sd">                       -&gt; evaluate f, g</span>
 <span class="sd">                       -&gt; [compute_cv(constraints, x, g)]        -&gt; cv</span>
-<span class="sd">                       -&gt; [augment_objective(f, constraints, x, g)] -&gt; f&#39;</span>
-<span class="sd">        Tell           -&gt; Comparator(f&#39;, cv) with eps_cv = feasibility_threshold</span>
+<span class="sd">                       -&gt; [augment_objective(f, constraints, x, g)] -&gt; f'</span>
+<span class="sd">        Tell           -&gt; Comparator(f', cv) with eps_cv = feasibility_threshold</span>
 <span class="sd">        Generation end -&gt; [on_generation_end(gen, population)]</span>
 
 <span class="sd">    Only :meth:`compute_cv` is abstract; the remaining hooks have sensible</span>
 <span class="sd">    defaults so that subclasses implement just what they need.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="ConstraintHandler.repair">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ConstraintHandler.html#saealib.ConstraintHandler.repair">[ドキュメント]</a>
@@ -1153,7 +1153,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Repair a design vector before evaluation.</span>
 
 <span class="sd">        Called by the algorithm after each variation operator (crossover /</span>
@@ -1169,7 +1169,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        x : np.ndarray</span>
 <span class="sd">            The design vector to repair. shape = (dim, )</span>
 <span class="sd">        constraints : list[InequalityConstraint]</span>
-<span class="sd">            The problem&#39;s domain constraints.</span>
+<span class="sd">            The problem's domain constraints.</span>
 <span class="sd">        lb : np.ndarray</span>
 <span class="sd">            Lower bounds. shape = (dim, )</span>
 <span class="sd">        ub : np.ndarray</span>
@@ -1182,7 +1182,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            The repaired design vector. shape = (dim, )</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span></div>
 
 
@@ -1195,13 +1195,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Aggregate raw constraint values into a scalar constraint violation.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        constraints : list[InequalityConstraint]</span>
-<span class="sd">            The problem&#39;s inequality constraints, aligned with ``g``.</span>
+<span class="sd">            The problem's inequality constraints, aligned with ``g``.</span>
 <span class="sd">        x : np.ndarray</span>
 <span class="sd">            The evaluated design vector. shape = (dim, )</span>
 <span class="sd">        g : np.ndarray</span>
@@ -1211,7 +1211,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        float</span>
 <span class="sd">            Aggregate constraint violation (``cv``); ``0.0`` means feasible.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="o">...</span></div>
 
 
@@ -1224,7 +1224,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Transform objective values using constraint information.</span>
 
 <span class="sd">        Used by penalty-based or augmented-Lagrangian strategies. The default</span>
@@ -1235,7 +1235,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        f : np.ndarray</span>
 <span class="sd">            Raw objective values. shape = (n_obj, )</span>
 <span class="sd">        constraints : list[InequalityConstraint]</span>
-<span class="sd">            The problem&#39;s inequality constraints, aligned with ``g``.</span>
+<span class="sd">            The problem's inequality constraints, aligned with ``g``.</span>
 <span class="sd">        x : np.ndarray</span>
 <span class="sd">            The evaluated design vector. shape = (dim, )</span>
 <span class="sd">        g : np.ndarray</span>
@@ -1245,19 +1245,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            The (possibly) augmented objective values. shape = (n_obj, )</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">f</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">feasibility_threshold</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Constraint-violation threshold below which a solution is feasible.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Constraint-violation threshold below which a solution is feasible."""</span>
         <span class="k">return</span> <span class="mf">1e-6</span>
 
 <div class="viewcode-block" id="ConstraintHandler.on_generation_end">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ConstraintHandler.html#saealib.ConstraintHandler.on_generation_end">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">on_generation_end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gen</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Run end-of-generation bookkeeping.</span>
 
 <span class="sd">        Used by adaptive strategies (e.g. ε-level control) that update their</span>
@@ -1269,7 +1269,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            The generation index that just finished.</span>
 <span class="sd">        population : Population</span>
 <span class="sd">            The current population.</span>
-<span class="sd">        &quot;&quot;&quot;</span></div>
+<span class="sd">        """</span></div>
 </div>
 
 
@@ -1277,7 +1277,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="StaticToleranceHandler">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.StaticToleranceHandler.html#saealib.StaticToleranceHandler">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">StaticToleranceHandler</span><span class="p">(</span><span class="n">ConstraintHandler</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Default constraint handler reproducing the static-tolerance behavior.</span>
 
 <span class="sd">    The constraint violation is the sum of per-constraint violations</span>
@@ -1292,7 +1292,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    eps_cv : float, optional</span>
 <span class="sd">        Feasibility threshold returned by :attr:`feasibility_threshold`.</span>
 <span class="sd">        Default: 1e-6.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="StaticToleranceHandler.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.StaticToleranceHandler.html#saealib.StaticToleranceHandler.__init__">[ドキュメント]</a>
@@ -1308,7 +1308,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the sum of per-constraint ``c_i.violation_from_value(g_i)``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the sum of per-constraint ``c_i.violation_from_value(g_i)``."""</span>
         <span class="n">cv</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="k">for</span> <span class="n">gi</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">constraints</span><span class="p">):</span>
             <span class="n">cv</span> <span class="o">+=</span> <span class="n">c</span><span class="o">.</span><span class="n">violation_from_value</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">gi</span><span class="p">))</span>
@@ -1317,7 +1317,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">feasibility_threshold</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Fixed feasibility threshold ``eps_cv``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Fixed feasibility threshold ``eps_cv``."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eps_cv</span></div>
 
 
@@ -1325,7 +1325,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="EpsilonConstraintHandler">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EpsilonConstraintHandler.html#saealib.EpsilonConstraintHandler">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EpsilonConstraintHandler</span><span class="p">(</span><span class="n">ConstraintHandler</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Dynamic ε-constraint handler.</span>
 
 <span class="sd">    The feasibility threshold ε starts at ``schedule(0)`` and is updated</span>
@@ -1335,7 +1335,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Each call to :meth:`on_generation_end` sets</span>
 <span class="sd">    ``comparator.eps_cv = feasibility_threshold`` via the runner, so the</span>
-<span class="sd">    comparator&#39;s feasibility criterion tightens in sync with ε.</span>
+<span class="sd">    comparator's feasibility criterion tightens in sync with ε.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1352,7 +1352,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">      ``EqualityConstraint.tolerance`` field is intentionally bypassed so</span>
 <span class="sd">      that ε controls the feasibility threshold globally).</span>
 <span class="sd">    - *Inequality* constraints: ``max(0, g(x) - threshold) ** 2``  (squared</span>
-<span class="sd">      positive part; the constraint&#39;s ``threshold`` still applies).</span>
+<span class="sd">      positive part; the constraint's ``threshold`` still applies).</span>
 
 <span class="sd">    This follows the constraint-violation formulation summarized by</span>
 <span class="sd">    Mezura-Montes &amp; Coello Coello (2011): inequality violations are squared,</span>
@@ -1365,7 +1365,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    The ε-constrained method itself originates from Takahama &amp; Sakai</span>
 <span class="sd">    (2006). The aggregation described above is the one given by the</span>
 <span class="sd">    Mezura-Montes &amp; Coello Coello (2011) survey, which attributes the method</span>
-<span class="sd">    to them; it is not Takahama &amp; Sakai&#39;s own, which raises the inequality</span>
+<span class="sd">    to them; it is not Takahama &amp; Sakai's own, which raises the inequality</span>
 <span class="sd">    and equality terms to one shared exponent rather than squaring only the</span>
 <span class="sd">    inequalities.</span>
 
@@ -1375,7 +1375,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    C. A. (2011). Constraint-handling in nature-inspired numerical</span>
 <span class="sd">    optimization: Past, present and future. *Swarm and Evolutionary</span>
 <span class="sd">    Computation*, 1(4), 173-194.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="EpsilonConstraintHandler.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EpsilonConstraintHandler.html#saealib.EpsilonConstraintHandler.__init__">[ドキュメント]</a>
@@ -1392,7 +1392,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return ``|h|`` for equality and ``max(0, g-threshold)**2`` for inequality.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return ``|h|`` for equality and ``max(0, g-threshold)**2`` for inequality."""</span>
         <span class="n">cv</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="k">for</span> <span class="n">gi</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">constraints</span><span class="p">):</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">EqualityConstraint</span><span class="p">):</span>
@@ -1404,13 +1404,13 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">feasibility_threshold</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Current ε; the comparator treats ``cv &lt;= ε`` as feasible.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Current ε; the comparator treats ``cv &lt;= ε`` as feasible."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eps</span>
 
 <div class="viewcode-block" id="EpsilonConstraintHandler.on_generation_end">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EpsilonConstraintHandler.html#saealib.EpsilonConstraintHandler.on_generation_end">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">on_generation_end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gen</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Update internal ε to ``schedule(gen)``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Update internal ε to ``schedule(gen)``."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_eps</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_schedule</span><span class="p">(</span><span class="n">gen</span><span class="p">))</span></div>
 </div>
 
@@ -1419,14 +1419,14 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_numerical_gradient</span><span class="p">(</span>
     <span class="n">c</span><span class="p">:</span> <span class="n">InequalityConstraint</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">g0</span><span class="p">:</span> <span class="nb">float</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Forward-difference approximation of ``c``&#39;s gradient at ``x``.</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Forward-difference approximation of ``c``'s gradient at ``x``.</span>
 
 <span class="sd">    Step size ``sqrt(eps_machine) * max(1, |x_i|)`` follows the standard</span>
 <span class="sd">    forward-difference rule of thumb (balances truncation vs. rounding</span>
 <span class="sd">    error) scaled to the magnitude of each coordinate, since the paper only</span>
-<span class="sd">    specifies &quot;a small positive scalar&quot; without a concrete value.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    specifies "a small positive scalar" without a concrete value.</span>
+<span class="sd">    """</span>
     <span class="n">step_scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span><span class="p">)</span>
     <span class="n">grad</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
@@ -1440,7 +1440,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="GradientRepairHandler">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GradientRepairHandler.html#saealib.GradientRepairHandler">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">GradientRepairHandler</span><span class="p">(</span><span class="n">ConstraintHandler</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Gradient-based constraint repair handler.</span>
 
 <span class="sd">    Implements the repair procedure of Chootinan &amp; Chen (2006): each call</span>
@@ -1455,8 +1455,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    using the Moore-Penrose pseudoinverse, since ``J`` is generally</span>
 <span class="sd">    not square. Satisfied constraints contribute no row to ``J``/``ΔV`` for</span>
-<span class="sd">    that iteration, per the paper&#39;s remark that &quot;there is no</span>
-<span class="sd">    need to adjust ... non-violated constraints.&quot; Iteration stops early once</span>
+<span class="sd">    that iteration, per the paper's remark that "there is no</span>
+<span class="sd">    need to adjust ... non-violated constraints." Iteration stops early once</span>
 <span class="sd">    no constraint is violated, or once ``max(|Δx|) &lt; epsilon``.</span>
 
 <span class="sd">    ``ΔV`` follows the cited repair procedure. For an inequality constraint</span>
@@ -1464,7 +1464,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :class:`InequalityConstraint`), ``ΔV_i =</span>
 <span class="sd">    threshold - g(x)``. For an :class:`EqualityConstraint` (``h(x) = 0`` by</span>
 <span class="sd">    construction, i.e. the target value is already embedded as 0), ``ΔV_i =</span>
-<span class="sd">    -h(x)``; both are the paper&#39;s &quot;target minus current value.&quot; The paper&#39;s</span>
+<span class="sd">    -h(x)``; both are the paper's "target minus current value." The paper's</span>
 <span class="sd">    worked example uses ``ΔV = c - h(x) = 1``,</span>
 <span class="sd">    which is the sign that the printed equality row does not</span>
 <span class="sd">    literally show but the numeric example requires).</span>
@@ -1491,7 +1491,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`chootinan2006gradientrepair`: Chootinan, P., &amp; Chen, A. (2006).</span>
 <span class="sd">    Constraint handling in genetic algorithms using a gradient-based repair</span>
 <span class="sd">    method. *Computers &amp; Operations Research*, 33(8), 2263-2281.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="GradientRepairHandler.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GradientRepairHandler.html#saealib.GradientRepairHandler.__init__">[ドキュメント]</a>
@@ -1510,7 +1510,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply simultaneous pseudoinverse updates toward feasibility, then clip.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply simultaneous pseudoinverse updates toward feasibility, then clip."""</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_iter</span><span class="p">):</span>
             <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1550,7 +1550,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return sum of per-constraint violations (same as StaticToleranceHandler).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return sum of per-constraint violations (same as StaticToleranceHandler)."""</span>
         <span class="n">cv</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="k">for</span> <span class="n">gi</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">constraints</span><span class="p">):</span>
             <span class="n">cv</span> <span class="o">+=</span> <span class="n">c</span><span class="o">.</span><span class="n">violation_from_value</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">gi</span><span class="p">))</span>
@@ -1562,7 +1562,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="linear_epsilon_schedule">
 <a class="viewcode-back" href="../../../api/problem.html#saealib.linear_epsilon_schedule">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">linear_epsilon_schedule</span><span class="p">(</span><span class="n">eps0</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">n_gen</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">float</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Return a linear ε schedule: ``eps0`` at gen 0, ``0.0`` at gen ``n_gen``.</span>
 
 <span class="sd">    Parameters</span>
@@ -1576,7 +1576,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    callable</span>
 <span class="sd">        ``schedule(gen) -&gt; float``</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_schedule</span><span class="p">(</span><span class="n">gen</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
         <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">eps0</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">gen</span> <span class="o">/</span> <span class="n">n_gen</span><span class="p">))</span>
@@ -1588,7 +1588,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="exponential_epsilon_schedule">
 <a class="viewcode-back" href="../../../api/problem.html#saealib.exponential_epsilon_schedule">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">exponential_epsilon_schedule</span><span class="p">(</span><span class="n">eps0</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">decay</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">float</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Return an exponential ε schedule: ``eps0 * decay**gen``.</span>
 
 <span class="sd">    Parameters</span>
@@ -1602,7 +1602,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    callable</span>
 <span class="sd">        ``schedule(gen) -&gt; float``</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_schedule</span><span class="p">(</span><span class="n">gen</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">eps0</span> <span class="o">*</span> <span class="p">(</span><span class="n">decay</span><span class="o">**</span><span class="n">gen</span><span class="p">)</span>
@@ -1659,7 +1659,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

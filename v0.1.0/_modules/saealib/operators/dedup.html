@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -956,7 +956,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.operators.dedup</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Duplicate elimination operator for offspring filtering.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Duplicate elimination operator for offspring filtering."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -979,7 +979,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.DuplicateElimination.html#saealib.DuplicateElimination">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">DuplicateElimination</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Filter offspring that duplicate any member of the current population.</span>
+<span class="w">    </span><span class="sd">"""Filter offspring that duplicate any member of the current population.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    max_retries : int</span>
 <span class="sd">        Maximum number of regeneration attempts per</span>
 <span class="sd">        :meth:`~saealib.algorithms.ga.GA.ask` call.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">atol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-16</span>
     <span class="n">rtol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
@@ -1003,36 +1003,36 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="DuplicateElimination.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.DuplicateElimination.html#saealib.DuplicateElimination.contract">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the duplicate-filter contract.&quot;&quot;&quot;</span>
-        <span class="n">representation</span> <span class="o">=</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;R&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Return the duplicate-filter contract."""</span>
+        <span class="n">representation</span> <span class="o">=</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"R"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;duplicate_filter&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
+                <span class="s2">"duplicate_filter"</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;offspring&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"offspring"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
                             <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;GenomeBatch&quot;</span><span class="p">,</span>
-                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;representation&quot;</span><span class="p">:</span> <span class="n">representation</span><span class="p">},</span>
+                                <span class="n">kind</span><span class="o">=</span><span class="s2">"GenomeBatch"</span><span class="p">,</span>
+                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">"representation"</span><span class="p">:</span> <span class="n">representation</span><span class="p">},</span>
                             <span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
                         <span class="p">),</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;population&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"population"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
                             <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;GenomeBatch&quot;</span><span class="p">,</span>
-                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;representation&quot;</span><span class="p">:</span> <span class="n">representation</span><span class="p">},</span>
+                                <span class="n">kind</span><span class="o">=</span><span class="s2">"GenomeBatch"</span><span class="p">,</span>
+                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">"representation"</span><span class="p">:</span> <span class="n">representation</span><span class="p">},</span>
                             <span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
                     <span class="n">outputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;duplicates&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"duplicates"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">OUTPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;RowPredicate&quot;</span><span class="p">),</span>
+                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"RowPredicate"</span><span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
@@ -1044,7 +1044,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="DuplicateElimination.find_duplicates">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.DuplicateElimination.html#saealib.DuplicateElimination.find_duplicates">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">find_duplicates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">off_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">pop_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a boolean mask of offspring that duplicate the population.</span>
+<span class="w">        </span><span class="sd">"""Return a boolean mask of offspring that duplicate the population.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1059,7 +1059,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            ``True`` where ``off_x[i]`` is element-wise close to any row of</span>
 <span class="sd">            ``pop_x``, using the same ``atol`` / ``rtol`` as</span>
 <span class="sd">            :meth:`~saealib.population.archive.ArchiveMixin._find_idx`.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">close</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
             <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">pop_x</span><span class="p">[</span><span class="kc">None</span><span class="p">],</span> <span class="n">off_x</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">atol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">atol</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rtol</span><span class="p">),</span>
             <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
@@ -1117,7 +1117,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

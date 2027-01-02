@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,12 +957,12 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.comparators.comparators のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""</span>
 <span class="sd">Comparators module.</span>
 
 <span class="sd">This module defines comparator classes and Pareto-related utility functions</span>
 <span class="sd">for ranking and comparing solutions in single- and multi-objective optimization.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -999,7 +999,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Comparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Comparator</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Base class for comparator.</span>
 
 <span class="sd">    Attributes</span>
@@ -1016,7 +1016,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    direction : np.ndarray or None</span>
 <span class="sd">        Per-objective optimization directions (+1 = maximize, -1 = minimize).</span>
 <span class="sd">        None means all objectives are minimized.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.__init__">[ドキュメント]</a>
@@ -1038,7 +1038,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.sort_population">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Sort population based on their attributes.</span>
 
 <span class="sd">        Parameters</span>
@@ -1050,7 +1050,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Sorted population indices.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">pass</span></div>
 
 
@@ -1058,7 +1058,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.compare_population">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compare individual a and b in population.</span>
 
 <span class="sd">        Parameters</span>
@@ -1077,7 +1077,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            -1 if the individual a is better than the individual b.</span>
 <span class="sd">            1 if the individual a is worse than the individual b.</span>
 <span class="sd">            0 if the individual a is equal to the individual b.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">pass</span></div>
 
 
@@ -1085,7 +1085,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.compare">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fa</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_a</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">fb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_b</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compare two solutions directly from raw values.</span>
 
 <span class="sd">        This is the low-overhead variant of ``compare_population`` that avoids</span>
@@ -1106,18 +1106,18 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        int</span>
 <span class="sd">            -1 if a is better than b, 1 if b is better than a, 0 if equal.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">pass</span></div>
 
 
 <div class="viewcode-block" id="Comparator.get_required_attrs">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.get_required_attrs">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_required_attrs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return population attributes this comparator needs to persist.</span>
+<span class="w">        </span><span class="sd">"""Return population attributes this comparator needs to persist.</span>
 
 <span class="sd">        Population-relative ranking state (e.g. SPEA2 fitness) that must</span>
 <span class="sd">        survive across selections belongs here as a named, typed attribute</span>
-<span class="sd">        rather than in the population&#39;s transient cache. Default: no</span>
+<span class="sd">        rather than in the population's transient cache. Default: no</span>
 <span class="sd">        additional attributes.</span>
 
 <span class="sd">        Parameters</span>
@@ -1129,14 +1129,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        list[PopulationAttribute]</span>
 <span class="sd">            Empty by default.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="p">[]</span></div>
 
 
 <div class="viewcode-block" id="Comparator.prepare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.prepare_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">prepare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Freshly recompute and materialize population-relative ranking state.</span>
+<span class="w">        </span><span class="sd">"""Freshly recompute and materialize population-relative ranking state.</span>
 
 <span class="sd">        Default is a no-op — comparators whose ranking depends only on</span>
 <span class="sd">        per-individual values already stored in ``f``/``cv`` do not need this.</span>
@@ -1148,14 +1148,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ----------</span>
 <span class="sd">        population : Population</span>
 <span class="sd">            The population to prepare ranking state for.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="kc">None</span></div>
 
 
 <div class="viewcode-block" id="Comparator.rank_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.rank_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">rank_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Prepare population-relative ranking state, then sort.</span>
+<span class="w">        </span><span class="sd">"""Prepare population-relative ranking state, then sort.</span>
 
 <span class="sd">        Equivalent to calling :meth:`prepare_population` followed by</span>
 <span class="sd">        :meth:`sort_population`. Callers performing environmental selection on</span>
@@ -1175,7 +1175,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Sorted population indices, as returned by</span>
 <span class="sd">            :meth:`sort_population`.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prepare_population</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">population</span><span class="p">)</span></div>
 </div>
@@ -1185,7 +1185,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SingleObjectiveComparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SingleObjectiveComparator.html#saealib.SingleObjectiveComparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SingleObjectiveComparator</span><span class="p">(</span><span class="n">Comparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Comparator for single-objective optimization.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Comparator for single-objective optimization."""</span>
 
 <div class="viewcode-block" id="SingleObjectiveComparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SingleObjectiveComparator.html#saealib.SingleObjectiveComparator.__init__">[ドキュメント]</a>
@@ -1204,7 +1204,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SingleObjectiveComparator.sort_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SingleObjectiveComparator.html#saealib.SingleObjectiveComparator.sort_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Sort population based on their fitness and constraint violations.</span>
 
 <span class="sd">        Parameters</span>
@@ -1216,32 +1216,32 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Sorted population indices.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="sd">        """</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sort</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">cv</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="SingleObjectiveComparator.compare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SingleObjectiveComparator.html#saealib.SingleObjectiveComparator.compare_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare individuals a and b; returns -1/0/1.&quot;&quot;&quot;</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Compare individuals a and b; returns -1/0/1."""</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compare</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="n">idx_a</span><span class="p">],</span> <span class="n">cv</span><span class="p">[</span><span class="n">idx_a</span><span class="p">],</span> <span class="n">f</span><span class="p">[</span><span class="n">idx_b</span><span class="p">],</span> <span class="n">cv</span><span class="p">[</span><span class="n">idx_b</span><span class="p">])</span></div>
 
 
 <div class="viewcode-block" id="SingleObjectiveComparator.compare">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SingleObjectiveComparator.html#saealib.SingleObjectiveComparator.compare">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fa</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_a</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">fb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_b</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare two solutions directly without a Population object.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compare two solutions directly without a Population object."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compare</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">cv_a</span><span class="p">,</span> <span class="n">fb</span><span class="p">,</span> <span class="n">cv_b</span><span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_compare</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">fitness_a</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_a</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">fitness_b</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_b</span><span class="p">:</span> <span class="nb">float</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Constraint-domination comparison; -1=a better, 1=b better, 0=equal.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Constraint-domination comparison; -1=a better, 1=b better, 0=equal."""</span>
         <span class="k">if</span> <span class="n">cv_a</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span> <span class="ow">and</span> <span class="n">cv_b</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">cv_a</span> <span class="o">&lt;</span> <span class="n">cv_b</span><span class="p">:</span>
                 <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
@@ -1265,7 +1265,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">return</span> <span class="mi">0</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_sort</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fitness</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Sort solutions based on their fitness and constraint violations.</span>
 
 <span class="sd">        Parameters</span>
@@ -1279,7 +1279,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Sorted indices of the solutions.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">d</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="o">-</span><span class="mf">1.0</span>
         <span class="n">cv_key</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">,</span> <span class="n">cv</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
         <span class="n">obj_key</span> <span class="o">=</span> <span class="n">fitness</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span> <span class="o">*</span> <span class="n">d</span>
@@ -1290,7 +1290,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="WeightedSumComparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.WeightedSumComparator.html#saealib.WeightedSumComparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">WeightedSumComparator</span><span class="p">(</span><span class="n">Comparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Comparator for multi-objective optimization via weighted scalarization.</span>
 
 <span class="sd">    Aggregates multiple objectives into a single scalar using a weighted</span>
@@ -1304,7 +1304,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    direction : np.ndarray</span>
 <span class="sd">        Per-objective optimization directions (±1). shape = (n_obj,)</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="WeightedSumComparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.WeightedSumComparator.html#saealib.WeightedSumComparator.__init__">[ドキュメント]</a>
@@ -1317,7 +1317,7 @@ window.runMermaid = runMermaid;</script>
     <span class="p">):</span>
         <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="s2">&quot;WeightedSumComparator() missing required argument: &#39;direction&#39;&quot;</span>
+                <span class="s2">"WeightedSumComparator() missing required argument: 'direction'"</span>
             <span class="p">)</span>
         <span class="n">_dir</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">_dir</span><span class="p">,</span> <span class="n">eps_cv</span><span class="p">,</span> <span class="n">eps_obj</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">_dir</span><span class="p">)</span></div>
@@ -1326,9 +1326,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="WeightedSumComparator.sort_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.WeightedSumComparator.html#saealib.WeightedSumComparator.sort_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Sort population by weighted sum of objectives, with feasibility first.&quot;&quot;&quot;</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>  <span class="c1"># (n_ind, n_obj)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>  <span class="c1"># (n_ind,)</span>
+<span class="w">        </span><span class="sd">"""Sort population by weighted sum of objectives, with feasibility first."""</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>  <span class="c1"># (n_ind, n_obj)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>  <span class="c1"># (n_ind,)</span>
         <span class="n">scalar</span> <span class="o">=</span> <span class="n">f</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span>  <span class="c1"># (n_ind,) weighted sum per individual</span>
         <span class="n">cv_key</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">,</span> <span class="n">cv</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">lexsort</span><span class="p">((</span><span class="o">-</span><span class="n">scalar</span><span class="p">,</span> <span class="n">cv_key</span><span class="p">))</span></div>
@@ -1337,16 +1337,16 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="WeightedSumComparator.compare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.WeightedSumComparator.html#saealib.WeightedSumComparator.compare_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare two individuals by weighted sum; -1=a better, 1=b better, 0=equal.&quot;&quot;&quot;</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Compare two individuals by weighted sum; -1=a better, 1=b better, 0=equal."""</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compare</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="n">idx_a</span><span class="p">],</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">[</span><span class="n">idx_a</span><span class="p">]),</span> <span class="n">f</span><span class="p">[</span><span class="n">idx_b</span><span class="p">],</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">[</span><span class="n">idx_b</span><span class="p">]))</span></div>
 
 
 <div class="viewcode-block" id="WeightedSumComparator.compare">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.WeightedSumComparator.html#saealib.WeightedSumComparator.compare">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fa</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_a</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">fb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_b</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare two solutions directly without a Population object.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compare two solutions directly without a Population object."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compare</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">cv_a</span><span class="p">,</span> <span class="n">fb</span><span class="p">,</span> <span class="n">cv_b</span><span class="p">)</span></div>
 
 
@@ -1376,7 +1376,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ParetoComparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ParetoComparator.html#saealib.ParetoComparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ParetoComparator</span><span class="p">(</span><span class="n">Comparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Comparator for multi-objective optimization via non-dominated sorting only.</span>
 
 <span class="sd">    Implements rank-only Pareto ordering:</span>
@@ -1400,7 +1400,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    direction : np.ndarray or None</span>
 <span class="sd">        Per-objective optimization directions (+1 = maximize, -1 = minimize).</span>
 <span class="sd">        None means all objectives are minimized (standard Pareto dominance).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="ParetoComparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ParetoComparator.html#saealib.ParetoComparator.__init__">[ドキュメント]</a>
@@ -1426,20 +1426,20 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">sorter</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NonDominatedSorter</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;The non-dominated sorting callable used by this comparator.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""The non-dominated sorting callable used by this comparator."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">dominator</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dominator</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;The dominance predicate used by this comparator.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""The dominance predicate used by this comparator."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span>
 
 <div class="viewcode-block" id="ParetoComparator.sort_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ParetoComparator.html#saealib.ParetoComparator.sort_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Sort by Pareto front rank; infeasible individuals come last.&quot;&quot;&quot;</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Sort by Pareto front rank; infeasible individuals come last."""</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">infeasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 
@@ -1448,7 +1448,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">ranks</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">(</span>
                 <span class="n">f</span><span class="p">[</span><span class="n">feasible</span><span class="p">],</span> <span class="n">direction</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">dominator</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span>
             <span class="p">)</span>
-            <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">ranks</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
+            <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">ranks</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
             <span class="n">sorted_feasible</span> <span class="o">=</span> <span class="n">feasible</span><span class="p">[</span><span class="n">order</span><span class="p">]</span>
 
         <span class="n">sorted_infeasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
@@ -1461,16 +1461,16 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ParetoComparator.compare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ParetoComparator.html#saealib.ParetoComparator.compare_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare via Pareto dominance; -1=a dominates, 1=b dominates, 0=equal.&quot;&quot;&quot;</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Compare via Pareto dominance; -1=a dominates, 1=b dominates, 0=equal."""</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compare</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="n">idx_a</span><span class="p">],</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">[</span><span class="n">idx_a</span><span class="p">]),</span> <span class="n">f</span><span class="p">[</span><span class="n">idx_b</span><span class="p">],</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">[</span><span class="n">idx_b</span><span class="p">]))</span></div>
 
 
 <div class="viewcode-block" id="ParetoComparator.compare">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ParetoComparator.html#saealib.ParetoComparator.compare">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fa</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_a</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">fb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_b</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare two solutions directly without a Population object.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compare two solutions directly without a Population object."""</span>
         <span class="k">if</span> <span class="n">cv_a</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span> <span class="ow">and</span> <span class="n">cv_b</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">cv_a</span> <span class="o">&lt;</span> <span class="n">cv_b</span><span class="p">:</span>
                 <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
@@ -1494,13 +1494,13 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="NSGA2Comparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA2Comparator.html#saealib.NSGA2Comparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">NSGA2Comparator</span><span class="p">(</span><span class="n">ParetoComparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Comparator for multi-objective optimization via NSGA-II style ranking.</span>
 
 <span class="sd">    Extends ParetoComparator with crowding-distance-based secondary ordering:</span>
 
 <span class="sd">    - sort_population: non-dominated sorting + crowding distance</span>
-<span class="sd">    - compare_population: overrides ParetoComparator with Deb et al. (2002)&#39;s</span>
+<span class="sd">    - compare_population: overrides ParetoComparator with Deb et al. (2002)'s</span>
 <span class="sd">      crowded-comparison operator (prec_n): lower rank wins, ties broken by</span>
 <span class="sd">      higher crowding distance -- see :meth:`compare_population`</span>
 
@@ -1515,7 +1515,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    direction : np.ndarray or None</span>
 <span class="sd">        Per-objective optimization directions (+1 = maximize, -1 = minimize).</span>
 <span class="sd">        None means all objectives are minimized.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="NSGA2Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA2Comparator.html#saealib.NSGA2Comparator.__init__">[ドキュメント]</a>
@@ -1540,17 +1540,17 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="NSGA2Comparator.sort_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA2Comparator.html#saealib.NSGA2Comparator.sort_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Sort by Pareto front rank then crowding distance (NSGA-II style).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Sort by Pareto front rank then crowding distance (NSGA-II style)."""</span>
         <span class="n">_dir_key</span> <span class="o">=</span> <span class="p">(</span>
             <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
-        <span class="n">_cache_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;pareto_sort&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
+        <span class="n">_cache_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"pareto_sort"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
         <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="n">_cache_key</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">cached</span>
 
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>  <span class="c1"># (n, n_obj)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>  <span class="c1"># (n,)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>  <span class="c1"># (n, n_obj)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>  <span class="c1"># (n,)</span>
         <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">infeasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 
@@ -1574,7 +1574,7 @@ window.runMermaid = runMermaid;</script>
 
         <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">sorted_feasible</span><span class="p">,</span> <span class="n">sorted_infeasible</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
         <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="n">_cache_key</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
-        <span class="n">_rc_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;nsga2_rank_cd&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
+        <span class="n">_rc_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"nsga2_rank_cd"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
         <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="n">_rc_key</span><span class="p">,</span> <span class="p">(</span><span class="n">rank_full</span><span class="p">,</span> <span class="n">cd_full</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">result</span></div>
 
@@ -1582,10 +1582,10 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="NSGA2Comparator.compare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA2Comparator.html#saealib.NSGA2Comparator.compare_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare via the NSGA-II crowded comparison operator.</span>
+<span class="w">        </span><span class="sd">"""Compare via the NSGA-II crowded comparison operator.</span>
 
 <span class="sd">        Implements the partial order defined by Deb et al. (2002) (Section</span>
-<span class="sd">        III-B.2, &quot;Crowded-Comparison Operator&quot;, operator prec_n): prefer</span>
+<span class="sd">        III-B.2, "Crowded-Comparison Operator", operator prec_n): prefer</span>
 <span class="sd">        the lower (better) nondomination rank; if ranks are equal, prefer</span>
 <span class="sd">        the individual with the larger crowding distance.</span>
 
@@ -1595,8 +1595,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Meyarivan, T. (2002). A fast and elitist multiobjective genetic</span>
 <span class="sd">        algorithm: NSGA-II. *IEEE Transactions on Evolutionary</span>
 <span class="sd">        Computation*, 6(2), 182-197.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="sd">        """</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">cv_a</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">[</span><span class="n">idx_a</span><span class="p">])</span>
         <span class="n">cv_b</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">[</span><span class="n">idx_b</span><span class="p">])</span>
 
@@ -1616,7 +1616,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">_dir_key</span> <span class="o">=</span> <span class="p">(</span>
             <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
-        <span class="n">_rc_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;nsga2_rank_cd&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
+        <span class="n">_rc_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"nsga2_rank_cd"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
         <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="n">_rc_key</span><span class="p">)</span>
         <span class="k">assert</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">rank_full</span><span class="p">,</span> <span class="n">cd_full</span> <span class="o">=</span> <span class="n">cached</span>
@@ -1638,7 +1638,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SPEA2Comparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SPEA2Comparator</span><span class="p">(</span><span class="n">Comparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Comparator implementing SPEA2 fitness-based ranking (Zitzler et al., 2001).</span>
 
 <span class="sd">    SPEA2 fitness ``F(i) = R(i) + D(i)`` is computed over the **entire feasible</span>
@@ -1654,8 +1654,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">      instead of a one-shot sort, so that boundary/extreme solutions are</span>
 <span class="sd">      preferentially retained under truncation.  The dominated subset</span>
 <span class="sd">      (``F(i) &gt;= 1``) follows, sorted by ascending SPEA2 fitness (lower =</span>
-<span class="sd">      better), matching the paper&#39;s &quot;fill with the best dominated</span>
-<span class="sd">      individuals&quot; branch.  See :func:`spea2_fitness` for the ``k = √N``</span>
+<span class="sd">      better), matching the paper's "fill with the best dominated</span>
+<span class="sd">      individuals" branch.  See :func:`spea2_fitness` for the ``k = √N``</span>
 <span class="sd">      density reduction note.</span>
 <span class="sd">    - **Infeasible block**: always placed after feasible individuals, ordered by</span>
 <span class="sd">      ascending constraint violation (Deb 2000 feasibility rule).</span>
@@ -1688,10 +1688,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`deb2000feasibility`: Deb, K. (2000). An efficient constraint</span>
 <span class="sd">    handling method for genetic algorithms. Computer Methods in Applied</span>
 <span class="sd">    Mechanics and Engineering, 186(2-4), 311-338.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">is_population_relative</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Marker indicating that ``compare()`` is unavailable for this comparator.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Marker indicating that ``compare()`` is unavailable for this comparator."""</span>
 
 <div class="viewcode-block" id="SPEA2Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator.__init__">[ドキュメント]</a>
@@ -1714,20 +1714,20 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">dominator</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dominator</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;The dominance predicate used by this comparator.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""The dominance predicate used by this comparator."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span>
 
 <div class="viewcode-block" id="SPEA2Comparator.get_required_attrs">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator.get_required_attrs">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_required_attrs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Declare persistent SPEA2 fitness storage.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;spea2_fitness&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)]</span></div>
+<span class="w">        </span><span class="sd">"""Declare persistent SPEA2 fitness storage."""</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"spea2_fitness"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)]</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_compute_fitness</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute SPEA2 fitness for the current population.&quot;&quot;&quot;</span>
-        <span class="n">f_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Compute SPEA2 fitness for the current population."""</span>
+        <span class="n">f_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">f_arr</span><span class="p">)</span>
         <span class="n">fitness_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
         <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv_arr</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
@@ -1743,39 +1743,39 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SPEA2Comparator.prepare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator.prepare_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">prepare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Recompute and store SPEA2 fitness for the current population.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Recompute and store SPEA2 fitness for the current population."""</span>
         <span class="n">fitness</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_fitness</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
-        <span class="k">if</span> <span class="s2">&quot;spea2_fitness&quot;</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
-            <span class="n">population</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="s2">&quot;spea2_fitness&quot;</span><span class="p">,</span> <span class="n">fitness</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"spea2_fitness"</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+            <span class="n">population</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="s2">"spea2_fitness"</span><span class="p">,</span> <span class="n">fitness</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="s2">&quot;spea2_fitness_fallback&quot;</span><span class="p">,</span> <span class="n">fitness</span><span class="p">)</span></div>
+            <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="s2">"spea2_fitness_fallback"</span><span class="p">,</span> <span class="n">fitness</span><span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_assigned_fitness</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return persisted fitness when every active row has a value.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="s2">&quot;spea2_fitness&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return persisted fitness when every active row has a value."""</span>
+        <span class="k">if</span> <span class="s2">"spea2_fitness"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
-        <span class="n">values</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;spea2_fitness&quot;</span><span class="p">)</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"spea2_fitness"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">values</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_fitness</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return persisted SPEA2 fitness or compute it through the fallback.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return persisted SPEA2 fitness or compute it through the fallback."""</span>
         <span class="n">assigned</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_assigned_fitness</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">assigned</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">assigned</span>
-        <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="s2">&quot;spea2_fitness_fallback&quot;</span><span class="p">)</span>
+        <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="s2">"spea2_fitness_fallback"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">cached</span>
         <span class="n">fitness_all</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_fitness</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
-        <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="s2">&quot;spea2_fitness_fallback&quot;</span><span class="p">,</span> <span class="n">fitness_all</span><span class="p">)</span>
+        <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="s2">"spea2_fitness_fallback"</span><span class="p">,</span> <span class="n">fitness_all</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">fitness_all</span>
 
 <div class="viewcode-block" id="SPEA2Comparator.sort_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator.sort_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Sort feasible individuals via SPEA2 environmental selection.</span>
 
 <span class="sd">        Within the feasible block, the non-dominated subset (``F(i) &lt; 1``)</span>
@@ -1793,9 +1793,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Sorted population indices (int).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">f_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="sd">        """</span>
+        <span class="n">f_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">fitness_all</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fitness</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
 
         <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv_arr</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
@@ -1814,7 +1814,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">]</span>
 
             <span class="n">dominated_order</span> <span class="o">=</span> <span class="n">dominated_local</span><span class="p">[</span>
-                <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">fitness_feasible</span><span class="p">[</span><span class="n">dominated_local</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">fitness_feasible</span><span class="p">[</span><span class="n">dominated_local</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
             <span class="p">]</span>
 
             <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">truncation_order</span><span class="p">,</span> <span class="n">dominated_order</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
@@ -1822,7 +1822,7 @@ window.runMermaid = runMermaid;</script>
 
         <span class="n">sorted_infeasible</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">infeasible</span><span class="p">):</span>
-            <span class="n">inf_order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">cv_arr</span><span class="p">[</span><span class="n">infeasible</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
+            <span class="n">inf_order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">cv_arr</span><span class="p">[</span><span class="n">infeasible</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
             <span class="n">sorted_infeasible</span> <span class="o">=</span> <span class="n">infeasible</span><span class="p">[</span><span class="n">inf_order</span><span class="p">]</span>
 
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">sorted_feasible</span><span class="p">,</span> <span class="n">sorted_infeasible</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span></div>
@@ -1831,7 +1831,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SPEA2Comparator.compare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator.compare_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compare two individuals using constraint-domination then SPEA2 fitness.</span>
 
 <span class="sd">        Returns ``-1`` if ``a`` is better, ``1`` if ``b`` is better, ``0`` if</span>
@@ -1853,8 +1853,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        int</span>
 <span class="sd">            ``-1``, ``0``, or ``1``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="sd">        """</span>
+        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">cv_a</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv_arr</span><span class="p">[</span><span class="n">idx_a</span><span class="p">])</span>
         <span class="n">cv_b</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv_arr</span><span class="p">[</span><span class="n">idx_b</span><span class="p">])</span>
 
@@ -1892,13 +1892,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">fb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">cv_b</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Raise NotImplementedError — SPEA2 fitness is population-relative.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Raise NotImplementedError — SPEA2 fitness is population-relative."""</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-            <span class="s2">&quot;SPEA2Comparator.compare() is undefined: SPEA2 fitness is &quot;</span>
-            <span class="s2">&quot;population-relative and cannot be computed from two isolated &quot;</span>
-            <span class="s2">&quot;points. Use compare_population() / sort_population(), or supply &quot;</span>
-            <span class="s2">&quot;a ParetoComparator for components that require pairwise &quot;</span>
-            <span class="s2">&quot;compare() (e.g. PSO pbest update, PairwiseComparisonSet).&quot;</span>
+            <span class="s2">"SPEA2Comparator.compare() is undefined: SPEA2 fitness is "</span>
+            <span class="s2">"population-relative and cannot be computed from two isolated "</span>
+            <span class="s2">"points. Use compare_population() / sort_population(), or supply "</span>
+            <span class="s2">"a ParetoComparator for components that require pairwise "</span>
+            <span class="s2">"compare() (e.g. PSO pbest update, PairwiseComparisonSet)."</span>
         <span class="p">)</span></div>
 </div>
 
@@ -1907,11 +1907,11 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_hv_default_reference_point</span><span class="p">(</span>
     <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Beume et al. (2007) default hypervolume reference point.</span>
+<span class="w">    </span><span class="sd">"""Beume et al. (2007) default hypervolume reference point.</span>
 
 <span class="sd">    the boundary-solution handling described in the cited work: the reference point is</span>
 <span class="sd">    the vector of the currently worst objective values increased by 1.0,</span>
-<span class="sd">    recomputed every generation. For a maximized objective, &quot;worst&quot;</span>
+<span class="sd">    recomputed every generation. For a maximized objective, "worst"</span>
 <span class="sd">    (the direction to move *away* from) is the minimum observed value, and</span>
 <span class="sd">    the offset is subtracted instead of added.</span>
 
@@ -1927,7 +1927,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    np.ndarray</span>
 <span class="sd">        Reference point in the original objective space. shape: (n_obj,).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">n_obj</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
     <span class="n">dir_arr</span> <span class="o">=</span> <span class="n">direction</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n_obj</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">)</span>
     <span class="n">worst</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">dir_arr</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">f</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span>
@@ -1938,7 +1938,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="HypervolumeComparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.HypervolumeComparator.html#saealib.HypervolumeComparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">HypervolumeComparator</span><span class="p">(</span><span class="n">ParetoComparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Comparator using front rank and exclusive HV contribution (SMS-EMOA style).</span>
+<span class="w">    </span><span class="sd">"""Comparator using front rank and exclusive HV contribution (SMS-EMOA style).</span>
 
 <span class="sd">    Ordering rules:</span>
 
@@ -1957,7 +1957,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ordering *within every front* to produce a full ranking over the</span>
 <span class="sd">        entire population, a deliberate generalization that enables use in</span>
 <span class="sd">        standard survivor-selection and tournament-selection contexts.  Set</span>
-<span class="sd">        ``last_front_only=True`` for the paper&#39;s scope instead: contributions</span>
+<span class="sd">        ``last_front_only=True`` for the paper's scope instead: contributions</span>
 <span class="sd">        are then computed on the last front alone and better fronts are</span>
 <span class="sd">        ordered by rank only.</span>
 
@@ -1982,7 +1982,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        the two extremal (best-per-objective) solutions are unconditionally</span>
 <span class="sd">        kept.  This comparator always computes a reference point and HV</span>
 <span class="sd">        contributions for every point, including the two-objective case; the</span>
-<span class="sd">        paper&#39;s special case is not implemented here.</span>
+<span class="sd">        paper's special case is not implemented here.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1997,12 +1997,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    reference_point : np.ndarray or None</span>
 <span class="sd">        Reference point in the *original* objective space, shape</span>
 <span class="sd">        ``(n_obj,)``.  If ``None`` (default), it is recomputed fresh on</span>
-<span class="sd">        every call as the front&#39;s worst objective values plus ``1.0``</span>
+<span class="sd">        every call as the front's worst objective values plus ``1.0``</span>
 <span class="sd">        (Beume et al. 2007, boundary-solution handling) -- see</span>
 <span class="sd">        :func:`_hv_default_reference_point`.</span>
 <span class="sd">    margin : float</span>
 <span class="sd">        Unused by the default (``reference_point=None``) computation, which</span>
-<span class="sd">        now follows the paper&#39;s fixed ``+1.0`` offset instead of a</span>
+<span class="sd">        now follows the paper's fixed ``+1.0`` offset instead of a</span>
 <span class="sd">        fractional one.  Retained only so existing constructor calls do not</span>
 <span class="sd">        break; kept as a stored, inert attribute (see :attr:`margin`).</span>
 <span class="sd">        Pass an explicit ``reference_point`` if a margin-scaled reference</span>
@@ -2027,10 +2027,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`deb2000feasibility`: Deb, K. (2000). An efficient constraint</span>
 <span class="sd">    handling method for genetic algorithms. *Computer Methods in Applied</span>
 <span class="sd">    Mechanics and Engineering*, 186(2-4), 311-338.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">is_population_relative</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Marker indicating that ``compare()`` is unavailable for this comparator.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Marker indicating that ``compare()`` is unavailable for this comparator."""</span>
 
 <div class="viewcode-block" id="HypervolumeComparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.HypervolumeComparator.html#saealib.HypervolumeComparator.__init__">[ドキュメント]</a>
@@ -2064,35 +2064,35 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">reference_point</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Reference point used for hypervolume computation, or None for auto.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Reference point used for hypervolume computation, or None for auto."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reference_point</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">last_front_only</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Whether HV contributions are restricted to the last front.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Whether HV contributions are restricted to the last front."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_front_only</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">margin</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Unused by the default reference-point computation; see class docstring.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Unused by the default reference-point computation; see class docstring."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_margin</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_keys</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return per-individual ``(rank_all, contrib_all)`` arrays, cached.</span>
+<span class="w">        </span><span class="sd">"""Return per-individual ``(rank_all, contrib_all)`` arrays, cached.</span>
 
 <span class="sd">        Arrays have length N (population size).  Infeasible individuals</span>
 <span class="sd">        receive ``+inf`` rank and ``-inf`` contribution so they sort last.</span>
-<span class="sd">        Results are cached under the key ``&quot;hv_keys&quot;``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="s2">&quot;hv_keys&quot;</span><span class="p">)</span>
+<span class="sd">        Results are cached under the key ``"hv_keys"``.</span>
+<span class="sd">        """</span>
+        <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="s2">"hv_keys"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">cached</span>  <span class="c1"># type: ignore[return-value]  # cached value is Any; runtime type matches return annotation</span>
 
         <span class="c1"># Lazy import avoids a circular dependency at module load time.</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.utils.indicators</span><span class="w"> </span><span class="kn">import</span> <span class="n">hypervolume_contributions</span>
 
-        <span class="n">f_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+        <span class="n">f_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">f_arr</span><span class="p">)</span>
 
         <span class="n">rank_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>  <span class="c1"># infeasible → +inf (worst rank)</span>
@@ -2128,13 +2128,13 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">contrib_all</span><span class="p">[</span><span class="n">gidx</span><span class="p">]</span> <span class="o">=</span> <span class="n">contribs</span>
 
         <span class="n">keys</span> <span class="o">=</span> <span class="p">(</span><span class="n">rank_all</span><span class="p">,</span> <span class="n">contrib_all</span><span class="p">)</span>
-        <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="s2">&quot;hv_keys&quot;</span><span class="p">,</span> <span class="n">keys</span><span class="p">)</span>
+        <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="s2">"hv_keys"</span><span class="p">,</span> <span class="n">keys</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">keys</span>
 
 <div class="viewcode-block" id="HypervolumeComparator.sort_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.HypervolumeComparator.html#saealib.HypervolumeComparator.sort_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Sort by front rank then HV contribution; infeasible individuals last.</span>
 
 <span class="sd">        Within the feasible block the primary sort key is non-dominated front</span>
@@ -2151,8 +2151,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Sorted population indices (int).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="sd">        """</span>
+        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">rank_all</span><span class="p">,</span> <span class="n">contrib_all</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keys</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
 
         <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv_arr</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
@@ -2174,7 +2174,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="HypervolumeComparator.compare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.HypervolumeComparator.html#saealib.HypervolumeComparator.compare_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compare two individuals using constraint-domination then HV ranking.</span>
 
 <span class="sd">        Returns ``-1`` if ``a`` is better, ``1`` if ``b`` is better, ``0``</span>
@@ -2195,8 +2195,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        int</span>
 <span class="sd">            ``-1``, ``0``, or ``1``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="sd">        """</span>
+        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">cv_a</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv_arr</span><span class="p">[</span><span class="n">idx_a</span><span class="p">])</span>
         <span class="n">cv_b</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv_arr</span><span class="p">[</span><span class="n">idx_b</span><span class="p">])</span>
 
@@ -2241,14 +2241,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">fb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">cv_b</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Raise NotImplementedError — HV contribution is population-relative.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Raise NotImplementedError — HV contribution is population-relative."""</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-            <span class="s2">&quot;HypervolumeComparator.compare() is undefined: the exclusive &quot;</span>
-            <span class="s2">&quot;hypervolume contribution of a point is population-relative and &quot;</span>
-            <span class="s2">&quot;cannot be computed from two isolated points.  Use &quot;</span>
-            <span class="s2">&quot;compare_population() / sort_population(), or supply a &quot;</span>
-            <span class="s2">&quot;ParetoComparator for components that require pairwise &quot;</span>
-            <span class="s2">&quot;compare() (e.g. PSO pbest update, PairwiseComparisonSet).&quot;</span>
+            <span class="s2">"HypervolumeComparator.compare() is undefined: the exclusive "</span>
+            <span class="s2">"hypervolume contribution of a point is population-relative and "</span>
+            <span class="s2">"cannot be computed from two isolated points.  Use "</span>
+            <span class="s2">"compare_population() / sort_population(), or supply a "</span>
+            <span class="s2">"ParetoComparator for components that require pairwise "</span>
+            <span class="s2">"compare() (e.g. PSO pbest update, PairwiseComparisonSet)."</span>
         <span class="p">)</span></div>
 </div>
 
@@ -2257,7 +2257,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="EpsilonDominanceComparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EpsilonDominanceComparator.html#saealib.EpsilonDominanceComparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EpsilonDominanceComparator</span><span class="p">(</span><span class="n">ParetoComparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Comparator using ε-box dominance instead of standard Pareto dominance.</span>
 
 <span class="sd">    Wraps :class:`EpsilonDominator` and injects it into the</span>
@@ -2289,10 +2289,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Box size(s).  A scalar broadcasts to all objectives; an array of</span>
 <span class="sd">        shape ``(n_obj,)`` sets per-objective widths.  All values must be</span>
 <span class="sd">        strictly positive (&gt; 0).</span>
-<span class="sd">    mode : {&quot;additive&quot;, &quot;multiplicative&quot;}</span>
+<span class="sd">    mode : {"additive", "multiplicative"}</span>
 <span class="sd">        Quantization mode passed to :class:`EpsilonDominator`.</span>
-<span class="sd">        ``&quot;additive&quot;`` (default): box index = ``floor(f_i / eps_i)``.</span>
-<span class="sd">        ``&quot;multiplicative&quot;``: box index = ``floor(log f_i / log(1 + eps_i))``;</span>
+<span class="sd">        ``"additive"`` (default): box index = ``floor(f_i / eps_i)``.</span>
+<span class="sd">        ``"multiplicative"``: box index = ``floor(log f_i / log(1 + eps_i))``;</span>
 <span class="sd">        requires strictly positive objective values.</span>
 <span class="sd">    direction : np.ndarray or None</span>
 <span class="sd">        See :class:`ParetoComparator`.</span>
@@ -2302,14 +2302,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        See :class:`ParetoComparator`.</span>
 <span class="sd">    sorter : NonDominatedSorter</span>
 <span class="sd">        See :class:`ParetoComparator`.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="EpsilonDominanceComparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EpsilonDominanceComparator.html#saealib.EpsilonDominanceComparator.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;additive&quot;</span><span class="p">,</span>
+        <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"additive"</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">eps_cv</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
@@ -2327,12 +2327,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">eps</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Box size(s) used by the underlying EpsilonDominator.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Box size(s) used by the underlying EpsilonDominator."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="o">.</span><span class="n">eps</span>  <span class="c1"># type: ignore  # eps defined in concrete subclass; not visible through abstract base</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">mode</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Quantization mode of the underlying EpsilonDominator.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Quantization mode of the underlying EpsilonDominator."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="o">.</span><span class="n">mode</span>  <span class="c1"># type: ignore  # mode defined in concrete subclass; not visible through abstract base</span></div>
 
 
@@ -2341,7 +2341,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Normalize objectives using NSGA-III ideal point + hyperplane intercepts.</span>
+<span class="w">    </span><span class="sd">"""Normalize objectives using NSGA-III ideal point + hyperplane intercepts.</span>
 
 <span class="sd">    Deb &amp; Jain (2014).</span>
 
@@ -2362,7 +2362,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Shape ``(n_obj,)``. Ideal point used for translation.</span>
 <span class="sd">    intercepts : np.ndarray</span>
 <span class="sd">        Shape ``(n_obj,)``. Hyperplane intercepts used for scaling.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span> <span class="o">=</span> <span class="n">f</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="n">direction</span><span class="p">)</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">f</span>
     <span class="n">ideal</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">f_trans</span> <span class="o">=</span> <span class="n">f</span> <span class="o">-</span> <span class="n">ideal</span>
@@ -2393,7 +2393,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">f_norm</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">reference_points</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Associate each individual with the closest reference line.</span>
+<span class="w">    </span><span class="sd">"""Associate each individual with the closest reference line.</span>
 
 <span class="sd">    Deb &amp; Jain (2014). Uses perpendicular distance from</span>
 <span class="sd">    ``f_norm[i]`` to the ray from the origin through ``reference_points[r]``.</span>
@@ -2411,7 +2411,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Shape ``(n,)`` int. Index of the nearest reference point for each individual.</span>
 <span class="sd">    dist : np.ndarray</span>
 <span class="sd">        Shape ``(n,)`` float. Perpendicular distance to that reference line.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">ref_norms_sq</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">reference_points</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># (n_ref,)</span>
     <span class="n">ref_norms_sq</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">ref_norms_sq</span><span class="p">,</span> <span class="mf">1e-30</span><span class="p">)</span>
 
@@ -2436,7 +2436,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">n_needed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Order individuals in a front using NSGA-III niche-preservation.</span>
+<span class="w">    </span><span class="sd">"""Order individuals in a front using NSGA-III niche-preservation.</span>
 
 <span class="sd">    Deb &amp; Jain (2014). Selects ``n_needed`` individuals from</span>
 <span class="sd">    ``front_local`` in preference order, updating ``niche_count`` in-place.</span>
@@ -2461,7 +2461,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    np.ndarray</span>
 <span class="sd">        Shape ``(n_needed,)``. Selected indices from ``front_local`` in priority order.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">pool</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">front_local</span><span class="p">)</span>
     <span class="n">selected</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_needed</span><span class="p">):</span>
@@ -2487,7 +2487,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="NSGA3Comparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA3Comparator.html#saealib.NSGA3Comparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">NSGA3Comparator</span><span class="p">(</span><span class="n">ParetoComparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Comparator for many-objective optimization via NSGA-III style ranking.</span>
 
 <span class="sd">    Extends ParetoComparator with reference-point-based niche preservation:</span>
@@ -2510,7 +2510,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">       ties broken randomly.</span>
 
 <span class="sd">    The total ordering returned by sort_population processes all fronts in order,</span>
-<span class="sd">    accumulating niche counts across fronts so that earlier fronts&#39; niche counts</span>
+<span class="sd">    accumulating niche counts across fronts so that earlier fronts' niche counts</span>
 <span class="sd">    propagate to later ones—matching the selection pressure NSGA-III would apply</span>
 <span class="sd">    when truncating to a target population size. Because sort_population ranks</span>
 <span class="sd">    every front (not only the one boundary front ``F_l`` selected in the</span>
@@ -2544,7 +2544,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Many-Objective Optimization Algorithm Using Reference-Point-Based</span>
 <span class="sd">    Nondominated Sorting Approach, Part I. IEEE Transactions on Evolutionary</span>
 <span class="sd">    Computation, 18(4), 577-601.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="NSGA3Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA3Comparator.html#saealib.NSGA3Comparator.__init__">[ドキュメント]</a>
@@ -2572,12 +2572,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">reference_points</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Reference points used for niche preservation.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Reference points used for niche preservation."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reference_points</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">rng</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Random number generator used for niche tie-breaking.</span>
 
 <span class="sd">        Lazily created on first access if no seed was supplied at</span>
@@ -2588,10 +2588,10 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">        This generator is owned privately by the comparator once injected or</span>
 <span class="sd">        lazily created: it advances independently of ``ctx.rng`` and is not</span>
-<span class="sd">        part of :meth:`~saealib.context.OptimizationState.save`&#39;s serialized</span>
+<span class="sd">        part of :meth:`~saealib.context.OptimizationState.save`'s serialized</span>
 <span class="sd">        state, so checkpoint resume re-spawns a fresh one rather than</span>
-<span class="sd">        continuing this generator&#39;s own draw sequence.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        continuing this generator's own draw sequence.</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span>
@@ -2603,12 +2603,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="NSGA3Comparator.default_hints">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA3Comparator.html#saealib.NSGA3Comparator.default_hints">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">default_hints</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">DefaultContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">DefaultHint</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Provide default hints based on reference points.</span>
+<span class="w">        </span><span class="sd">"""Provide default hints based on reference points.</span>
 
 <span class="sd">        Calculates canonical population size from reference points:</span>
 <span class="sd">        ``n_population = 4 * ceil(n_ref / 4)``</span>
 
-<span class="sd">        This provides the canonical population size for NSGA-III&#39;s reference</span>
+<span class="sd">        This provides the canonical population size for NSGA-III's reference</span>
 <span class="sd">        point layout: a multiple of 4 and at least as large as the number of</span>
 <span class="sd">        reference points.</span>
 
@@ -2621,7 +2621,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        tuple[DefaultHint, ...]</span>
 <span class="sd">            Hints for population size based on reference points.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">n_ref</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_reference_points</span><span class="p">)</span>
         <span class="n">n_population</span> <span class="o">=</span> <span class="mi">4</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">n_ref</span> <span class="o">/</span> <span class="mi">4</span><span class="p">)</span>
 
@@ -2630,10 +2630,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">key</span><span class="o">=</span><span class="n">POPULATION_SIZE</span><span class="p">,</span>
                 <span class="n">value</span><span class="o">=</span><span class="n">n_population</span><span class="p">,</span>
                 <span class="n">strength</span><span class="o">=</span><span class="n">DefaultStrength</span><span class="o">.</span><span class="n">RECOMMENDED</span><span class="p">,</span>
-                <span class="n">source</span><span class="o">=</span><span class="s2">&quot;NSGA3Comparator&quot;</span><span class="p">,</span>
+                <span class="n">source</span><span class="o">=</span><span class="s2">"NSGA3Comparator"</span><span class="p">,</span>
                 <span class="n">reason</span><span class="o">=</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;NSGA-III recommended population size aligned with &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;reference points: 4 * ceil(</span><span class="si">{</span><span class="n">n_ref</span><span class="si">}</span><span class="s2"> / 4) = </span><span class="si">{</span><span class="n">n_population</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"NSGA-III recommended population size aligned with "</span>
+                    <span class="sa">f</span><span class="s2">"reference points: 4 * ceil(</span><span class="si">{</span><span class="n">n_ref</span><span class="si">}</span><span class="s2"> / 4) = </span><span class="si">{</span><span class="n">n_population</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">),</span>
             <span class="p">),</span>
         <span class="p">)</span></div>
@@ -2642,17 +2642,17 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="NSGA3Comparator.sort_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA3Comparator.html#saealib.NSGA3Comparator.sort_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Sort by Pareto front rank then NSGA-III niche preservation.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Sort by Pareto front rank then NSGA-III niche preservation."""</span>
         <span class="n">_dir_key</span> <span class="o">=</span> <span class="p">(</span>
             <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
-        <span class="n">_cache_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;pareto_sort&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
+        <span class="n">_cache_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"pareto_sort"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
         <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="n">_cache_key</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">cached</span>
 
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">infeasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 
@@ -2671,7 +2671,7 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># ... union F_l, the fronts accumulated up to and including the</span>
             <span class="c1"># last one needed to reach the target population size, not over</span>
             <span class="c1"># the full combined population R_t. This class already</span>
-            <span class="c1"># generalizes NSGA-III&#39;s single-boundary-front selection to</span>
+            <span class="c1"># generalizes NSGA-III's single-boundary-front selection to</span>
             <span class="c1"># every front (see class docstring), so each front is, in turn,</span>
             <span class="c1"># treated as if it were that boundary front l: S_t is the union</span>
             <span class="c1"># of fronts processed so far, recomputed fresh at every step.</span>
@@ -2714,7 +2714,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="RNSGA2Comparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RNSGA2Comparator.html#saealib.RNSGA2Comparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">RNSGA2Comparator</span><span class="p">(</span><span class="n">ParetoComparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Comparator for multi-objective optimization via R-NSGA-II style ranking.</span>
 
 <span class="sd">    Extends ParetoComparator with reference-point-based secondary ordering:</span>
@@ -2731,7 +2731,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    3. Step 1: for each reference point, compute the normalized Euclidean</span>
 <span class="sd">       distance of every individual in the front to that point and rank them</span>
 <span class="sd">       ascending (closest = rank 1).</span>
-<span class="sd">    4. Step 2: each individual&#39;s crowding-distance-equivalent is the minimum</span>
+<span class="sd">    4. Step 2: each individual's crowding-distance-equivalent is the minimum</span>
 <span class="sd">       of its per-reference-point ranks from Step 1 (smaller = preferred).</span>
 <span class="sd">    5. Step 3 (ε-clearing): solutions within ``epsilon`` of a higher-ranked</span>
 <span class="sd">       solution sharing the same nearest reference point are moved to the</span>
@@ -2764,7 +2764,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`deb2006rnsga2`: Deb, K., &amp; Sundar, J. (2006). Reference Point</span>
 <span class="sd">    Based Multi-Objective Optimization Using Evolutionary Algorithms.</span>
 <span class="sd">    Proceedings of GECCO 2006, 635-642.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="RNSGA2Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RNSGA2Comparator.html#saealib.RNSGA2Comparator.__init__">[ドキュメント]</a>
@@ -2792,28 +2792,28 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">reference_points</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Reference points used for preference-based ordering.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Reference points used for preference-based ordering."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reference_points</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">epsilon</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;ε-clearing radius in normalized objective space.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""ε-clearing radius in normalized objective space."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_epsilon</span>
 
 <div class="viewcode-block" id="RNSGA2Comparator.sort_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RNSGA2Comparator.html#saealib.RNSGA2Comparator.sort_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Sort by Pareto front rank then reference-point proximity (R-NSGA-II).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Sort by Pareto front rank then reference-point proximity (R-NSGA-II)."""</span>
         <span class="n">_dir_key</span> <span class="o">=</span> <span class="p">(</span>
             <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
-        <span class="n">_cache_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;pareto_sort&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
+        <span class="n">_cache_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"pareto_sort"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
         <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="n">_cache_key</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">cached</span>
 
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">infeasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 
@@ -2855,7 +2855,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">sorted_feasible</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span> <span class="n">sorted_infeasible</span><span class="p">]</span>
         <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
         <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="n">_cache_key</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
-        <span class="n">_rd_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;rnsga2_rank_dist&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
+        <span class="n">_rd_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"rnsga2_rank_dist"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
         <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="n">_rd_key</span><span class="p">,</span> <span class="p">(</span><span class="n">rank_full</span><span class="p">,</span> <span class="n">dist_min_full</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">result</span></div>
 
@@ -2863,14 +2863,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="RNSGA2Comparator.compare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RNSGA2Comparator.html#saealib.RNSGA2Comparator.compare_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare via R-NSGA-II operator: rank first, then reference-point distance.</span>
+<span class="w">        </span><span class="sd">"""Compare via R-NSGA-II operator: rank first, then reference-point distance.</span>
 
 <span class="sd">        Lower rank wins; within the same rank, closer to the nearest reference</span>
 <span class="sd">        point wins (smaller distance is better, opposite of NSGA-II crowding</span>
 <span class="sd">        distance). Infeasibility is handled with the standard constraint-</span>
 <span class="sd">        domination rule (Deb 2000).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+<span class="sd">        """</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">cv_a</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">[</span><span class="n">idx_a</span><span class="p">])</span>
         <span class="n">cv_b</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">[</span><span class="n">idx_b</span><span class="p">])</span>
 
@@ -2891,7 +2891,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">_dir_key</span> <span class="o">=</span> <span class="p">(</span>
             <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
-        <span class="n">_rd_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;rnsga2_rank_dist&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
+        <span class="n">_rd_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"rnsga2_rank_dist"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span> <span class="n">_dir_key</span><span class="p">)</span>
         <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="n">_rd_key</span><span class="p">)</span>
         <span class="k">assert</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">rank_full</span><span class="p">,</span> <span class="n">dist_min_full</span> <span class="o">=</span> <span class="n">cached</span>
@@ -2915,26 +2915,26 @@ window.runMermaid = runMermaid;</script>
         <span class="n">assoc_idx</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">dist_min</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Order a single front via the R-NSGA-II procedure (Deb &amp; Sundar 2006).</span>
+<span class="w">        </span><span class="sd">"""Order a single front via the R-NSGA-II procedure (Deb &amp; Sundar 2006).</span>
 
-<span class="sd">        Step 1: for each reference point, rank the front&#39;s individuals in</span>
+<span class="sd">        Step 1: for each reference point, rank the front's individuals in</span>
 <span class="sd">        ascending order of normalized Euclidean distance to that point</span>
-<span class="sd">        (closest = rank 1). Step 2: each individual&#39;s crowding-distance-</span>
+<span class="sd">        (closest = rank 1). Step 2: each individual's crowding-distance-</span>
 <span class="sd">        equivalent is the minimum of its per-reference-point ranks from</span>
-<span class="sd">        Step 1 (smaller = preferred); ties are broken by the individual&#39;s</span>
+<span class="sd">        Step 1 (smaller = preferred); ties are broken by the individual's</span>
 <span class="sd">        raw distance to its nearest reference point for determinism, since</span>
 <span class="sd">        the paper does not specify a tie-break. Step 3 (ε-clearing):</span>
 <span class="sd">        solutions within</span>
 <span class="sd">        ``epsilon`` of a higher-ranked solution sharing the same nearest</span>
 <span class="sd">        reference point are moved to the back of their reference-point</span>
 <span class="sd">        group.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">front_dist</span> <span class="o">=</span> <span class="n">dist_matrix</span><span class="p">[</span><span class="n">front_local</span><span class="p">]</span>  <span class="c1"># (n_front, n_ref)</span>
         <span class="c1"># Step 1: per-reference-point rank (1 = closest), vectorized via a</span>
         <span class="c1"># double argsort; Step 2: minimum rank across reference points.</span>
         <span class="n">ranks_per_ref</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span>
-                <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">front_dist</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">front_dist</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span>
             <span class="p">)</span>
             <span class="o">+</span> <span class="mi">1</span>
         <span class="p">)</span>
@@ -3012,7 +3012,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

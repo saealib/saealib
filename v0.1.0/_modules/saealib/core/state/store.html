@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -956,7 +956,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.core.state.store</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Move-based state storage and restricted read views.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Move-based state storage and restricted read views."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -978,15 +978,15 @@ window.runMermaid = runMermaid;</script>
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts.state</span><span class="w"> </span><span class="kn">import</span> <span class="n">StateContract</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;StateStore&quot;</span><span class="p">,</span> <span class="s2">&quot;StateView&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"StateStore"</span><span class="p">,</span> <span class="s2">"StateView"</span><span class="p">]</span>
 
-<span class="n">ValueT</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">&quot;ValueT&quot;</span><span class="p">)</span>
+<span class="n">ValueT</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"ValueT"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="StateStore">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StateStore.html#saealib.core.StateStore">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">StateStore</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Own versioned state values and consume each instance after a move.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Own versioned state values and consume each instance after a move."""</span>
 
 <div class="viewcode-block" id="StateStore.__init__">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StateStore.html#saealib.core.StateStore.__init__">[docs]</a>
@@ -997,7 +997,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">generation</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">generation</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;StateStore generation must be non-negative&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"StateStore generation must be non-negative"</span><span class="p">)</span>
         <span class="n">values</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">initial</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">dict</span><span class="p">(</span><span class="n">initial</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_validate_keys</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_values</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">StateKey</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
@@ -1012,14 +1012,14 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">generation</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return this store&#39;s generation while it is still usable.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return this store's generation while it is still usable."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_live</span><span class="p">()</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation</span>
 
 <div class="viewcode-block" id="StateStore.get">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StateStore.html#saealib.core.StateStore.get">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">StateKey</span><span class="p">[</span><span class="n">ValueT</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ValueT</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the value for ``key`` or raise ``KeyError`` if absent.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the value for ``key`` or raise ``KeyError`` if absent."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_live</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_validate_key</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">ValueT</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_values</span><span class="p">[</span><span class="n">key</span><span class="p">])</span></div>
@@ -1028,7 +1028,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="StateStore.contains">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StateStore.html#saealib.core.StateStore.contains">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contains</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">StateKey</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether ``key`` is present in this store.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether ``key`` is present in this store."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_live</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_validate_key</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_values</span></div>
@@ -1043,9 +1043,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">context</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">dispatch</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">object</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StateView</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a read-only view limited to the supplied declared keys.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Create a read-only view limited to the supplied declared keys."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_live</span><span class="p">()</span>
-        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">reads</span><span class="p">,</span> <span class="s2">&quot;reads&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">reads</span><span class="p">,</span> <span class="s2">"reads"</span><span class="p">):</span>
             <span class="n">declared</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="n">Iterable</span><span class="p">[</span><span class="n">StateKey</span><span class="p">],</span> <span class="n">reads</span><span class="o">.</span><span class="n">reads</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">declared</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">reads</span><span class="p">)</span>
@@ -1055,23 +1055,23 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="StateStore.apply_patch">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StateStore.html#saealib.core.StateStore.apply_patch">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply_patch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">patch</span><span class="p">:</span> <span class="n">StatePatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StateStore</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply ``patch`` and return the new store, consuming this store.</span>
+<span class="w">        </span><span class="sd">"""Apply ``patch`` and return the new store, consuming this store.</span>
 
 <span class="sd">        All update kinds, targets, and ``PopulationRowUpdate`` operations are</span>
 <span class="sd">        validated against shadow populations before any owned value is</span>
 <span class="sd">        changed.  If preflight fails, this store remains live and its values</span>
 <span class="sd">        are unchanged.  After successful preflight, the operations are</span>
 <span class="sd">        committed in write order and this store is consumed.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_live</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">patch</span><span class="p">,</span> <span class="n">StatePatch</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;apply_patch() expects a StatePatch&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"apply_patch() expects a StatePatch"</span><span class="p">)</span>
         <span class="n">writes</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">patch</span><span class="o">.</span><span class="n">writes</span><span class="p">)</span>
         <span class="n">deletes</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">patch</span><span class="o">.</span><span class="n">deletes</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_validate_keys</span><span class="p">(</span><span class="n">writes</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_validate_keys</span><span class="p">({</span><span class="n">key</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">deletes</span><span class="p">})</span>
         <span class="k">if</span> <span class="n">writes</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">&amp;</span> <span class="n">deletes</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A StatePatch cannot write and delete the same key&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A StatePatch cannot write and delete the same key"</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="p">(</span>
             <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">is</span> <span class="n">StateStore</span>
@@ -1133,37 +1133,37 @@ window.runMermaid = runMermaid;</script>
         <span class="n">writes</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">StateKey</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
         <span class="n">values</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">StateKey</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate update dispatch before mutating any owned object.</span>
+<span class="w">        </span><span class="sd">"""Validate update dispatch before mutating any owned object.</span>
 
 <span class="sd">        Row shape, dtype, and index validation deliberately remain in</span>
 <span class="sd">        ``Population.update_rows``.  Preflight applies those operations to</span>
 <span class="sd">        shadow populations, preserving the single source of truth for row</span>
 <span class="sd">        update semantics without mutating owned values.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">update</span> <span class="ow">in</span> <span class="n">writes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">update</span><span class="p">,</span> <span class="n">StateUpdate</span><span class="p">):</span>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">values</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Cannot update missing state key: </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cannot update missing state key: </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">update</span><span class="p">,</span> <span class="n">PopulationRowUpdate</span><span class="p">):</span>
                 <span class="n">current</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">Population</span><span class="p">):</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="s2">&quot;PopulationRowUpdate requires a Population state value&quot;</span>
+                        <span class="s2">"PopulationRowUpdate requires a Population state value"</span>
                     <span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;Unsupported StateUpdate type: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">update</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"Unsupported StateUpdate type: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">update</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_live</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_moved</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;StateStore has been moved; use the returned store&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"StateStore has been moved; use the returned store"</span><span class="p">)</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_key</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">StateKey</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;State store keys must be StateKey values&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"State store keys must be StateKey values"</span><span class="p">)</span>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_keys</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">keys</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1175,7 +1175,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="StateView">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StateView.html#saealib.core.StateView">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">StateView</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read-only projection of a store for declared state keys.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Read-only projection of a store for declared state keys."""</span>
 
 <div class="viewcode-block" id="StateView.__init__">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StateView.html#saealib.core.StateView.__init__">[docs]</a>
@@ -1187,7 +1187,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">context</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">dispatch</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">object</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">reads</span><span class="p">,</span> <span class="s2">&quot;reads&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">reads</span><span class="p">,</span> <span class="s2">"reads"</span><span class="p">):</span>
             <span class="n">declared</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="n">Iterable</span><span class="p">[</span><span class="n">StateKey</span><span class="p">],</span> <span class="n">reads</span><span class="o">.</span><span class="n">reads</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">declared</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">reads</span><span class="p">)</span>
@@ -1202,37 +1202,37 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="StateView.get">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StateView.html#saealib.core.StateView.get">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">StateKey</span><span class="p">[</span><span class="n">ValueT</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ValueT</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a declared value, making arrays read-only for the caller.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a declared value, making arrays read-only for the caller."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_live</span><span class="p">()</span>
         <span class="n">StateStore</span><span class="o">.</span><span class="n">_validate_key</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reads</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;State key was not declared as a read: </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"State key was not declared as a read: </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">ValueT</span><span class="p">,</span> <span class="n">_readonly_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)))</span></div>
 
 
 <div class="viewcode-block" id="StateView.contains">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StateView.html#saealib.core.StateView.contains">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contains</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">StateKey</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return presence for a declared key.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return presence for a declared key."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_live</span><span class="p">()</span>
         <span class="n">StateStore</span><span class="o">.</span><span class="n">_validate_key</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reads</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;State key was not declared as a read: </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"State key was not declared as a read: </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">key</span><span class="p">)</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">context</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the runtime context bound by the execution owner.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the runtime context bound by the execution owner."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_live</span><span class="p">()</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_context</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;StateView has no runtime context&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"StateView has no runtime context"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_context</span>
 
 <div class="viewcode-block" id="StateView.dispatch">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StateView.html#saealib.core.StateView.dispatch">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">dispatch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Dispatch a component event through the bound runtime callback.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Dispatch a component event through the bound runtime callback."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_live</span><span class="p">()</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dispatch</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_dispatch</span><span class="p">(</span><span class="n">event</span><span class="p">)</span></div>
@@ -1242,7 +1242,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">try</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="o">.</span><span class="n">_check_live</span><span class="p">()</span>
         <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;StateView is stale after a state patch&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span></div>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"StateView is stale after a state patch"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span></div>
 
 </pre></div>
 
@@ -1294,7 +1294,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

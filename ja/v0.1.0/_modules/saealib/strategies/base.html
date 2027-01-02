@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.strategies.base のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Base class for optimization strategies.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Base class for optimization strategies."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -974,20 +974,20 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">build_runtime_neutral_graph</span><span class="p">(</span>
     <span class="n">strategy</span><span class="p">:</span> <span class="n">OptimizationStrategy</span><span class="p">,</span> <span class="n">provider</span><span class="p">:</span> <span class="n">ComponentProvider</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentGraph</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the strategy&#39;s one canonical graph topology.</span>
+<span class="w">    </span><span class="sd">"""Build the strategy's one canonical graph topology.</span>
 
 <span class="sd">    Runtime selection changes execution policy, never graph construction.</span>
 <span class="sd">    Built-in strategies materialize their graph directly at this boundary;</span>
 <span class="sd">    ``build_pipeline`` is reconstructed from this graph only for compatibility</span>
 <span class="sd">    callers.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span><span class="o">.</span><span class="n">build_graph</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">OptimizationStrategy</span><span class="o">.</span><span class="n">build_graph</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">strategy</span><span class="o">.</span><span class="n">build_graph</span><span class="p">(</span><span class="n">provider</span><span class="p">)</span>
-    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;strategy must implement build_graph&quot;</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"strategy must implement build_graph"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">build_pipeline_from_graph</span><span class="p">(</span><span class="n">graph</span><span class="p">:</span> <span class="n">ComponentGraph</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Recover a Pipeline facade from a stage-based strategy graph.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Recover a Pipeline facade from a stage-based strategy graph."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.graph_builder</span><span class="w"> </span><span class="kn">import</span> <span class="n">StageNodeAdapter</span>
 
     <span class="n">stages</span> <span class="o">=</span> <span class="p">[</span>
@@ -1001,12 +1001,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="OptimizationStrategy">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.OptimizationStrategy.html#saealib.OptimizationStrategy">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">OptimizationStrategy</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for optimization strategies.</span>
+<span class="w">    </span><span class="sd">"""Base class for optimization strategies.</span>
 
 <span class="sd">    Strategies expose one canonical :class:`ComponentGraph` topology.  A</span>
 <span class="sd">    strategy may describe it directly through ``build_pipeline``; the default</span>
 <span class="sd">    implementation recovers a facade for stage-based graphs.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="c1"># Optimizer.validate() checks this to ensure surrogate_manager is configured.</span>
     <span class="n">requires_surrogate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1023,9 +1023,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="OptimizationStrategy.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.OptimizationStrategy.html#saealib.OptimizationStrategy.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the strategy contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the strategy contract."""</span>
         <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
-            <span class="n">ports</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;strategy&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">()},</span>
+            <span class="n">ports</span><span class="o">=</span><span class="p">{</span><span class="s2">"strategy"</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">()},</span>
             <span class="n">state</span><span class="o">=</span><span class="n">StateContract</span><span class="p">(</span>
                 <span class="n">reads</span><span class="o">=</span><span class="p">(</span><span class="n">PENDING_EVALUATIONS</span><span class="p">,),</span>
             <span class="p">),</span>
@@ -1035,19 +1035,19 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="OptimizationStrategy.build_pipeline">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.OptimizationStrategy.html#saealib.OptimizationStrategy.build_pipeline">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">build_pipeline</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider</span><span class="p">:</span> <span class="n">ComponentProvider</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the strategy&#39;s high-level Pipeline description.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the strategy's high-level Pipeline description."""</span>
         <span class="k">return</span> <span class="n">build_pipeline_from_graph</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">build_graph</span><span class="p">(</span><span class="n">provider</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="OptimizationStrategy.build_graph">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.OptimizationStrategy.html#saealib.OptimizationStrategy.build_graph">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">build_graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider</span><span class="p">:</span> <span class="n">ComponentProvider</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentGraph</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build the strategy&#39;s canonical graph.</span>
+<span class="w">        </span><span class="sd">"""Build the strategy's canonical graph.</span>
 
 <span class="sd">        Built-in strategies provide node/adapter specs to the canonical graph</span>
 <span class="sd">        builder; graph-only extensions override this method and need not</span>
 <span class="sd">        implement a Pipeline builder.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">build_runtime_neutral_graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider</span><span class="p">)</span></div>
 
 
@@ -1056,7 +1056,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">step</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">provider</span><span class="p">:</span> <span class="n">ComponentProvider</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OptimizationState</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Perform one generation step: generate, score, evaluate, and update.</span>
 
 <span class="sd">        Parameters</span>
@@ -1070,7 +1070,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        OptimizationState</span>
 <span class="sd">            Updated state returned by the pipeline.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.runtime</span><span class="w"> </span><span class="kn">import</span> <span class="n">execute_strategy_step</span>
 
         <span class="k">return</span> <span class="n">execute_strategy_step</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">,</span> <span class="n">provider</span><span class="p">)</span></div>
@@ -1126,7 +1126,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

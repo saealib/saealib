@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.algorithms.pso のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Particle Swarm Optimization module.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Particle Swarm Optimization module."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -989,7 +989,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_LeaderContext</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Capabilities required to construct and rank PSO personal bests.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Capabilities required to construct and rank PSO personal bests."""</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">population</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span> <span class="o">...</span>
@@ -1008,7 +1008,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PSO.html#saealib.PSO">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PSO</span><span class="p">(</span><span class="n">AskTellAlgorithm</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Particle Swarm Optimization (PSO) for single-objective problems.</span>
 
 <span class="sd">    The global best (leader) is selected from the personal bests of all</span>
@@ -1039,11 +1039,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    particle swarm optimizer. *Proceedings of the IEEE International</span>
 <span class="sd">    Conference on Evolutionary Computation (ICEC)*, 69-73. (Introduces</span>
 <span class="sd">    the inertia weight ``w`` used here.)</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="c1"># PSO&#39;s tell operation updates particle state row-for-row.  A</span>
+    <span class="c1"># PSO's tell operation updates particle state row-for-row.  A</span>
     <span class="c1"># pre-selection strategy may evaluate only a subset, but shrinking the</span>
-    <span class="c1"># particle population to that subset would silently change the algorithm&#39;s</span>
+    <span class="c1"># particle population to that subset would silently change the algorithm's</span>
     <span class="c1"># state dimension.  The canonical tell view therefore retains the full</span>
     <span class="c1"># proposal for this built-in algorithm.</span>
     <span class="n">tell_requires_full_proposal</span> <span class="o">=</span> <span class="kc">True</span>
@@ -1057,7 +1057,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">c2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.5</span><span class="p">,</span>
         <span class="n">v_max</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize PSO.</span>
 
 <span class="sd">        Parameters</span>
@@ -1070,7 +1070,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Social coefficient. Defaults to 1.5.</span>
 <span class="sd">        v_max : float or None, optional</span>
 <span class="sd">            Maximum velocity per dimension. Defaults to ``None`` (no clamping).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">w</span> <span class="o">=</span> <span class="n">w</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">c1</span> <span class="o">=</span> <span class="n">c1</span>
@@ -1081,18 +1081,18 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="PSO.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PSO.html#saealib.PSO.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the PSO contract with comparator-backed feedback.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the PSO contract with comparator-backed feedback."""</span>
         <span class="n">family</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-        <span class="n">feedback</span> <span class="o">=</span> <span class="n">family</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">&quot;feedback_consumer&quot;</span><span class="p">]</span>
+        <span class="n">feedback</span> <span class="o">=</span> <span class="n">family</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">"feedback_consumer"</span><span class="p">]</span>
         <span class="n">offspring</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span>
             <span class="n">feedback</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-            <span class="n">required_services</span><span class="o">=</span><span class="p">(</span><span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;ComparisonService&quot;</span><span class="p">),),</span>
+            <span class="n">required_services</span><span class="o">=</span><span class="p">(</span><span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"ComparisonService"</span><span class="p">),),</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
             <span class="n">family</span><span class="p">,</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
                 <span class="o">**</span><span class="n">family</span><span class="o">.</span><span class="n">ports</span><span class="p">,</span>
-                <span class="s2">&quot;feedback_consumer&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span><span class="n">feedback</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">(</span><span class="n">offspring</span><span class="p">,)),</span>
+                <span class="s2">"feedback_consumer"</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span><span class="n">feedback</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">(</span><span class="n">offspring</span><span class="p">,)),</span>
             <span class="p">},</span>
         <span class="p">)</span></div>
 
@@ -1100,7 +1100,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="PSO.get_required_attrs">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PSO.html#saealib.PSO.get_required_attrs">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_required_attrs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return PSO-specific attributes required by the Population.</span>
 
 <span class="sd">        Parameters</span>
@@ -1112,49 +1112,49 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        list[PopulationAttribute]</span>
 <span class="sd">            velocity, pbest_x, pbest_f, and pbest_cv attributes.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">dim</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span>
         <span class="n">n_obj</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span>
         <span class="k">return</span> <span class="p">[</span>
             <span class="n">PopulationAttribute</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;velocity&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">dim</span><span class="p">,),</span> <span class="n">default</span><span class="o">=</span><span class="mf">0.0</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"velocity"</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">dim</span><span class="p">,),</span> <span class="n">default</span><span class="o">=</span><span class="mf">0.0</span>
             <span class="p">),</span>
             <span class="n">PopulationAttribute</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pbest_x&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">dim</span><span class="p">,),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"pbest_x"</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">dim</span><span class="p">,),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span>
             <span class="p">),</span>
             <span class="n">PopulationAttribute</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pbest_f&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">n_obj</span><span class="p">,),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"pbest_f"</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">n_obj</span><span class="p">,),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span>
             <span class="p">),</span>
             <span class="n">PopulationAttribute</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pbest_cv&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"pbest_cv"</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span>
             <span class="p">),</span>
         <span class="p">]</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">population_class</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the population class.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the population class."""</span>
         <span class="k">return</span> <span class="n">Population</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">archive_class</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the archive class.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the archive class."""</span>
         <span class="k">return</span> <span class="n">Archive</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ask_notation</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;LaTeX notation lines for PSO.ask(): velocity update and position update.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""LaTeX notation lines for PSO.ask(): velocity update and position update."""</span>
         <span class="k">return</span> <span class="p">[</span>
-            <span class="sa">r</span><span class="s2">&quot;$v \leftarrow w v + c_1 r_1 (p_</span><span class="si">{best}</span><span class="s2"> - x) + c_2 r_2 (g_</span><span class="si">{best}</span><span class="s2"> - x)$&quot;</span><span class="p">,</span>
-            <span class="sa">r</span><span class="s2">&quot;$x \leftarrow x + v$&quot;</span><span class="p">,</span>
+            <span class="sa">r</span><span class="s2">"$v \leftarrow w v + c_1 r_1 (p_</span><span class="si">{best}</span><span class="s2"> - x) + c_2 r_2 (g_</span><span class="si">{best}</span><span class="s2"> - x)$"</span><span class="p">,</span>
+            <span class="sa">r</span><span class="s2">"$x \leftarrow x + v$"</span><span class="p">,</span>
         <span class="p">]</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">tell_notation</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;LaTeX notation lines for PSO.tell(): pbest update.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""LaTeX notation lines for PSO.tell(): pbest update."""</span>
         <span class="k">return</span> <span class="p">[</span>
-            <span class="sa">r</span><span class="s2">&quot;$p_{best,i} \leftarrow x_i$ if $f(x_i) \prec f(p_{best,i})$&quot;</span><span class="p">,</span>
-            <span class="sa">r</span><span class="s2">&quot;$P \leftarrow \mathcal</span><span class="si">{Q}</span><span class="s2">$&quot;</span><span class="p">,</span>
+            <span class="sa">r</span><span class="s2">"$p_{best,i} \leftarrow x_i$ if $f(x_i) \prec f(p_{best,i})$"</span><span class="p">,</span>
+            <span class="sa">r</span><span class="s2">"$P \leftarrow \mathcal</span><span class="si">{Q}</span><span class="s2">$"</span><span class="p">,</span>
         <span class="p">]</span>
 
 <div class="viewcode-block" id="PSO.ask">
@@ -1164,7 +1164,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">request</span><span class="p">:</span> <span class="n">ProposalRequest</span><span class="p">,</span>
         <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProposalBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Update particle velocities and positions.</span>
 
 <span class="sd">        Parameters</span>
@@ -1178,21 +1178,21 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        ProposalBatch</span>
 <span class="sd">            Candidates with updated ``x`` and ``velocity``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">del</span> <span class="n">request</span>
         <span class="n">ctx</span> <span class="o">=</span> <span class="n">algorithm_context</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
         <span class="n">pop</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span>
         <span class="n">popsize</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">pop</span><span class="p">)</span>
-        <span class="n">bounds_srv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">compiled_service</span><span class="p">(</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">))</span>
+        <span class="n">bounds_srv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">compiled_service</span><span class="p">(</span><span class="s2">"BoundsService"</span><span class="p">))</span>
         <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="n">bounds_srv</span><span class="o">.</span><span class="n">bounds</span>
 
-        <span class="n">x</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">v</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;velocity&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">pbest_x</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;pbest_x&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">pbest_f</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;pbest_f&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">pbest_cv</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;pbest_cv&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">v</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"velocity"</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">pbest_x</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"pbest_x"</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">pbest_f</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"pbest_f"</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">pbest_cv</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"pbest_cv"</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
 
         <span class="c1"># Initialize pbest for particles that have not yet been evaluated.</span>
         <span class="c1"># pbest_f has shape (popsize, n_obj); NaN in any objective means uninitialised.</span>
@@ -1220,14 +1220,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">cand_pop</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">popsize</span><span class="p">)</span>
         <span class="n">cand_pop</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
             <span class="p">{</span>
-                <span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">x_new</span><span class="p">,</span>
-                <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">popsize</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">n_obj</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">),</span>
-                <span class="s2">&quot;g&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">popsize</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">)),</span>
-                <span class="s2">&quot;cv&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">popsize</span><span class="p">),</span>
-                <span class="s2">&quot;velocity&quot;</span><span class="p">:</span> <span class="n">v_new</span><span class="p">,</span>
-                <span class="s2">&quot;pbest_x&quot;</span><span class="p">:</span> <span class="n">pbest_x</span><span class="p">,</span>
-                <span class="s2">&quot;pbest_f&quot;</span><span class="p">:</span> <span class="n">pbest_f</span><span class="p">,</span>
-                <span class="s2">&quot;pbest_cv&quot;</span><span class="p">:</span> <span class="n">pbest_cv</span><span class="p">,</span>
+                <span class="s2">"x"</span><span class="p">:</span> <span class="n">x_new</span><span class="p">,</span>
+                <span class="s2">"f"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">popsize</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">n_obj</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">),</span>
+                <span class="s2">"g"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">popsize</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">)),</span>
+                <span class="s2">"cv"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">popsize</span><span class="p">),</span>
+                <span class="s2">"velocity"</span><span class="p">:</span> <span class="n">v_new</span><span class="p">,</span>
+                <span class="s2">"pbest_x"</span><span class="p">:</span> <span class="n">pbest_x</span><span class="p">,</span>
+                <span class="s2">"pbest_f"</span><span class="p">:</span> <span class="n">pbest_f</span><span class="p">,</span>
+                <span class="s2">"pbest_cv"</span><span class="p">:</span> <span class="n">pbest_cv</span><span class="p">,</span>
             <span class="p">}</span>
         <span class="p">)</span>
 
@@ -1248,7 +1248,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackBatch</span><span class="p">,</span>
         <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StatePatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Update the population and personal bests from evaluated offspring.</span>
 
 <span class="sd">        Parameters</span>
@@ -1257,23 +1257,23 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Feedback delivered for the current proposal.</span>
 <span class="sd">        state : StateView</span>
 <span class="sd">            Read-only algorithm state view.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">del</span> <span class="n">feedback</span>
         <span class="n">ctx</span> <span class="o">=</span> <span class="n">algorithm_context</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
         <span class="n">offspring</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">offspring</span>
         <span class="k">if</span> <span class="n">offspring</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;PSO.tell() requires an offspring population&quot;</span><span class="p">)</span>
-        <span class="n">x_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
-        <span class="n">f_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">g_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)</span>
-        <span class="n">cv_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
-        <span class="n">v_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;velocity&quot;</span><span class="p">)</span>
-        <span class="n">pbest_x</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;pbest_x&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">pbest_f</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;pbest_f&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">pbest_cv</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;pbest_cv&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">has_id</span> <span class="o">=</span> <span class="s2">&quot;id&quot;</span> <span class="ow">in</span> <span class="n">offspring</span><span class="o">.</span><span class="n">schema</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"PSO.tell() requires an offspring population"</span><span class="p">)</span>
+        <span class="n">x_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)</span>
+        <span class="n">f_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">g_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"g"</span><span class="p">)</span>
+        <span class="n">cv_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">)</span>
+        <span class="n">v_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"velocity"</span><span class="p">)</span>
+        <span class="n">pbest_x</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"pbest_x"</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">pbest_f</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"pbest_f"</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">pbest_cv</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"pbest_cv"</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">has_id</span> <span class="o">=</span> <span class="s2">"id"</span> <span class="ow">in</span> <span class="n">offspring</span><span class="o">.</span><span class="n">schema</span>
         <span class="k">if</span> <span class="n">has_id</span><span class="p">:</span>
-            <span class="n">id_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)</span>
+            <span class="n">id_new</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
 
         <span class="n">popsize</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">offspring</span><span class="p">)</span>
         <span class="n">population</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span>
@@ -1290,17 +1290,17 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">pbest_cv</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">cv_new</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
 
         <span class="n">new_pop_data</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">x_new</span><span class="p">,</span>
-            <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">f_new</span><span class="p">,</span>
-            <span class="s2">&quot;g&quot;</span><span class="p">:</span> <span class="n">g_new</span><span class="p">,</span>
-            <span class="s2">&quot;cv&quot;</span><span class="p">:</span> <span class="n">cv_new</span><span class="p">,</span>
-            <span class="s2">&quot;velocity&quot;</span><span class="p">:</span> <span class="n">v_new</span><span class="p">,</span>
-            <span class="s2">&quot;pbest_x&quot;</span><span class="p">:</span> <span class="n">pbest_x</span><span class="p">,</span>
-            <span class="s2">&quot;pbest_f&quot;</span><span class="p">:</span> <span class="n">pbest_f</span><span class="p">,</span>
-            <span class="s2">&quot;pbest_cv&quot;</span><span class="p">:</span> <span class="n">pbest_cv</span><span class="p">,</span>
+            <span class="s2">"x"</span><span class="p">:</span> <span class="n">x_new</span><span class="p">,</span>
+            <span class="s2">"f"</span><span class="p">:</span> <span class="n">f_new</span><span class="p">,</span>
+            <span class="s2">"g"</span><span class="p">:</span> <span class="n">g_new</span><span class="p">,</span>
+            <span class="s2">"cv"</span><span class="p">:</span> <span class="n">cv_new</span><span class="p">,</span>
+            <span class="s2">"velocity"</span><span class="p">:</span> <span class="n">v_new</span><span class="p">,</span>
+            <span class="s2">"pbest_x"</span><span class="p">:</span> <span class="n">pbest_x</span><span class="p">,</span>
+            <span class="s2">"pbest_f"</span><span class="p">:</span> <span class="n">pbest_f</span><span class="p">,</span>
+            <span class="s2">"pbest_cv"</span><span class="p">:</span> <span class="n">pbest_cv</span><span class="p">,</span>
         <span class="p">}</span>
         <span class="k">if</span> <span class="n">has_id</span><span class="p">:</span>
-            <span class="n">new_pop_data</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">id_new</span>
+            <span class="n">new_pop_data</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">id_new</span>
 
         <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
         <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">new_pop_data</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -1318,11 +1318,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">pbest_f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">pbest_cv</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Select the global-best leader from the personal bests.</span>
 
 <span class="sd">        The personal bests are sorted by ``ctx.comparator`` and the</span>
-<span class="sd">        top-ranked particle&#39;s position is returned as the leader.</span>
+<span class="sd">        top-ranked particle's position is returned as the leader.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1339,19 +1339,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Leader position, shape (dim,).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">popsize</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">pbest_x</span><span class="p">)</span>
         <span class="n">pbest_pop</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">popsize</span><span class="p">)</span>
         <span class="n">pbest_pop</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
             <span class="p">{</span>
-                <span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">pbest_x</span><span class="p">,</span>
-                <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">pbest_f</span><span class="p">,</span>
-                <span class="s2">&quot;g&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">popsize</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">)),</span>
-                <span class="s2">&quot;cv&quot;</span><span class="p">:</span> <span class="n">pbest_cv</span><span class="p">,</span>
-                <span class="s2">&quot;velocity&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">popsize</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">dim</span><span class="p">)),</span>
-                <span class="s2">&quot;pbest_x&quot;</span><span class="p">:</span> <span class="n">pbest_x</span><span class="p">,</span>
-                <span class="s2">&quot;pbest_f&quot;</span><span class="p">:</span> <span class="n">pbest_f</span><span class="p">,</span>
-                <span class="s2">&quot;pbest_cv&quot;</span><span class="p">:</span> <span class="n">pbest_cv</span><span class="p">,</span>
+                <span class="s2">"x"</span><span class="p">:</span> <span class="n">pbest_x</span><span class="p">,</span>
+                <span class="s2">"f"</span><span class="p">:</span> <span class="n">pbest_f</span><span class="p">,</span>
+                <span class="s2">"g"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">popsize</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">)),</span>
+                <span class="s2">"cv"</span><span class="p">:</span> <span class="n">pbest_cv</span><span class="p">,</span>
+                <span class="s2">"velocity"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">popsize</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">dim</span><span class="p">)),</span>
+                <span class="s2">"pbest_x"</span><span class="p">:</span> <span class="n">pbest_x</span><span class="p">,</span>
+                <span class="s2">"pbest_f"</span><span class="p">:</span> <span class="n">pbest_f</span><span class="p">,</span>
+                <span class="s2">"pbest_cv"</span><span class="p">:</span> <span class="n">pbest_cv</span><span class="p">,</span>
             <span class="p">}</span>
         <span class="p">)</span>
         <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">pbest_pop</span><span class="p">)</span>
@@ -1407,7 +1407,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

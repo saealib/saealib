@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -957,58 +957,58 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.exceptions のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Public exception hierarchy for saealib.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Public exception hierarchy for saealib."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;CheckpointError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ConfigurationError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EvaluationFatalError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EvaluationProtocolError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EvaluationSubmissionError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;SaealibError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ValidationError&quot;</span><span class="p">,</span>
+    <span class="s2">"CheckpointError"</span><span class="p">,</span>
+    <span class="s2">"ConfigurationError"</span><span class="p">,</span>
+    <span class="s2">"EvaluationFatalError"</span><span class="p">,</span>
+    <span class="s2">"EvaluationProtocolError"</span><span class="p">,</span>
+    <span class="s2">"EvaluationSubmissionError"</span><span class="p">,</span>
+    <span class="s2">"SaealibError"</span><span class="p">,</span>
+    <span class="s2">"ValidationError"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
 <div class="viewcode-block" id="SaealibError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.SaealibError.html#saealib.SaealibError">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SaealibError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for all saealib exceptions.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Base class for all saealib exceptions."""</span></div>
 
 
 
 <div class="viewcode-block" id="ValidationError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.ValidationError.html#saealib.ValidationError">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ValidationError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when user-supplied arguments fail validation at a public boundary.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Raised when user-supplied arguments fail validation at a public boundary."""</span></div>
 
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">StalePlanError</span><span class="p">(</span><span class="n">ValidationError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a compiled plan no longer matches its node contracts.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Raised when a compiled plan no longer matches its node contracts."""</span>
 
-    <span class="n">code</span> <span class="o">=</span> <span class="s2">&quot;stale_plan&quot;</span>
+    <span class="n">code</span> <span class="o">=</span> <span class="s2">"stale_plan"</span>
 
 
 <div class="viewcode-block" id="ConfigurationError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.ConfigurationError.html#saealib.ConfigurationError">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ConfigurationError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when an :class:`~saealib.Optimizer` is misconfigured at run time.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Raised when an :class:`~saealib.Optimizer` is misconfigured at run time."""</span></div>
 
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">CheckpointError</span><span class="p">(</span><span class="n">ValidationError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a checkpoint is invalid or cannot be migrated.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Raised when a checkpoint is invalid or cannot be migrated."""</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationProtocolError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when an evaluation lifecycle message violates its contract.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Raised when an evaluation lifecycle message violates its contract."""</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationFatalError</span><span class="p">(</span><span class="n">EvaluationProtocolError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a post-effect lifecycle failure cannot be retried.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Raised when a post-effect lifecycle failure cannot be retried."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
@@ -1016,7 +1016,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationSubmissionError</span><span class="p">(</span><span class="n">EvaluationProtocolError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when submission leaves externally running work.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Raised when submission leaves externally running work."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
@@ -1071,7 +1071,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

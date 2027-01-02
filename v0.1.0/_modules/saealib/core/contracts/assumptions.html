@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -966,41 +966,41 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;ASSUMPTION_KEYS&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;AssumptionDescriptor&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;AssumptionSet&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;register_assumption&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;validate_assumption_name&quot;</span><span class="p">,</span>
+    <span class="s2">"ASSUMPTION_KEYS"</span><span class="p">,</span>
+    <span class="s2">"AssumptionDescriptor"</span><span class="p">,</span>
+    <span class="s2">"AssumptionSet"</span><span class="p">,</span>
+    <span class="s2">"register_assumption"</span><span class="p">,</span>
+    <span class="s2">"validate_assumption_name"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
-<span class="n">_ASSUMPTION_PART</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;[A-Za-z_][A-Za-z0-9_]*\Z&quot;</span><span class="p">)</span>
+<span class="n">_ASSUMPTION_PART</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z_][A-Za-z0-9_]*\Z"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">validate_assumption_name</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Validate a dotted assumption key name.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Validate a dotted assumption key name."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Assumption names must be strings&quot;</span><span class="p">)</span>
-    <span class="n">parts</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Assumption names must be strings"</span><span class="p">)</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
         <span class="n">_ASSUMPTION_PART</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span>
     <span class="p">):</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;Assumption names must contain identifier parts separated by dots&quot;</span>
+            <span class="s2">"Assumption names must contain identifier parts separated by dots"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">name</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AssumptionDescriptor</span><span class="p">(</span><span class="n">VocabularyDescriptor</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Describe an assumption and its unaware-contract default.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Describe an assumption and its unaware-contract default."""</span>
 
     <span class="n">unaware_default</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__post_init__</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">unaware_default</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Assumption defaults must be booleans&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Assumption defaults must be booleans"</span><span class="p">)</span>
 
 
 <span class="n">ASSUMPTION_KEYS</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">AssumptionDescriptor</span><span class="p">]</span> <span class="o">=</span> <span class="n">Vocabulary</span><span class="p">(</span>
@@ -1015,7 +1015,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">unaware_default</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">registry</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">AssumptionDescriptor</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AssumptionDescriptor</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Register an assumption key with its unaware default.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Register an assumption key with its unaware default."""</span>
     <span class="n">target</span> <span class="o">=</span> <span class="n">ASSUMPTION_KEYS</span> <span class="k">if</span> <span class="n">registry</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">registry</span>
     <span class="n">descriptor</span> <span class="o">=</span> <span class="n">AssumptionDescriptor</span><span class="p">(</span>
         <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
@@ -1027,25 +1027,25 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">register_assumption</span><span class="p">(</span>
-    <span class="s2">&quot;observation_schema.fixed&quot;</span><span class="p">,</span>
-    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;The observation schema remains fixed during a run.&quot;</span><span class="p">,</span>
+    <span class="s2">"observation_schema.fixed"</span><span class="p">,</span>
+    <span class="n">description</span><span class="o">=</span><span class="s2">"The observation schema remains fixed during a run."</span><span class="p">,</span>
     <span class="n">unaware_default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">register_assumption</span><span class="p">(</span>
-    <span class="s2">&quot;evaluation.deterministic&quot;</span><span class="p">,</span>
-    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Re-evaluating a genome yields the same observation.&quot;</span><span class="p">,</span>
+    <span class="s2">"evaluation.deterministic"</span><span class="p">,</span>
+    <span class="n">description</span><span class="o">=</span><span class="s2">"Re-evaluating a genome yields the same observation."</span><span class="p">,</span>
     <span class="n">unaware_default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">register_assumption</span><span class="p">(</span>
-    <span class="s2">&quot;population.fixed_size&quot;</span><span class="p">,</span>
-    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;The main population size remains fixed across generations.&quot;</span><span class="p">,</span>
+    <span class="s2">"population.fixed_size"</span><span class="p">,</span>
+    <span class="n">description</span><span class="o">=</span><span class="s2">"The main population size remains fixed across generations."</span><span class="p">,</span>
     <span class="n">unaware_default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">register_assumption</span><span class="p">(</span>
-    <span class="s2">&quot;state.checkpointable&quot;</span><span class="p">,</span>
+    <span class="s2">"state.checkpointable"</span><span class="p">,</span>
     <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-        <span class="s2">&quot;The component holds no internal state that cannot be written to a &quot;</span>
-        <span class="s2">&quot;portable checkpoint.&quot;</span>
+        <span class="s2">"The component holds no internal state that cannot be written to a "</span>
+        <span class="s2">"portable checkpoint."</span>
     <span class="p">),</span>
     <span class="n">unaware_default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span>
@@ -1054,9 +1054,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AssumptionSet">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.AssumptionSet.html#saealib.core.AssumptionSet">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">AssumptionSet</span><span class="p">(</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Map declared assumptions while supplying unaware defaults.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Map declared assumptions while supplying unaware defaults."""</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;_values&quot;</span><span class="p">,)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_values"</span><span class="p">,)</span>
 
 <div class="viewcode-block" id="AssumptionSet.__init__">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.AssumptionSet.html#saealib.core.AssumptionSet.__init__">[docs]</a>
@@ -1064,12 +1064,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">values</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">values</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;AssumptionSet values must be a mapping&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"AssumptionSet values must be a mapping"</span><span class="p">)</span>
         <span class="n">copied</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">validate_assumption_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Assumption values must be booleans&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Assumption values must be booleans"</span><span class="p">)</span>
             <span class="n">copied</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_values</span> <span class="o">=</span> <span class="n">copied</span></div>
 
@@ -1078,7 +1078,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.AssumptionSet.html#saealib.core.AssumptionSet.empty">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">empty</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AssumptionSet</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return an empty assumption set.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return an empty assumption set."""</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">()</span></div>
 
 
@@ -1151,7 +1151,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

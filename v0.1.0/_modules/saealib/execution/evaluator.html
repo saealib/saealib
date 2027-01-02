@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -956,7 +956,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.execution.evaluator</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""</span>
 <span class="sd">Evaluator abstraction.</span>
 
 <span class="sd">An ``Evaluator`` is the single entry point through which Strategies and</span>
@@ -964,7 +964,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">constraint values, and aggregate constraint violations. Centralizing</span>
 <span class="sd">evaluation here enables pluggable execution backends (serial, parallel, ...)</span>
 <span class="sd">without touching the pipeline code.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -996,21 +996,21 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationStatus</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;State of a submitted evaluation.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""State of a submitted evaluation."""</span>
 
-    <span class="n">PENDING</span> <span class="o">=</span> <span class="s2">&quot;pending&quot;</span>
-    <span class="n">RUNNING</span> <span class="o">=</span> <span class="s2">&quot;running&quot;</span>
-    <span class="n">PARTIAL</span> <span class="o">=</span> <span class="s2">&quot;partial&quot;</span>
-    <span class="n">COMPLETED</span> <span class="o">=</span> <span class="s2">&quot;completed&quot;</span>
-    <span class="n">FAILED</span> <span class="o">=</span> <span class="s2">&quot;failed&quot;</span>
-    <span class="n">CANCELLED</span> <span class="o">=</span> <span class="s2">&quot;cancelled&quot;</span>
+    <span class="n">PENDING</span> <span class="o">=</span> <span class="s2">"pending"</span>
+    <span class="n">RUNNING</span> <span class="o">=</span> <span class="s2">"running"</span>
+    <span class="n">PARTIAL</span> <span class="o">=</span> <span class="s2">"partial"</span>
+    <span class="n">COMPLETED</span> <span class="o">=</span> <span class="s2">"completed"</span>
+    <span class="n">FAILED</span> <span class="o">=</span> <span class="s2">"failed"</span>
+    <span class="n">CANCELLED</span> <span class="o">=</span> <span class="s2">"cancelled"</span>
 
 
 <div class="viewcode-block" id="EvaluationQuery">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluationQuery.html#saealib.EvaluationQuery">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationQuery</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Request context supplied to an :class:`EvaluationAdapter`.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Request context supplied to an :class:`EvaluationAdapter`."""</span>
 
     <span class="n">request_id</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span>
     <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
@@ -1021,12 +1021,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="EvaluationAdapter">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluationAdapter.html#saealib.EvaluationAdapter">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationAdapter</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Transform genomes into the payload consumed by a problem evaluation.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Transform genomes into the payload consumed by a problem evaluation."""</span>
 
 <div class="viewcode-block" id="EvaluationAdapter.transform">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluationAdapter.html#saealib.EvaluationAdapter.transform">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">transform</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationQuery</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return an evaluation payload batch for *genomes*.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return an evaluation payload batch for *genomes*."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1035,8 +1035,8 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_owned_array</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dtype</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">ndim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
     <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">dtype</span> <span class="ow">or</span> <span class="n">arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="n">ndim</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must have dtype </span><span class="si">{</span><span class="n">dtype</span><span class="si">}</span><span class="s2"> and ndim </span><span class="si">{</span><span class="n">ndim</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-    <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">&quot;C&quot;</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must have dtype </span><span class="si">{</span><span class="n">dtype</span><span class="si">}</span><span class="s2"> and ndim </span><span class="si">{</span><span class="n">ndim</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">"C"</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">result</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">writeable</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="k">return</span> <span class="n">result</span>
 
@@ -1051,7 +1051,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluationResult.html#saealib.EvaluationResult">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Validated numeric result for a batch of candidates.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Validated numeric result for a batch of candidates."""</span>
 
     <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
@@ -1062,43 +1062,43 @@ window.runMermaid = runMermaid;</script>
     <span class="n">outputs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">f</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">g</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">g</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;g&quot;</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">cv</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cv</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">f</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"f"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">g</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">g</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"g"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cv</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cv</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"cv"</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">g</span><span class="p">)</span> <span class="o">!=</span> <span class="n">n</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cv</span><span class="p">)</span> <span class="o">!=</span> <span class="n">n</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;EvaluationResult channel lengths must match&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"EvaluationResult channel lengths must match"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
                 <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
                 <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;candidate_ids&quot;</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"candidate_ids"</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="o">!=</span> <span class="n">n</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;candidate_ids length must match result rows&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"candidate_ids length must match result rows"</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">))</span> <span class="o">!=</span> <span class="n">n</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;candidate_ids must be unique&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"candidate_ids must be unique"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cost</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">cost</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">cost</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;cost&quot;</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">cost</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"cost"</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cost</span><span class="p">)</span> <span class="o">!=</span> <span class="n">n</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;cost length must match result rows&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"cost length must match result rows"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">noise</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">noise</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;noise&quot;</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">noise</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"noise"</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">n</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;noise must have shape (n, n_obj)&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"noise must have shape (n, n_obj)"</span><span class="p">)</span>
         <span class="n">normalized</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">outputs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span> <span class="ow">or</span> <span class="n">arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">n</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;outputs[</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">] must be float64 with leading size </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"outputs[</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">] must be float64 with leading size </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span>
-            <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">&quot;C&quot;</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">"C"</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="n">arr</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">writeable</span> <span class="o">=</span> <span class="kc">False</span>
             <span class="n">normalized</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">arr</span>
         <span class="n">pickle</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">normalized</span><span class="p">)</span>
@@ -1108,7 +1108,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationErrorInfo</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Serializable error information for a failed evaluation.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Serializable error information for a failed evaluation."""</span>
 
     <span class="n">error_type</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">message</span><span class="p">:</span> <span class="nb">str</span>
@@ -1122,20 +1122,20 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluationRequest.html#saealib.EvaluationRequest">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationRequest</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Input payload whose snapshot semantics depend on how it was built.</span>
+<span class="w">    </span><span class="sd">"""Input payload whose snapshot semantics depend on how it was built.</span>
 
 <span class="sd">    Passing an existing ``GenomeBatch`` directly, such as ``pop.genomes``,</span>
 <span class="sd">    does not guarantee that the request owns an immutable snapshot of the</span>
 <span class="sd">    input: a Population-backed batch may remain a view of live storage.  The</span>
 <span class="sd">    normal planner path instead calls ``genomes.take(indices)`` to construct</span>
-<span class="sd">    an independent batch value, which can be treated as the request&#39;s input</span>
+<span class="sd">    an independent batch value, which can be treated as the request's input</span>
 <span class="sd">    snapshot.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">request_id</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span>
     <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">payload</span><span class="p">:</span> <span class="n">GenomeBatch</span>
-    <span class="n">outputs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+    <span class="n">outputs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"f"</span><span class="p">,</span> <span class="s2">"g"</span><span class="p">,</span> <span class="s2">"cv"</span><span class="p">)</span>
     <span class="n">metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
 
 <div class="viewcode-block" id="EvaluationRequest.__init__">
@@ -1145,57 +1145,57 @@ window.runMermaid = runMermaid;</script>
         <span class="n">request_id</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span>
         <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">payload</span><span class="p">:</span> <span class="n">GenomeBatch</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">outputs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">),</span>
+        <span class="n">outputs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"f"</span><span class="p">,</span> <span class="s2">"g"</span><span class="p">,</span> <span class="s2">"cv"</span><span class="p">),</span>
         <span class="n">metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">request_id</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">():</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;request_id must be scalar&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"request_id must be scalar"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">payload</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;EvaluationRequest accepts either payload or x&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"EvaluationRequest accepts either payload or x"</span><span class="p">)</span>
             <span class="n">payload</span> <span class="o">=</span> <span class="n">x</span>
         <span class="k">if</span> <span class="n">payload</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;EvaluationRequest requires a payload&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"EvaluationRequest requires a payload"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
             <span class="n">payload</span> <span class="o">=</span> <span class="n">DenseVectorBatch</span><span class="p">(</span>
                 <span class="n">_owned_array</span><span class="p">(</span>
                     <span class="n">payload</span><span class="p">,</span>
                     <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
                     <span class="n">ndim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-                    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;x&quot;</span><span class="p">,</span>
+                    <span class="n">name</span><span class="o">=</span><span class="s2">"x"</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">GenomeBatch</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;EvaluationRequest payload must implement the GenomeBatch protocol&quot;</span>
+                <span class="s2">"EvaluationRequest payload must implement the GenomeBatch protocol"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;request_id&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="n">request_id</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"request_id"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="n">request_id</span><span class="p">))</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span>
-            <span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;candidate_ids&quot;</span>
+            <span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"candidate_ids"</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">ids</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;request candidate_ids must be unique and match payload&quot;</span>
+                <span class="s2">"request candidate_ids must be unique and match payload"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;candidate_ids&quot;</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;payload&quot;</span><span class="p">,</span> <span class="n">payload</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;outputs&quot;</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">outputs</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"candidate_ids"</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"payload"</span><span class="p">,</span> <span class="n">payload</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"outputs"</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">outputs</span><span class="p">))</span>
         <span class="n">metadata</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">metadata</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">dict</span><span class="p">(</span><span class="n">metadata</span><span class="p">)</span>
         <span class="n">pickle</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">metadata</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;metadata&quot;</span><span class="p">,</span> <span class="n">metadata</span><span class="p">)</span></div>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"metadata"</span><span class="p">,</span> <span class="n">metadata</span><span class="p">)</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">x</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the dense compatibility view when the payload is numeric.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the dense compatibility view when the payload is numeric."""</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">payload</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">payload</span><span class="o">.</span><span class="n">array</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;EvaluationRequest.x requires a DenseNumericView-compatible &quot;</span>
-            <span class="s2">&quot;DenseVectorBatch payload; this request carries a non-dense &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">payload</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> payload&quot;</span>
+            <span class="s2">"EvaluationRequest.x requires a DenseNumericView-compatible "</span>
+            <span class="s2">"DenseVectorBatch payload; this request carries a non-dense "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">payload</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> payload"</span>
         <span class="p">)</span></div>
 
 
@@ -1204,7 +1204,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluationHandle.html#saealib.EvaluationHandle">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationHandle</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Runtime reference to submitted evaluation work.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Runtime reference to submitted evaluation work."""</span>
 
     <span class="n">request_id</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span>
     <span class="n">status</span><span class="p">:</span> <span class="n">EvaluationStatus</span>
@@ -1225,7 +1225,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EvaluationUpdate.html#saealib.EvaluationUpdate">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationUpdate</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One delivered evaluation update.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""One delivered evaluation update."""</span>
 
     <span class="n">request_id</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span>
     <span class="n">status</span><span class="p">:</span> <span class="n">EvaluationStatus</span>
@@ -1236,15 +1236,15 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;update sequence must be non-negative&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"update sequence must be non-negative"</span><span class="p">)</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;candidate_ids&quot;</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"candidate_ids"</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">ids</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;update candidate_ids must be unique&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;candidate_ids&quot;</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"update candidate_ids must be unique"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"candidate_ids"</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;lifecycle result requires candidate_ids&quot;</span><span class="p">)</span></div>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"lifecycle result requires candidate_ids"</span><span class="p">)</span></div>
 
 
 
@@ -1252,7 +1252,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PendingEvaluation.html#saealib.PendingEvaluation">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PendingEvaluation</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Serializable record for submitted work.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Serializable record for submitted work."""</span>
 
     <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationRequest</span>
     <span class="n">status</span><span class="p">:</span> <span class="n">EvaluationStatus</span>
@@ -1274,10 +1274,10 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">applied_candidate_ids</span><span class="p">,</span>
             <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
             <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;applied_candidate_ids&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"applied_candidate_ids"</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;applied_candidate_ids&quot;</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;processing&quot;</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">processing</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"applied_candidate_ids"</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"processing"</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">processing</span><span class="p">))</span>
         <span class="n">original</span> <span class="o">=</span> <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">original_candidate_ids</span> <span class="ow">is</span> <span class="kc">None</span>
@@ -1287,50 +1287,50 @@ window.runMermaid = runMermaid;</script>
             <span class="n">original</span><span class="p">,</span>
             <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
             <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;original_candidate_ids&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"original_candidate_ids"</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">original</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">original</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;original_candidate_ids must be unique&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;original_candidate_ids&quot;</span><span class="p">,</span> <span class="n">original</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"original_candidate_ids must be unique"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"original_candidate_ids"</span><span class="p">,</span> <span class="n">original</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">reserved_cost</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reserved_cost</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;reserved_cost must be finite and non-negative&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"reserved_cost must be finite and non-negative"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">retry_count</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;retry_count must be non-negative&quot;</span><span class="p">)</span></div>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"retry_count must be non-negative"</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="Evaluator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Evaluator</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for batch evaluators.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Base class for batch evaluators."""</span>
 
 <div class="viewcode-block" id="Evaluator.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator.contract">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the evaluator family contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the evaluator family contract."""</span>
         <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;evaluator&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
+                <span class="s2">"evaluator"</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;genomes&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"genomes"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
                             <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;GenomeBatch&quot;</span><span class="p">,</span>
-                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;representation&quot;</span><span class="p">:</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;R&quot;</span><span class="p">)},</span>
+                                <span class="n">kind</span><span class="o">=</span><span class="s2">"GenomeBatch"</span><span class="p">,</span>
+                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">"representation"</span><span class="p">:</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"R"</span><span class="p">)},</span>
                             <span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
                     <span class="n">outputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;observations&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"observations"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">OUTPUT</span><span class="p">,</span>
                             <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;ObservationBatch&quot;</span><span class="p">,</span>
+                                <span class="n">kind</span><span class="o">=</span><span class="s2">"ObservationBatch"</span><span class="p">,</span>
                                 <span class="n">bindings</span><span class="o">=</span><span class="p">{</span>
-                                    <span class="s2">&quot;objective_schema&quot;</span><span class="p">:</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;O&quot;</span><span class="p">),</span>
-                                    <span class="s2">&quot;constraint_schema&quot;</span><span class="p">:</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;C&quot;</span><span class="p">),</span>
+                                    <span class="s2">"objective_schema"</span><span class="p">:</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"O"</span><span class="p">),</span>
+                                    <span class="s2">"constraint_schema"</span><span class="p">:</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"C"</span><span class="p">),</span>
                                 <span class="p">},</span>
                             <span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
@@ -1347,7 +1347,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_batch</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">GenomeBatch</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Evaluate a batch of design vectors.</span>
 
 <span class="sd">        Parameters</span>
@@ -1361,14 +1361,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        EvaluationResult</span>
 <span class="sd">            Batched objective values, raw constraint values, and violations.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="o">...</span></div>
 
 
 <div class="viewcode-block" id="Evaluator.submit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator.submit">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">submit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationHandle</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Submit a request through the synchronous adapter.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Submit a request through the synchronous adapter."""</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluate_request</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
@@ -1380,7 +1380,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span>
             <span class="n">result</span><span class="o">.</span><span class="n">__post_init__</span><span class="p">()</span>
         <span class="k">elif</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;result candidate_ids do not match request&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"result candidate_ids do not match request"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">EvaluationHandle</span><span class="p">(</span>
             <span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span><span class="p">,</span> <span class="n">_sync_result</span><span class="o">=</span><span class="n">result</span>
         <span class="p">)</span></div>
@@ -1391,7 +1391,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_request</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate a request, including its public metadata boundary.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate a request, including its public metadata boundary."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluate_batch</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">payload</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span></div>
 
 
@@ -1399,8 +1399,8 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator.has_partial_lifecycle_override">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">has_partial_lifecycle_override</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether lifecycle adapter methods are only partly overridden.&quot;&quot;&quot;</span>
-        <span class="n">methods</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;submit&quot;</span><span class="p">,</span> <span class="s2">&quot;collect&quot;</span><span class="p">,</span> <span class="s2">&quot;acknowledge&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Return whether lifecycle adapter methods are only partly overridden."""</span>
+        <span class="n">methods</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"submit"</span><span class="p">,</span> <span class="s2">"collect"</span><span class="p">,</span> <span class="s2">"acknowledge"</span><span class="p">)</span>
         <span class="n">overridden</span> <span class="o">=</span> <span class="p">[</span>
             <span class="nb">getattr</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">Evaluator</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">methods</span>
         <span class="p">]</span>
@@ -1410,7 +1410,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Evaluator.supports_batch_rollback">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator.supports_batch_rollback">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">supports_batch_rollback</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether failed batch submission can be rolled back.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether failed batch submission can be rolled back."""</span>
         <span class="k">return</span> <span class="kc">False</span></div>
 
 
@@ -1419,7 +1419,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">collect</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">handle</span><span class="p">:</span> <span class="n">EvaluationHandle</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">wait</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">EvaluationUpdate</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return unacknowledged updates for a handle.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return unacknowledged updates for a handle."""</span>
         <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_detached</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_error</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1447,33 +1447,33 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Evaluator.acknowledge">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator.acknowledge">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">acknowledge</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">handle</span><span class="p">:</span> <span class="n">EvaluationHandle</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Acknowledge one contiguous update sequence.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Acknowledge one contiguous update sequence."""</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">sequence</span> <span class="o">!=</span> <span class="n">handle</span><span class="o">.</span><span class="n">_acknowledged_sequence</span> <span class="o">+</span> <span class="mi">1</span>
             <span class="ow">or</span> <span class="n">sequence</span> <span class="o">&gt;</span> <span class="n">handle</span><span class="o">.</span><span class="n">_delivered_sequence</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;evaluation sequences must be contiguous&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"evaluation sequences must be contiguous"</span><span class="p">)</span>
         <span class="n">handle</span><span class="o">.</span><span class="n">_acknowledged_sequence</span> <span class="o">=</span> <span class="n">sequence</span></div>
 
 
 <div class="viewcode-block" id="Evaluator.cancel">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator.cancel">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">cancel</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">handle</span><span class="p">:</span> <span class="n">EvaluationHandle</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Cancel submitted work when the backend supports cancellation.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Cancel submitted work when the backend supports cancellation."""</span>
         <span class="k">return</span> <span class="kc">False</span></div>
 
 
 <div class="viewcode-block" id="Evaluator.detach">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator.detach">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">detach</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">handle</span><span class="p">:</span> <span class="n">EvaluationHandle</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Detach work whose result must no longer be delivered.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Detach work whose result must no longer be delivered."""</span>
         <span class="k">return</span> <span class="kc">False</span></div>
 
 
 <div class="viewcode-block" id="Evaluator.can_reattach">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator.can_reattach">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">can_reattach</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pending</span><span class="p">:</span> <span class="n">PendingEvaluation</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether pending work can be restored after checkpoint load.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether pending work can be restored after checkpoint load."""</span>
         <span class="k">return</span> <span class="kc">False</span></div>
 
 
@@ -1482,9 +1482,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">reattach</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">pending</span><span class="p">:</span> <span class="n">PendingEvaluation</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationHandle</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Restore a pending request or raise when unsupported.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Restore a pending request or raise when unsupported."""</span>
         <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;evaluator cannot reattach request </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"evaluator cannot reattach request </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span></div>
 </div>
 
@@ -1493,7 +1493,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AsyncEvaluator.html#saealib.AsyncEvaluator">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">AsyncEvaluator</span><span class="p">(</span><span class="n">Evaluator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Thread-backed asynchronous evaluator.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Thread-backed asynchronous evaluator."""</span>
 
 <div class="viewcode-block" id="AsyncEvaluator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AsyncEvaluator.html#saealib.AsyncEvaluator.__init__">[docs]</a>
@@ -1504,7 +1504,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">max_workers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">max_workers</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;max_workers must be positive&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"max_workers must be positive"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_evaluator</span> <span class="o">=</span> <span class="n">evaluator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span> <span class="o">=</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="n">max_workers</span><span class="p">)</span></div>
 
@@ -1514,23 +1514,23 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_batch</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">GenomeBatch</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate one batch on the wrapped evaluator.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate one batch on the wrapped evaluator."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;AsyncEvaluator requires a batch evaluator&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"AsyncEvaluator requires a batch evaluator"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluator</span><span class="o">.</span><span class="n">evaluate_batch</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AsyncEvaluator.supports_batch_rollback">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AsyncEvaluator.html#saealib.AsyncEvaluator.supports_batch_rollback">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">supports_batch_rollback</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether submitted futures can be detached.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether submitted futures can be detached."""</span>
         <span class="k">return</span> <span class="kc">True</span></div>
 
 
 <div class="viewcode-block" id="AsyncEvaluator.submit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AsyncEvaluator.html#saealib.AsyncEvaluator.submit">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">submit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationHandle</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Submit work without blocking the caller.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Submit work without blocking the caller."""</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">EvaluationResult</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1545,7 +1545,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">_candidate_ids</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">future</span><span class="o">.</span><span class="n">add_done_callback</span><span class="p">(</span>
-            <span class="k">lambda</span> <span class="n">_</span><span class="p">:</span> <span class="nb">setattr</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="s2">&quot;_completed_at&quot;</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">())</span>
+            <span class="k">lambda</span> <span class="n">_</span><span class="p">:</span> <span class="nb">setattr</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="s2">"_completed_at"</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">())</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">handle</span></div>
 
@@ -1555,10 +1555,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">collect</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">handle</span><span class="p">:</span> <span class="n">EvaluationHandle</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">wait</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">EvaluationUpdate</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Collect one completed update, optionally without waiting.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Collect one completed update, optionally without waiting."""</span>
         <span class="n">future</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">backend_token</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">future</span><span class="p">,</span> <span class="n">Future</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;async handle has no Future backend token&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"async handle has no Future backend token"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">wait</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">future</span><span class="o">.</span><span class="n">done</span><span class="p">():</span>
             <span class="k">return</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_error</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1572,7 +1572,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">elif</span> <span class="n">handle</span><span class="o">.</span><span class="n">_candidate_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span>
                     <span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">handle</span><span class="o">.</span><span class="n">_candidate_ids</span>
                 <span class="p">):</span>
-                    <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">&quot;async result candidate_ids mismatch&quot;</span><span class="p">)</span>
+                    <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span><span class="s2">"async result candidate_ids mismatch"</span><span class="p">)</span>
                 <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span> <span class="o">=</span> <span class="n">result</span>
                 <span class="n">handle</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
@@ -1604,7 +1604,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluator.cancel">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AsyncEvaluator.html#saealib.AsyncEvaluator.cancel">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">cancel</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">handle</span><span class="p">:</span> <span class="n">EvaluationHandle</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Cancel work that has not started.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Cancel work that has not started."""</span>
         <span class="n">future</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">backend_token</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">future</span><span class="p">,</span> <span class="n">Future</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
@@ -1617,7 +1617,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluator.detach">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AsyncEvaluator.html#saealib.AsyncEvaluator.detach">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">detach</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">handle</span><span class="p">:</span> <span class="n">EvaluationHandle</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Detach a running future and discard its eventual result.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Detach a running future and discard its eventual result."""</span>
         <span class="n">future</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">backend_token</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">future</span><span class="p">,</span> <span class="n">Future</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
@@ -1629,14 +1629,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluator.acknowledge">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AsyncEvaluator.html#saealib.AsyncEvaluator.acknowledge">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">acknowledge</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">handle</span><span class="p">:</span> <span class="n">EvaluationHandle</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Acknowledge one asynchronous update.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Acknowledge one asynchronous update."""</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">acknowledge</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">sequence</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AsyncEvaluator.close">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AsyncEvaluator.html#saealib.AsyncEvaluator.close">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Release worker resources.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Release worker resources."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">shutdown</span><span class="p">(</span><span class="n">wait</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 </div>
 
@@ -1648,14 +1648,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SerialEvaluator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SerialEvaluator.html#saealib.SerialEvaluator">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SerialEvaluator</span><span class="p">(</span><span class="n">Evaluator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Default evaluator: evaluates each candidate sequentially.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Default evaluator: evaluates each candidate sequentially."""</span>
 
 <div class="viewcode-block" id="SerialEvaluator.evaluate_batch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SerialEvaluator.html#saealib.SerialEvaluator.evaluate_batch">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_batch</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">GenomeBatch</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate a batch, using the problem&#39;s optional evaluation adapter.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate a batch, using the problem's optional evaluation adapter."""</span>
         <span class="n">genomes</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">x</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">GenomeBatch</span><span class="p">)</span>
@@ -1673,7 +1673,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_request</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate a request while exposing its context to the adapter.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate a request while exposing its context to the adapter."""</span>
         <span class="n">query</span> <span class="o">=</span> <span class="n">EvaluationQuery</span><span class="p">(</span>
             <span class="n">request_id</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span>
             <span class="n">candidate_ids</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
@@ -1729,18 +1729,18 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="JoblibEvaluator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.JoblibEvaluator.html#saealib.JoblibEvaluator">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">JoblibEvaluator</span><span class="p">(</span><span class="n">Evaluator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Parallel evaluator backed by `joblib &lt;https://joblib.readthedocs.io&gt;`_.</span>
 
-<span class="sd">    Candidates in each batch are evaluated in parallel using joblib&#39;s</span>
-<span class="sd">    ``Parallel`` / ``delayed`` interface.  The default backend ``&quot;loky&quot;``</span>
+<span class="sd">    Candidates in each batch are evaluated in parallel using joblib's</span>
+<span class="sd">    ``Parallel`` / ``delayed`` interface.  The default backend ``"loky"``</span>
 <span class="sd">    uses cloudpickle, so problem functions defined as lambdas or closures</span>
 <span class="sd">    are handled without extra serialisation work.</span>
 
 <span class="sd">    Switching to Dask or Ray is a single-parameter change::</span>
 
-<span class="sd">        JoblibEvaluator(n_jobs=-1, backend=&quot;dask&quot;)   # Dask cluster</span>
-<span class="sd">        JoblibEvaluator(n_jobs=-1, backend=&quot;ray&quot;)    # Ray cluster</span>
+<span class="sd">        JoblibEvaluator(n_jobs=-1, backend="dask")   # Dask cluster</span>
+<span class="sd">        JoblibEvaluator(n_jobs=-1, backend="ray")    # Ray cluster</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1749,10 +1749,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        (joblib convention).  ``1`` disables parallelism (equivalent to</span>
 <span class="sd">        :class:`SerialEvaluator` but with joblib overhead).</span>
 <span class="sd">    backend : str</span>
-<span class="sd">        joblib backend name.  ``&quot;loky&quot;`` (default) launches fresh worker</span>
+<span class="sd">        joblib backend name.  ``"loky"`` (default) launches fresh worker</span>
 <span class="sd">        processes with cloudpickle serialisation.  Other built-in options:</span>
-<span class="sd">        ``&quot;threading&quot;``, ``&quot;multiprocessing&quot;``.  Third-party backends</span>
-<span class="sd">        ``&quot;dask&quot;`` and ``&quot;ray&quot;`` require the corresponding packages and a</span>
+<span class="sd">        ``"threading"``, ``"multiprocessing"``.  Third-party backends</span>
+<span class="sd">        ``"dask"`` and ``"ray"`` require the corresponding packages and a</span>
 <span class="sd">        running cluster.</span>
 <span class="sd">    **joblib_kwargs</span>
 <span class="sd">        Additional keyword arguments forwarded verbatim to</span>
@@ -1779,22 +1779,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    This evaluator does not use ``Problem.evaluate_batch`` even when a</span>
 <span class="sd">    ``Problem`` overrides it; combining per-row parallel dispatch (this</span>
 <span class="sd">    class) with a single vectorized batch call is tracked separately.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="JoblibEvaluator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.JoblibEvaluator.html#saealib.JoblibEvaluator.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">n_jobs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span>
-        <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;loky&quot;</span><span class="p">,</span>
+        <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"loky"</span><span class="p">,</span>
         <span class="o">**</span><span class="n">joblib_kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="kn">import</span><span class="w"> </span><span class="nn">joblib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_joblib</span>  <span class="c1"># noqa: F401</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;JoblibEvaluator requires joblib. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[parallel]&quot;</span>
+                <span class="s2">"JoblibEvaluator requires joblib. "</span>
+                <span class="s2">"Install it with: pip install saealib[parallel]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_n_jobs</span> <span class="o">=</span> <span class="n">n_jobs</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span> <span class="o">=</span> <span class="n">backend</span>
@@ -1803,12 +1803,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">n_jobs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Number of parallel workers (joblib convention; ``-1`` = all cores).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Number of parallel workers (joblib convention; ``-1`` = all cores)."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_jobs</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">backend</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Joblib backend name.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Joblib backend name."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span>
 
 <div class="viewcode-block" id="JoblibEvaluator.evaluate_batch">
@@ -1816,7 +1816,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_batch</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">GenomeBatch</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Evaluate candidates in parallel using joblib.</span>
 
 <span class="sd">        Parameters</span>
@@ -1830,7 +1830,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        EvaluationResult</span>
 <span class="sd">            Batched objective values, raw constraint values, and violations.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">joblib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parallel</span><span class="p">,</span> <span class="n">delayed</span>
 
         <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
@@ -1906,7 +1906,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.surrogate.torch_surrogate のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;PyTorch surrogate adapter.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""PyTorch surrogate adapter."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -976,7 +976,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="TorchSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TorchSurrogate.html#saealib.TorchSurrogate">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TorchSurrogate</span><span class="p">(</span><span class="n">RegressionSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Surrogate adapter for PyTorch ``nn.Module`` models.</span>
 
 <span class="sd">    Wraps any ``torch.nn.Module`` that maps ``(n_samples, n_features)`` to</span>
@@ -1004,7 +1004,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ImportError</span>
 <span class="sd">        If PyTorch is not installed.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="TorchSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TorchSurrogate.html#saealib.TorchSurrogate.__init__">[ドキュメント]</a>
@@ -1020,8 +1020,8 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>  <span class="c1"># noqa: F401</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;PyTorch is required for TorchSurrogate. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[torch]&quot;</span>
+                <span class="s2">"PyTorch is required for TorchSurrogate. "</span>
+                <span class="s2">"Install it with: pip install saealib[torch]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="o">=</span> <span class="n">model</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_initial_state</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span><span class="o">.</span><span class="n">clone</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">state_dict</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
@@ -1035,7 +1035,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="TorchSurrogate.fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TorchSurrogate.html#saealib.TorchSurrogate.fit">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Fit the surrogate model.</span>
 
 <span class="sd">        Resets model weights to their initial values before training.</span>
@@ -1046,7 +1046,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Training input data. shape: (n_samples, n_features)</span>
 <span class="sd">        train_y : np.ndarray</span>
 <span class="sd">            Training output data. shape: (n_samples, n_obj) or (n_samples,).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_initial_state</span><span class="p">)</span>
@@ -1076,7 +1076,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="TorchSurrogate.predict">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TorchSurrogate.html#saealib.TorchSurrogate.predict">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Predict using the surrogate model.</span>
 
 <span class="sd">        Parameters</span>
@@ -1089,7 +1089,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        SurrogatePrediction</span>
 <span class="sd">            prediction.value shape: (n_samples, n_obj)</span>
 <span class="sd">            prediction.std is None</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 
         <span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span>
@@ -1157,7 +1157,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

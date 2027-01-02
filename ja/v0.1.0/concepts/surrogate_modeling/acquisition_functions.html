@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -687,11 +687,11 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
     <span class="n">ConstraintObjectiveSet</span><span class="p">(),</span>
 <span class="p">)</span>
 <span class="n">optimizer</span><span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span>
-    <span class="n">CompositeSurrogateManager</span><span class="p">({</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">ei_manager</span><span class="p">,</span> <span class="s2">&quot;feasibility&quot;</span><span class="p">:</span> <span class="n">pof_manager</span><span class="p">})</span>
+    <span class="n">CompositeSurrogateManager</span><span class="p">({</span><span class="s2">"objective"</span><span class="p">:</span> <span class="n">ei_manager</span><span class="p">,</span> <span class="s2">"feasibility"</span><span class="p">:</span> <span class="n">pof_manager</span><span class="p">})</span>
 <span class="p">)</span>
 <span class="n">optimizer</span><span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span>
     <span class="n">CompositeAcquisition</span><span class="p">(</span>
-        <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">ExpectedImprovement</span><span class="p">(),</span> <span class="s2">&quot;feasibility&quot;</span><span class="p">:</span> <span class="n">ProductOfFeasibility</span><span class="p">()},</span>
+        <span class="p">{</span><span class="s2">"objective"</span><span class="p">:</span> <span class="n">ExpectedImprovement</span><span class="p">(),</span> <span class="s2">"feasibility"</span><span class="p">:</span> <span class="n">ProductOfFeasibility</span><span class="p">()},</span>
         <span class="n">product_combine</span><span class="p">,</span>
     <span class="p">)</span>
 <span class="p">)</span>
@@ -713,7 +713,7 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ThresholdAcquisition</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Gives a higher score to candidates whose predictive mean falls further below a threshold (assumes minimization).&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Gives a higher score to candidates whose predictive mean falls further below a threshold (assumes minimization)."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="o">=</span> <span class="n">threshold</span>
@@ -859,7 +859,7 @@ This warning will catch you if you pair an acquisition function with <code class
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

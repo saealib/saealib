@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.surrogate.accuracy のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""</span>
 <span class="sd">Surrogate accuracy metrics and evaluators.</span>
 
 <span class="sd">Classes</span>
@@ -980,7 +980,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Evaluates accuracy via leave-one-out cross-validation.</span>
 <span class="sd">HeldOutAccuracyEvaluator</span>
 <span class="sd">    Evaluates accuracy against pre-specified held-out data.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -999,19 +999,19 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SurrogateAccuracyMetric">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateAccuracyMetric.html#saealib.SurrogateAccuracyMetric">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SurrogateAccuracyMetric</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Abstract base for a scalar accuracy metric.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Abstract base for a scalar accuracy metric."""</span>
 
     <span class="nd">@property</span>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Metric identifier used as key in :attr:`SurrogateAccuracy.metrics`.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Metric identifier used as key in :attr:`SurrogateAccuracy.metrics`."""</span>
         <span class="o">...</span>
 
 <div class="viewcode-block" id="SurrogateAccuracyMetric.compute">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateAccuracyMetric.html#saealib.SurrogateAccuracyMetric.compute">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">y_true</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute the metric.</span>
+<span class="w">        </span><span class="sd">"""Compute the metric.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1025,7 +1025,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        float</span>
 <span class="sd">            Scalar metric value. Interpretation (higher/lower = better)</span>
 <span class="sd">            depends on the concrete metric.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1034,22 +1034,22 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SpearmanCorrelation">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SpearmanCorrelation.html#saealib.SpearmanCorrelation">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SpearmanCorrelation</span><span class="p">(</span><span class="n">SurrogateAccuracyMetric</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Spearman rank correlation averaged over objectives.</span>
+<span class="w">    </span><span class="sd">"""Spearman rank correlation averaged over objectives.</span>
 
 <span class="sd">    Measures whether the surrogate preserves the ranking of candidates,</span>
 <span class="sd">    which is the primary criterion in EA contexts (Yu et al., 2019).</span>
 <span class="sd">    Range: [-1, 1]. Higher is better.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return ``&quot;spearman&quot;``.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="s2">&quot;spearman&quot;</span>
+<span class="w">        </span><span class="sd">"""Return ``"spearman"``."""</span>
+        <span class="k">return</span> <span class="s2">"spearman"</span>
 
 <div class="viewcode-block" id="SpearmanCorrelation.compute">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SpearmanCorrelation.html#saealib.SpearmanCorrelation.compute">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">y_true</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute Spearman rank correlation, averaged over objectives.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compute Spearman rank correlation, averaged over objectives."""</span>
         <span class="n">y_true</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">y_true</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
         <span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">y_pred</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
         <span class="n">rhos</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1065,20 +1065,20 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="RMSE">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RMSE.html#saealib.RMSE">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">RMSE</span><span class="p">(</span><span class="n">SurrogateAccuracyMetric</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Root mean squared error.</span>
+<span class="w">    </span><span class="sd">"""Root mean squared error.</span>
 
 <span class="sd">    Range: [0, ∞). Lower is better.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return ``&quot;rmse&quot;``.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="s2">&quot;rmse&quot;</span>
+<span class="w">        </span><span class="sd">"""Return ``"rmse"``."""</span>
+        <span class="k">return</span> <span class="s2">"rmse"</span>
 
 <div class="viewcode-block" id="RMSE.compute">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RMSE.html#saealib.RMSE.compute">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">y_true</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute RMSE between true and predicted values.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compute RMSE between true and predicted values."""</span>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">((</span><span class="n">y_true</span> <span class="o">-</span> <span class="n">y_pred</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)))</span></div>
 </div>
 
@@ -1087,20 +1087,20 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="R2Score">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.R2Score.html#saealib.R2Score">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">R2Score</span><span class="p">(</span><span class="n">SurrogateAccuracyMetric</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Coefficient of determination (R²).</span>
+<span class="w">    </span><span class="sd">"""Coefficient of determination (R²).</span>
 
 <span class="sd">    Range: (-∞, 1]. Higher is better. 1.0 = perfect fit.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return ``&quot;r2&quot;``.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="s2">&quot;r2&quot;</span>
+<span class="w">        </span><span class="sd">"""Return ``"r2"``."""</span>
+        <span class="k">return</span> <span class="s2">"r2"</span>
 
 <div class="viewcode-block" id="R2Score.compute">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.R2Score.html#saealib.R2Score.compute">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">y_true</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute R² between true and predicted values.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compute R² between true and predicted values."""</span>
         <span class="n">ss_res</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">y_true</span> <span class="o">-</span> <span class="n">y_pred</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
         <span class="n">ss_tot</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">y_true</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">ss_tot</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
@@ -1114,23 +1114,23 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateAccuracy.html#saealib.SurrogateAccuracy">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SurrogateAccuracy</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Container for surrogate accuracy metrics computed after a fit.</span>
+<span class="w">    </span><span class="sd">"""Container for surrogate accuracy metrics computed after a fit.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    metrics : dict[str, float]</span>
-<span class="sd">        Mapping from metric name (e.g. ``&quot;spearman&quot;``) to scalar value.</span>
+<span class="sd">        Mapping from metric name (e.g. ``"spearman"``) to scalar value.</span>
 <span class="sd">    n_samples : int</span>
 <span class="sd">        Number of training samples used for evaluation.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">metrics</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
     <span class="n">n_samples</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
 
 <div class="viewcode-block" id="SurrogateAccuracy.get">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateAccuracy.html#saealib.SurrogateAccuracy.get">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">))</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return metric value by name, or *default* if not present.&quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">))</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return metric value by name, or *default* if not present."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">metrics</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">default</span><span class="p">)</span></div>
 </div>
 
@@ -1146,7 +1146,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AccuracyEvaluator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AccuracyEvaluator.html#saealib.AccuracyEvaluator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">AccuracyEvaluator</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Abstract base for surrogate accuracy evaluators.</span>
+<span class="w">    </span><span class="sd">"""Abstract base for surrogate accuracy evaluators.</span>
 
 <span class="sd">    Subclasses implement different evaluation strategies (k-fold CV, LOO,</span>
 <span class="sd">    held-out). All share the same :meth:`evaluate` interface so they can be</span>
@@ -1158,7 +1158,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    metrics : list[SurrogateAccuracyMetric] or None</span>
 <span class="sd">        Metrics to compute. Defaults to</span>
 <span class="sd">        :class:`SpearmanCorrelation`, :class:`RMSE`, :class:`R2Score`.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="AccuracyEvaluator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AccuracyEvaluator.html#saealib.AccuracyEvaluator.__init__">[ドキュメント]</a>
@@ -1180,7 +1180,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateAccuracy</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute accuracy metrics for *surrogate* on the given training data.</span>
+<span class="w">        </span><span class="sd">"""Compute accuracy metrics for *surrogate* on the given training data.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1194,7 +1194,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        SurrogateAccuracy</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="o">...</span></div>
 
 
@@ -1208,7 +1208,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="KFoldAccuracyEvaluator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.KFoldAccuracyEvaluator.html#saealib.KFoldAccuracyEvaluator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">KFoldAccuracyEvaluator</span><span class="p">(</span><span class="n">AccuracyEvaluator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluates surrogate accuracy via k-fold cross-validation.</span>
+<span class="w">    </span><span class="sd">"""Evaluates surrogate accuracy via k-fold cross-validation.</span>
 
 <span class="sd">    The training data is split into *n_splits* folds. For each fold, the</span>
 <span class="sd">    surrogate is deep-copied and fitted on the remaining folds, then tested</span>
@@ -1220,7 +1220,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Metrics to compute.</span>
 <span class="sd">    n_splits : int</span>
 <span class="sd">        Number of folds. Clamped to ``n_samples`` if larger.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="KFoldAccuracyEvaluator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.KFoldAccuracyEvaluator.html#saealib.KFoldAccuracyEvaluator.__init__">[ドキュメント]</a>
@@ -1241,7 +1241,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateAccuracy</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate via k-fold CV.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate via k-fold CV."""</span>
         <span class="k">return</span> <span class="n">_cv_loop</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">metrics</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_splits</span><span class="p">)</span></div>
 </div>
 
@@ -1250,7 +1250,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="LOOAccuracyEvaluator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.LOOAccuracyEvaluator.html#saealib.LOOAccuracyEvaluator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">LOOAccuracyEvaluator</span><span class="p">(</span><span class="n">AccuracyEvaluator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluates surrogate accuracy via leave-one-out cross-validation.</span>
+<span class="w">    </span><span class="sd">"""Evaluates surrogate accuracy via leave-one-out cross-validation.</span>
 
 <span class="sd">    Equivalent to :class:`KFoldAccuracyEvaluator` with ``n_splits=n_samples``.</span>
 <span class="sd">    Each sample is used as a validation set exactly once.</span>
@@ -1259,7 +1259,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    metrics : list[SurrogateAccuracyMetric] or None</span>
 <span class="sd">        Metrics to compute.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="LOOAccuracyEvaluator.evaluate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.LOOAccuracyEvaluator.html#saealib.LOOAccuracyEvaluator.evaluate">[ドキュメント]</a>
@@ -1269,7 +1269,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateAccuracy</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate via leave-one-out CV.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate via leave-one-out CV."""</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">train_x</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_cv_loop</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">metrics</span><span class="p">,</span> <span class="n">n_splits</span><span class="o">=</span><span class="n">n</span><span class="p">)</span></div>
 </div>
@@ -1279,7 +1279,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="HeldOutAccuracyEvaluator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.HeldOutAccuracyEvaluator.html#saealib.HeldOutAccuracyEvaluator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">HeldOutAccuracyEvaluator</span><span class="p">(</span><span class="n">AccuracyEvaluator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluates accuracy against pre-specified held-out data.</span>
+<span class="w">    </span><span class="sd">"""Evaluates accuracy against pre-specified held-out data.</span>
 
 <span class="sd">    The surrogate is assumed to be already fitted; it is *not* re-fitted</span>
 <span class="sd">    inside :meth:`evaluate`. Useful for comparing surrogate predictions</span>
@@ -1293,7 +1293,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Held-out true objective values. shape: (n_held, n_obj)</span>
 <span class="sd">    metrics : list[SurrogateAccuracyMetric] or None</span>
 <span class="sd">        Metrics to compute.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="HeldOutAccuracyEvaluator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.HeldOutAccuracyEvaluator.html#saealib.HeldOutAccuracyEvaluator.__init__">[ドキュメント]</a>
@@ -1316,7 +1316,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateAccuracy</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Predict on held-out data and compute metrics.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Predict on held-out data and compute metrics."""</span>
         <span class="n">pred</span> <span class="o">=</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">held_x</span><span class="p">)</span>
         <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_metrics</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">held_y</span><span class="p">,</span> <span class="n">pred</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">metrics</span><span class="o">=</span><span class="n">result</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">train_x</span><span class="p">))</span></div>
@@ -1331,11 +1331,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">metrics</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SurrogateAccuracyMetric</span><span class="p">],</span>
     <span class="n">n_splits</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateAccuracy</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run cross-validation and return averaged metrics.</span>
+<span class="w">    </span><span class="sd">"""Run cross-validation and return averaged metrics.</span>
 
 <span class="sd">    Shared by :class:`KFoldAccuracyEvaluator` and :class:`LOOAccuracyEvaluator`.</span>
 <span class="sd">    The surrogate is deep-copied per fold and left unmodified.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">train_x</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
@@ -1364,7 +1364,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
 
     <span class="n">averaged</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="n">name</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">vals</span><span class="p">))</span> <span class="k">if</span> <span class="n">vals</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">vals</span><span class="p">))</span> <span class="k">if</span> <span class="n">vals</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">vals</span> <span class="ow">in</span> <span class="n">accumulator</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
     <span class="p">}</span>
     <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">metrics</span><span class="o">=</span><span class="n">averaged</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
@@ -1418,7 +1418,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

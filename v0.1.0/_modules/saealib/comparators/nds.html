@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -973,11 +973,11 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">dominator</span><span class="p">:</span> <span class="n">Dominator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Non-dominated sorting via a vectorized dominance matrix.</span>
 
 <span class="sd">    Implements the fast-nondominated-sort front-peeling scheme of Deb et</span>
-<span class="sd">    al. (2002): each individual&#39;s domination count is</span>
+<span class="sd">    al. (2002): each individual's domination count is</span>
 <span class="sd">    decremented as its dominators are peeled off, front by front. This</span>
 <span class="sd">    implementation replaces the original Python double loop with a NumPy</span>
 <span class="sd">    dominance matrix accumulated one objective at a time.</span>
@@ -1012,7 +1012,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    T. (2002). A fast and elitist multiobjective genetic algorithm:</span>
 <span class="sd">    NSGA-II. *IEEE Transactions on Evolutionary Computation*, 6(2),</span>
 <span class="sd">    182-197.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">use_default_pareto</span> <span class="o">=</span> <span class="n">dominator</span> <span class="ow">is</span> <span class="kc">None</span>
     <span class="n">_dom</span> <span class="o">=</span> <span class="n">dominator</span> <span class="k">if</span> <span class="n">dominator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ParetoDominator</span><span class="p">()</span>
 
@@ -1114,7 +1114,7 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">dominator</span><span class="p">:</span> <span class="n">Dominator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Non-dominated sorting via the Dominance-Degree Approach (DDA-ENS).</span>
 
 <span class="sd">    Zhou et al. (2017) introduced the dominance degree matrix; Mishra &amp;</span>
@@ -1128,7 +1128,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    (peak memory O(N^2), **independent of M**; no (N, N, M) tensor is ever</span>
 <span class="sd">    allocated).  Front assignment then follows the DDA-ENS scheme: solutions</span>
 <span class="sd">    are ordered by ascending dominance-in-degree (number of solutions that</span>
-<span class="sd">    dominate them), so that a solution&#39;s dominators are always processed</span>
+<span class="sd">    dominate them), so that a solution's dominators are always processed</span>
 <span class="sd">    before the solution itself.  Each solution is assigned to the first</span>
 <span class="sd">    existing front whose members do **not** dominate it, creating a new</span>
 <span class="sd">    front when necessary.</span>
@@ -1156,7 +1156,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        shape: (n,), dtype int.</span>
 <span class="sd">    fronts : list[list[int]]</span>
 <span class="sd">        ``fronts[i]`` contains the global indices of individuals in front i.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">_dom</span> <span class="o">=</span> <span class="n">dominator</span> <span class="k">if</span> <span class="n">dominator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ParetoDominator</span><span class="p">()</span>
 
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
@@ -1181,7 +1181,7 @@ window.runMermaid = runMermaid;</script>
         <span class="c1"># a solution are always assigned to a front before the solution itself.</span>
         <span class="c1"># This guarantees each solution can be placed in the correct front in a</span>
         <span class="c1"># single pass.</span>
-        <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">in_degree</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">in_degree</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
 
         <span class="c1"># front_members[r] = list of local indices assigned to front r.</span>
         <span class="n">front_members</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1225,7 +1225,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="NonDominatedSorter">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NonDominatedSorter.html#saealib.NonDominatedSorter">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">NonDominatedSorter</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Protocol for non-dominated sorting callables.</span>
 
 <span class="sd">    Any callable that accepts an objective matrix ``f``, an optional</span>
@@ -1251,7 +1251,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        shape: (n,)</span>
 <span class="sd">    fronts : list[list[int]]</span>
 <span class="sd">        ``fronts[i]`` contains the local indices of individuals in front i.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1260,7 +1260,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">dominator</span><span class="p">:</span> <span class="n">Dominator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Sort individuals into non-dominated fronts.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Sort individuals into non-dominated fronts."""</span>
         <span class="o">...</span></div>
 
 
@@ -1268,7 +1268,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="crowding_distance">
 <a class="viewcode-back" href="../../../api/comparators.html#saealib.crowding_distance">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">crowding_distance</span><span class="p">(</span><span class="n">f_front</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute crowding distance for a single Pareto front (NSGA-II).</span>
 
 <span class="sd">    Boundary solutions (minimum and maximum per objective) are assigned</span>
@@ -1292,7 +1292,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    T. (2002). A fast and elitist multiobjective genetic algorithm:</span>
 <span class="sd">    NSGA-II. *IEEE Transactions on Evolutionary Computation*, 6(2),</span>
 <span class="sd">    182-197.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">n</span><span class="p">,</span> <span class="n">m</span> <span class="o">=</span> <span class="n">f_front</span><span class="o">.</span><span class="n">shape</span>
     <span class="n">cd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">2</span><span class="p">:</span>
@@ -1319,7 +1319,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">fronts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute crowding distance for all fronts.</span>
 
 <span class="sd">    Parameters</span>
@@ -1333,7 +1333,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    np.ndarray</span>
 <span class="sd">        Crowding distances for all individuals. shape: (n,)</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">cd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">))</span>
     <span class="k">for</span> <span class="n">front</span> <span class="ow">in</span> <span class="n">fronts</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">front</span><span class="p">:</span>
@@ -1351,11 +1351,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">dominator</span><span class="p">:</span> <span class="n">Dominator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute SPEA2 fitness values for a set of objective vectors.</span>
 
 <span class="sd">    Implements the fitness assignment procedure from Zitzler et al. (2001).</span>
-<span class="sd">    Lower fitness is better (this deviates from the library&#39;s general</span>
+<span class="sd">    Lower fitness is better (this deviates from the library's general</span>
 <span class="sd">    higher-is-better score convention — do NOT pass the result directly</span>
 <span class="sd">    to comparators that assume higher = better).</span>
 
@@ -1399,7 +1399,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`zitzler2001spea2`: Zitzler, E., Laumanns, M., &amp; Thiele, L. (2001).</span>
 <span class="sd">    SPEA2: Improving the Strength Pareto Evolutionary Algorithm. TIK-Report</span>
 <span class="sd">    103, ETH Zurich, Switzerland.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">n_pts</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
 
@@ -1439,13 +1439,13 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">spea2_truncation_order</span><span class="p">(</span><span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Order a non-dominated set via the SPEA2 archive truncation operator.</span>
 
 <span class="sd">    Implements the environmental-selection procedure of Zitzler et al.</span>
 <span class="sd">    (2001): while the set is larger than 1, remove the individual ``i`` for</span>
 <span class="sd">    which ``i &lt;=_d j`` holds for every remaining ``j``, where ``i &lt;=_d j``</span>
-<span class="sd">    compares the two individuals&#39; sorted distance-to-neighbour vectors</span>
+<span class="sd">    compares the two individuals' sorted distance-to-neighbour vectors</span>
 <span class="sd">    (``sigma^1, sigma^2, ...``) lexicographically (smallest first-neighbour</span>
 <span class="sd">    distance wins; ties broken by the next-nearest neighbour, and so on).</span>
 <span class="sd">    Distances are recomputed among the currently remaining set after every</span>
@@ -1455,7 +1455,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Because the removal criterion only ever depends on the currently</span>
 <span class="sd">    remaining set, running it down to a single survivor and reversing the</span>
 <span class="sd">    removal order yields a full ranking whose every length-``k`` prefix</span>
-<span class="sd">    equals the result of stopping the paper&#39;s procedure at ``N = k``. This</span>
+<span class="sd">    equals the result of stopping the paper's procedure at ``N = k``. This</span>
 <span class="sd">    lets a single call serve any downstream truncation size.</span>
 
 <span class="sd">    Parameters</span>
@@ -1475,7 +1475,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`zitzler2001spea2`: Zitzler, E., Laumanns, M., &amp; Thiele, L. (2001).</span>
 <span class="sd">    SPEA2: Improving the Strength Pareto Evolutionary Algorithm. TIK-Report</span>
 <span class="sd">    103, ETH Zurich, Switzerland.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
@@ -1550,7 +1550,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

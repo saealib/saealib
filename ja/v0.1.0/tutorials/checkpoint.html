@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/translations.js?v=4755f45a"></script>
@@ -634,7 +634,7 @@
 <span class="n">ctx1</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="n">ctx2</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">ctx1</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">ctx2</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)))</span>  <span class="c1"># True</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">ctx1</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">),</span> <span class="n">ctx2</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)))</span>  <span class="c1"># True</span>
 </pre></div>
 </div>
 <p>以降の節でも、同じコンポーネント構成で <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> を再構築するために <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code> を使います。</p>
@@ -644,17 +644,17 @@
 <h2>チェックポイントを保存して再開する<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">run()</span></code> が返す <code class="docutils literal notranslate"><span class="pre">ctx</span></code> は、<code class="docutils literal notranslate"><span class="pre">ctx.save(path)</span></code> によって1つのnpzファイルに保存できます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">ctx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">&quot;checkpoint.npz&quot;</span><span class="p">)</span>
+<span class="n">ctx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">"checkpoint.npz"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>保存したチェックポイントは <code class="docutils literal notranslate"><span class="pre">OptimizationState.load(path,</span> <span class="pre">problem)</span></code> で読み込めます。これを <code class="docutils literal notranslate"><span class="pre">Optimizer.run_from(ctx)</span></code> に渡すと、中断した箇所から再開します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
 
-<span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">OptimizationState</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">&quot;checkpoint.npz&quot;</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
+<span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">OptimizationState</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"checkpoint.npz"</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
 
 <span class="n">resumed_ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">600</span><span class="p">)</span><span class="o">.</span><span class="n">run_from</span><span class="p">(</span><span class="n">loaded_ctx</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">resumed_ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>  <span class="c1"># includes the evaluations from before saving</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">resumed_ctx</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;resumed&quot;</span><span class="p">])</span>  <span class="c1"># True</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">resumed_ctx</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">"resumed"</span><span class="p">])</span>  <span class="c1"># True</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">ctx.data[&quot;resumed&quot;]</span></code> は、<code class="docutils literal notranslate"><span class="pre">run_from()</span></code> で再開したコンテキストだけで <code class="docutils literal notranslate"><span class="pre">True</span></code> になるフラグです。</p>
@@ -664,19 +664,19 @@
 <h2>チェックポイントを自動保存する<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">run()</span></code>/<code class="docutils literal notranslate"><span class="pre">iterate()</span></code> に <code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> を渡すと、<code class="docutils literal notranslate"><span class="pre">checkpoint_interval</span></code> 世代ごとに自動保存します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> は単一ファイルではなくディレクトリとして扱われ、世代ごとに <code class="docutils literal notranslate"><span class="pre">checkpoint_{gen:06d}.npz</span></code> という名前のスナップショットが作成されます。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span> <span class="n">checkpoint_interval</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">"checkpoints"</span><span class="p">,</span> <span class="n">checkpoint_interval</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>再開するには、ディレクトリ内の最新のスナップショットを読み込みます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
-<span class="n">latest</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;checkpoint_*.npz&quot;</span><span class="p">))[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<span class="n">latest</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"checkpoints"</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"checkpoint_*.npz"</span><span class="p">))[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
 <span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">OptimizationState</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">latest</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>実行成功後にスナップショットを残したくない場合は、<code class="docutils literal notranslate"><span class="pre">checkpoint_delete_on_success=True</span></code> を指定します（ディレクトリ自体は残り、その中のファイルだけが削除されます）。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-    <span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span>
+    <span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">"checkpoints"</span><span class="p">,</span>
     <span class="n">checkpoint_interval</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
     <span class="n">checkpoint_delete_on_success</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span>
@@ -688,9 +688,9 @@
 <p>npz形式では <code class="docutils literal notranslate"><span class="pre">ctx</span></code> だけを保存しますが、pickle形式では学習済みサロゲートのパラメータを含む <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> 全体を保存できます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span>
 <span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">save_pickle</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">&quot;checkpoint.pkl&quot;</span><span class="p">)</span>
+<span class="n">optimizer</span><span class="o">.</span><span class="n">save_pickle</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">"checkpoint.pkl"</span><span class="p">)</span>
 
-<span class="n">loaded_optimizer</span><span class="p">,</span> <span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="o">.</span><span class="n">load_pickle</span><span class="p">(</span><span class="s2">&quot;checkpoint.pkl&quot;</span><span class="p">)</span>
+<span class="n">loaded_optimizer</span><span class="p">,</span> <span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="o">.</span><span class="n">load_pickle</span><span class="p">(</span><span class="s2">"checkpoint.pkl"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>実行時にPythonまたはライブラリのバージョンについての <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> が表示されることがあります。</p>
@@ -703,7 +703,7 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointCallback</span>
 
 <span class="n">optimizer</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span>
-<span class="n">callback</span> <span class="o">=</span> <span class="n">CheckpointCallback</span><span class="p">(</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optimizer</span><span class="p">)</span>
+<span class="n">callback</span> <span class="o">=</span> <span class="n">CheckpointCallback</span><span class="p">(</span><span class="s2">"checkpoints"</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optimizer</span><span class="p">)</span>
 <span class="n">callback</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="p">)</span>
 
 <span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -820,7 +820,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

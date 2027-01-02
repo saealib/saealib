@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -956,7 +956,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.surrogate.sklearn_surrogate</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Scikit-learn surrogate adapter and convenience classes.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Scikit-learn surrogate adapter and convenience classes."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -971,7 +971,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnSurrogate.html#saealib.SklearnSurrogate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnSurrogate</span><span class="p">(</span><span class="n">RegressionSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Surrogate adapter for scikit-learn compatible estimators.</span>
 
 <span class="sd">    Wraps any estimator that implements ``fit(X, y)`` and ``predict(X)``.</span>
@@ -988,7 +988,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ImportError</span>
 <span class="sd">        If scikit-learn is not installed.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnSurrogate.html#saealib.SklearnSurrogate.__init__">[docs]</a>
@@ -997,8 +997,8 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">import</span><span class="w"> </span><span class="nn">sklearn</span>  <span class="c1"># noqa: F401</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;scikit-learn is required for SklearnSurrogate. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[sklearn]&quot;</span>
+                <span class="s2">"scikit-learn is required for SklearnSurrogate. "</span>
+                <span class="s2">"Install it with: pip install saealib[sklearn]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">estimator</span> <span class="o">=</span> <span class="n">estimator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_models</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1008,7 +1008,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnSurrogate.fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnSurrogate.html#saealib.SklearnSurrogate.fit">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Fit the surrogate model.</span>
 
 <span class="sd">        Parameters</span>
@@ -1017,7 +1017,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Training input data. shape: (n_samples, n_features)</span>
 <span class="sd">        train_y : np.ndarray</span>
 <span class="sd">            Training output data. shape: (n_samples, n_obj) or (n_samples,).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">clone</span>
 
         <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">train_y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1036,7 +1036,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnSurrogate.predict">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnSurrogate.html#saealib.SklearnSurrogate.predict">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Predict using the surrogate model.</span>
 
 <span class="sd">        Parameters</span>
@@ -1049,7 +1049,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        SurrogatePrediction</span>
 <span class="sd">            prediction.value shape: (n_samples, n_obj)</span>
 <span class="sd">            prediction.std is None</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">test</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">test</span> <span class="o">=</span> <span class="n">test</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
@@ -1064,7 +1064,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnSVMSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnSVMSurrogate.html#saealib.SklearnSVMSurrogate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnSVMSurrogate</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Support Vector Regression surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1074,7 +1074,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments forwarded to ``sklearn.svm.SVR``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnSVMSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnSVMSurrogate.html#saealib.SklearnSVMSurrogate.__init__">[docs]</a>
@@ -1089,7 +1089,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnNNSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnNNSurrogate.html#saealib.SklearnNNSurrogate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnNNSurrogate</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Multi-layer Perceptron surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1099,7 +1099,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments forwarded to ``sklearn.neural_network.MLPRegressor``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnNNSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnNNSurrogate.html#saealib.SklearnNNSurrogate.__init__">[docs]</a>
@@ -1114,7 +1114,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnRFRSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnRFRSurrogate.html#saealib.SklearnRFRSurrogate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnRFRSurrogate</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Random Forest Regressor surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1125,7 +1125,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments forwarded to</span>
 <span class="sd">        ``sklearn.ensemble.RandomForestRegressor``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnRFRSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnRFRSurrogate.html#saealib.SklearnRFRSurrogate.__init__">[docs]</a>
@@ -1140,7 +1140,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnGPRSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnGPRSurrogate.html#saealib.SklearnGPRSurrogate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnGPRSurrogate</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Gaussian Process Regressor surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1164,7 +1164,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    :cite:`rasmussen2006gpml`: Rasmussen, C. E., &amp; Williams, C. K. I.</span>
 <span class="sd">    (2006). *Gaussian Processes for Machine Learning*. MIT Press.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">provides_uncertainty</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -1179,7 +1179,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnGPRSurrogate.predict">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnGPRSurrogate.html#saealib.SklearnGPRSurrogate.predict">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Predict mean and standard deviation using the GP models.</span>
 
 <span class="sd">        Parameters</span>
@@ -1192,7 +1192,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        SurrogatePrediction</span>
 <span class="sd">            prediction.value shape: (n_samples, n_obj)</span>
 <span class="sd">            prediction.std  shape: (n_samples, n_obj)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">test</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">test</span> <span class="o">=</span> <span class="n">test</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
@@ -1212,7 +1212,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnXGBSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnXGBSurrogate.html#saealib.SklearnXGBSurrogate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnXGBSurrogate</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    XGBoost surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1227,7 +1227,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ImportError</span>
 <span class="sd">        If xgboost is not installed.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnXGBSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnXGBSurrogate.html#saealib.SklearnXGBSurrogate.__init__">[docs]</a>
@@ -1236,8 +1236,8 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">from</span><span class="w"> </span><span class="nn">xgboost</span><span class="w"> </span><span class="kn">import</span> <span class="n">XGBRegressor</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;xgboost is required for SklearnXGBSurrogate. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[xgboost]&quot;</span>
+                <span class="s2">"xgboost is required for SklearnXGBSurrogate. "</span>
+                <span class="s2">"Install it with: pip install saealib[xgboost]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">XGBRegressor</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">))</span></div>
 </div>
@@ -1247,7 +1247,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnLGBMSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnLGBMSurrogate.html#saealib.SklearnLGBMSurrogate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnLGBMSurrogate</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    LightGBM surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1262,7 +1262,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ImportError</span>
 <span class="sd">        If lightgbm is not installed.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnLGBMSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnLGBMSurrogate.html#saealib.SklearnLGBMSurrogate.__init__">[docs]</a>
@@ -1271,8 +1271,8 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">from</span><span class="w"> </span><span class="nn">lightgbm</span><span class="w"> </span><span class="kn">import</span> <span class="n">LGBMRegressor</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;lightgbm is required for SklearnLGBMSurrogate. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[lightgbm]&quot;</span>
+                <span class="s2">"lightgbm is required for SklearnLGBMSurrogate. "</span>
+                <span class="s2">"Install it with: pip install saealib[lightgbm]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">LGBMRegressor</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>  <span class="c1"># type: ignore  # LightGBM stubs mistype __init__ kwargs</span></div>
 </div>
@@ -1282,7 +1282,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnClassificationSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnClassificationSurrogate.html#saealib.SklearnClassificationSurrogate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnClassificationSurrogate</span><span class="p">(</span><span class="n">ComparisonSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Surrogate adapter for scikit-learn compatible binary classifiers.</span>
 
 <span class="sd">    Wraps any estimator that implements ``fit(X, y)`` and</span>
@@ -1298,7 +1298,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ImportError</span>
 <span class="sd">        If scikit-learn is not installed.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnClassificationSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnClassificationSurrogate.html#saealib.SklearnClassificationSurrogate.__init__">[docs]</a>
@@ -1307,8 +1307,8 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">import</span><span class="w"> </span><span class="nn">sklearn</span>  <span class="c1"># noqa: F401</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;scikit-learn is required for SklearnClassificationSurrogate. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[sklearn]&quot;</span>
+                <span class="s2">"scikit-learn is required for SklearnClassificationSurrogate. "</span>
+                <span class="s2">"Install it with: pip install saealib[sklearn]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">estimator</span> <span class="o">=</span> <span class="n">estimator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_model</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span></div>
@@ -1317,7 +1317,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnClassificationSurrogate.fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnClassificationSurrogate.html#saealib.SklearnClassificationSurrogate.fit">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Fit the classifier.</span>
 
 <span class="sd">        Parameters</span>
@@ -1326,7 +1326,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Training input data. shape: (n_samples, n_features)</span>
 <span class="sd">        train_y : np.ndarray</span>
 <span class="sd">            Binary labels. shape: (n_samples,), values in ``{0, 1}``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">clone</span>
 
         <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">train_y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
@@ -1338,7 +1338,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnClassificationSurrogate.predict_proba">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnClassificationSurrogate.html#saealib.SklearnClassificationSurrogate.predict_proba">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predict_proba</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return class-1 probability estimates.</span>
 
 <span class="sd">        Parameters</span>
@@ -1350,7 +1350,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        SurrogatePrediction</span>
 <span class="sd">            ``value`` shape: ``(n_samples, 1)``, values in ``[0, 1]``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">test</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">test</span> <span class="o">=</span> <span class="n">test</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
@@ -1364,7 +1364,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnSVCClassificationSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnSVCClassificationSurrogate.html#saealib.SklearnSVCClassificationSurrogate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnSVCClassificationSurrogate</span><span class="p">(</span><span class="n">SklearnClassificationSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Support Vector Classification surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnClassificationSurrogate`` using</span>
@@ -1375,14 +1375,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments forwarded to ``sklearn.svm.SVC``.</span>
 <span class="sd">        ``probability=True`` is always set.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnSVCClassificationSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnSVCClassificationSurrogate.html#saealib.SklearnSVCClassificationSurrogate.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.svm</span><span class="w"> </span><span class="kn">import</span> <span class="n">SVC</span>
 
-        <span class="n">kwargs</span><span class="p">[</span><span class="s2">&quot;probability&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"probability"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">SVC</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">))</span></div>
 </div>
 
@@ -1391,7 +1391,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnRFCClassificationSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnRFCClassificationSurrogate.html#saealib.SklearnRFCClassificationSurrogate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnRFCClassificationSurrogate</span><span class="p">(</span><span class="n">SklearnClassificationSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Random Forest Classification surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnClassificationSurrogate`` using</span>
@@ -1402,7 +1402,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments forwarded to</span>
 <span class="sd">        ``sklearn.ensemble.RandomForestClassifier``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnRFCClassificationSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SklearnRFCClassificationSurrogate.html#saealib.SklearnRFCClassificationSurrogate.__init__">[docs]</a>
@@ -1462,7 +1462,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

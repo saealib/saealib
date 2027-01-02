@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -898,7 +898,7 @@
 <h1>saealib.PymooCrossover<a class="headerlink" href="#saealib-pymoocrossover" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.PymooCrossover">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">PymooCrossover</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">operator</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">prob</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_children</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/operators/pymoo_crossover.html#PymooCrossover"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.PymooCrossover" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">PymooCrossover</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">operator</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">prob</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_children</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/operators/pymoo_crossover.html#PymooCrossover"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.PymooCrossover" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="saealib.Crossover.html#saealib.Crossover" title="saealib.operators.crossover.Crossover"><code class="xref py py-class docutils literal notranslate"><span class="pre">Crossover</span></code></a></p>
 <p>Adapter wrapping a pymoo crossover operator as a saealib <code class="docutils literal notranslate"><span class="pre">Crossover</span></code>.</p>
 <p>Lets researchers who already have a pymoo <code class="docutils literal notranslate"><span class="pre">Crossover</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">SBX()</span></code>,
@@ -991,7 +991,7 @@ parameter, so results are reproducible under saealib’s seeding.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.PymooCrossover.crossover">
-<span class="sig-prename descclassname"><span class="pre">PymooCrossover.</span></span><span class="sig-name descname"><span class="pre">crossover</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bounds=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=Generator(PCG64)</span> <span class="pre">at</span> <span class="pre">0x7F79179411C0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.PymooCrossover.crossover" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">PymooCrossover.</span></span><span class="sig-name descname"><span class="pre">crossover</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bounds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">Generator(PCG64)</span> <span class="pre">at</span> <span class="pre">0x7F40FB033220</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.PymooCrossover.crossover" title="Link to this definition">#</a></dt>
 <dd><p>Execute crossover for one parent group.</p>
 <p>This method is derived from <a class="reference internal" href="#saealib.PymooCrossover.crossover_batch" title="saealib.PymooCrossover.crossover_batch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">crossover_batch()</span></code></a> by passing a
 single-pair batch.</p>
@@ -1021,7 +1021,7 @@ both modes, override <a class="reference internal" href="#saealib.PymooCrossover
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.PymooCrossover.crossover_batch">
-<span class="sig-prename descclassname"><span class="pre">PymooCrossover.</span></span><span class="sig-name descname"><span class="pre">crossover_batch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parents_batch</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bounds=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=Generator(PCG64)</span> <span class="pre">at</span> <span class="pre">0x7F7917915B60</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/operators/pymoo_crossover.html#PymooCrossover.crossover_batch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.PymooCrossover.crossover_batch" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">PymooCrossover.</span></span><span class="sig-name descname"><span class="pre">crossover_batch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parents_batch</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bounds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">Generator(PCG64)</span> <span class="pre">at</span> <span class="pre">0x7F40FB02A880</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/operators/pymoo_crossover.html#PymooCrossover.crossover_batch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.PymooCrossover.crossover_batch" title="Link to this definition">#</a></dt>
 <dd><p>Execute crossover on a batch of parent pairs via a single pymoo call.</p>
 <p>This is the adapter’s primary crossover implementation and calls the
 wrapped operator’s <code class="docutils literal notranslate"><span class="pre">_do()</span></code> exactly once for the whole batch.</p>
@@ -1224,7 +1224,7 @@ which calls <a class="reference internal" href="#saealib.PymooCrossover.post_cro
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

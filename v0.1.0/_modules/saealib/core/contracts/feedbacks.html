@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -956,7 +956,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.core.contracts.feedbacks</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Feedback batches and consumer-side feedback contracts.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Feedback batches and consumer-side feedback contracts."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -989,15 +989,15 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts.proposals</span><span class="w"> </span><span class="kn">import</span> <span class="n">FeedbackRequirement</span><span class="p">,</span> <span class="n">ProposalId</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;FeedbackBatch&quot;</span><span class="p">,</span> <span class="s2">&quot;FeedbackContract&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"FeedbackBatch"</span><span class="p">,</span> <span class="s2">"FeedbackContract"</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_non_negative_int</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative integer&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative integer"</span><span class="p">)</span>
     <span class="n">value</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">iinfo</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative int64 integer&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative int64 integer"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">value</span>
 
 
@@ -1005,7 +1005,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.contracts.FeedbackBatch.html#saealib.core.contracts.FeedbackBatch">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FeedbackBatch</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Observations delivered for one proposal.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Observations delivered for one proposal."""</span>
 
     <span class="n">proposal_id</span><span class="p">:</span> <span class="n">ProposalId</span>
     <span class="n">observations</span><span class="p">:</span> <span class="n">ObservationBatch</span>
@@ -1015,16 +1015,16 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span>
-            <span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;proposal_id&quot;</span><span class="p">,</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">proposal_id</span><span class="p">,</span> <span class="s2">&quot;proposal_id&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="p">,</span> <span class="s2">"proposal_id"</span><span class="p">,</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">proposal_id</span><span class="p">,</span> <span class="s2">"proposal_id"</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">observations</span><span class="p">,</span> <span class="n">ObservationBatch</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;observations must be an ObservationBatch&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"observations must be an ObservationBatch"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">FEEDBACK_CHANNELS</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;unknown feedback channel: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown feedback channel: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">final</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;final must be a boolean&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"final must be a boolean"</span><span class="p">)</span>
         <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span>
-            <span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;sequence&quot;</span><span class="p">,</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span> <span class="s2">&quot;sequence&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="p">,</span> <span class="s2">"sequence"</span><span class="p">,</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span> <span class="s2">"sequence"</span><span class="p">)</span>
         <span class="p">)</span></div>
 
 
@@ -1033,7 +1033,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.contracts.FeedbackContract.html#saealib.core.contracts.FeedbackContract">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FeedbackContract</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Declare the feedback deliveries a component can consume.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Declare the feedback deliveries a component can consume."""</span>
 
     <span class="n">accepted_channels</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">FeedbackChannel</span><span class="p">]</span>
     <span class="n">accepted_sources</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">ObservationSource</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="n">TRUE</span><span class="p">})</span>
@@ -1047,39 +1047,39 @@ window.runMermaid = runMermaid;</script>
             <span class="n">channels</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">accepted_channels</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;accepted_channels must be an iterable of registered channels&quot;</span>
+                <span class="s2">"accepted_channels must be an iterable of registered channels"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">channels</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
             <span class="ow">not</span> <span class="n">FEEDBACK_CHANNELS</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">channels</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;accepted_channels must contain registered channels&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"accepted_channels must contain registered channels"</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">sources</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">accepted_sources</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;accepted_sources must be an iterable of registered sources&quot;</span>
+                <span class="s2">"accepted_sources must be an iterable of registered sources"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">sources</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
             <span class="ow">not</span> <span class="n">OBSERVATION_SOURCES</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">sources</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;accepted_sources must contain registered sources&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"accepted_sources must contain registered sources"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">COMPLETION_MODES</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">completion</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;unknown completion mode: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">completion</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown completion mode: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">completion</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">ORDERING_MODES</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ordering</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;unknown ordering mode: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">ordering</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown ordering mode: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">ordering</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">MULTIPLICITY_MODES</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">multiplicity</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;unknown multiplicity mode: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">multiplicity</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown multiplicity mode: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">multiplicity</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">FEEDBACK_GROUPINGS</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">grouping</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;unknown feedback grouping: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">grouping</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;accepted_channels&quot;</span><span class="p">,</span> <span class="n">channels</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;accepted_sources&quot;</span><span class="p">,</span> <span class="n">sources</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown feedback grouping: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">grouping</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"accepted_channels"</span><span class="p">,</span> <span class="n">channels</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"accepted_sources"</span><span class="p">,</span> <span class="n">sources</span><span class="p">)</span>
 
 <div class="viewcode-block" id="FeedbackContract.contains_requirement">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.contracts.FeedbackContract.html#saealib.core.contracts.FeedbackContract.contains_requirement">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contains_requirement</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">requirement</span><span class="p">:</span> <span class="n">FeedbackRequirement</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether a requirement is no wider than this contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether a requirement is no wider than this contract."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">requirement</span><span class="p">,</span> <span class="n">FeedbackRequirement</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;requirement must be a FeedbackRequirement&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"requirement must be a FeedbackRequirement"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">requirement</span><span class="o">.</span><span class="n">completion</span> <span class="o">==</span> <span class="n">COMPLETE_BATCH</span><span class="p">:</span>
             <span class="n">completion_contained</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">else</span><span class="p">:</span>
@@ -1093,7 +1093,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="FeedbackContract.contains">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.contracts.FeedbackContract.html#saealib.core.contracts.FeedbackContract.contains">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contains</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">requirement</span><span class="p">:</span> <span class="n">FeedbackRequirement</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Alias for :meth:`contains_requirement`.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Alias for :meth:`contains_requirement`."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">contains_requirement</span><span class="p">(</span><span class="n">requirement</span><span class="p">)</span></div>
 </div>
 
@@ -1147,7 +1147,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

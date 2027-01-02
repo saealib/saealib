@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -968,16 +968,16 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;RUNTIME_CAPABILITIES&quot;</span><span class="p">,</span> <span class="s2">&quot;ExecutionContract&quot;</span><span class="p">,</span> <span class="s2">&quot;RuntimeCapability&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"RUNTIME_CAPABILITIES"</span><span class="p">,</span> <span class="s2">"ExecutionContract"</span><span class="p">,</span> <span class="s2">"RuntimeCapability"</span><span class="p">]</span>
 
 
 <span class="n">RuntimeCapability</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="nb">str</span>
 <span class="n">RUNTIME_CAPABILITIES</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">VocabularyDescriptor</span><span class="p">]</span> <span class="o">=</span> <span class="n">Vocabulary</span><span class="p">()</span>
 <span class="n">RUNTIME_CAPABILITIES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;partial_feedback&quot;</span><span class="p">,</span>
+    <span class="s2">"partial_feedback"</span><span class="p">,</span>
     <span class="n">VocabularyDescriptor</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;partial_feedback&quot;</span><span class="p">,</span>
-        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;accept feedback for only part of a previously proposed batch&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"partial_feedback"</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">"accept feedback for only part of a previously proposed batch"</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">)</span>
 
@@ -986,19 +986,19 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.ExecutionContract.html#saealib.core.ExecutionContract">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ExecutionContract</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Declare runtime capabilities required or offered by a component.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Declare runtime capabilities required or offered by a component."""</span>
 
     <span class="n">required_runtime_capabilities</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">RuntimeCapability</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">offered_runtime_capabilities</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">RuntimeCapability</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">field_name</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="s2">&quot;required_runtime_capabilities&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;offered_runtime_capabilities&quot;</span><span class="p">,</span>
+            <span class="s2">"required_runtime_capabilities"</span><span class="p">,</span>
+            <span class="s2">"offered_runtime_capabilities"</span><span class="p">,</span>
         <span class="p">):</span>
             <span class="n">capabilities</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">field_name</span><span class="p">))</span>
             <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">capability</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">capability</span> <span class="ow">in</span> <span class="n">capabilities</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Runtime capabilities must be strings&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Runtime capabilities must be strings"</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">capability</span> <span class="ow">in</span> <span class="n">capabilities</span><span class="p">:</span>
                 <span class="n">validate_name</span><span class="p">(</span><span class="n">capability</span><span class="p">)</span>
             <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">field_name</span><span class="p">,</span> <span class="n">capabilities</span><span class="p">)</span></div>
@@ -1053,7 +1053,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

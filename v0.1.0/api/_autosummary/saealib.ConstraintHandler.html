@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -898,7 +898,7 @@
 <h1>saealib.ConstraintHandler<a class="headerlink" href="#saealib-constrainthandler" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.ConstraintHandler">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">ConstraintHandler</span></span><a class="reference internal" href="../../_modules/saealib/problem/constraint.html#ConstraintHandler"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.ConstraintHandler" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">ConstraintHandler</span></span><a class="reference internal" href="../../_modules/saealib/problem/constraint.html#ConstraintHandler"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.ConstraintHandler" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">ABC</span></code></p>
 <p>Pluggable constraint-processing strategy.</p>
 <p>A <code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code> exposes the constraint-handling lifecycle as a set
@@ -910,8 +910,8 @@ gradient-based repair, augmented Lagrangian) without forking core classes.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Ask</span>            <span class="o">-&gt;</span> <span class="p">[</span><span class="n">repair</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)]</span>
                <span class="o">-&gt;</span> <span class="n">evaluate</span> <span class="n">f</span><span class="p">,</span> <span class="n">g</span>
                <span class="o">-&gt;</span> <span class="p">[</span><span class="n">compute_cv</span><span class="p">(</span><span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">)]</span>        <span class="o">-&gt;</span> <span class="n">cv</span>
-               <span class="o">-&gt;</span> <span class="p">[</span><span class="n">augment_objective</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">)]</span> <span class="o">-&gt;</span> <span class="sa">f</span><span class="s1">&#39;</span>
-<span class="n">Tell</span>           <span class="o">-&gt;</span> <span class="n">Comparator</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;, cv) with eps_cv = feasibility_threshold</span>
+               <span class="o">-&gt;</span> <span class="p">[</span><span class="n">augment_objective</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">)]</span> <span class="o">-&gt;</span> <span class="sa">f</span><span class="s1">'</span>
+<span class="n">Tell</span>           <span class="o">-&gt;</span> <span class="n">Comparator</span><span class="p">(</span><span class="sa">f</span><span class="s1">', cv) with eps_cv = feasibility_threshold</span>
 <span class="n">Generation</span> <span class="n">end</span> <span class="o">-&gt;</span> <span class="p">[</span><span class="n">on_generation_end</span><span class="p">(</span><span class="n">gen</span><span class="p">,</span> <span class="n">population</span><span class="p">)]</span>
 </pre></div>
 </div>
@@ -972,7 +972,7 @@ is the identity (objectives are returned unchanged).</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.ConstraintHandler.compute_cv">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ConstraintHandler.</span></span><span class="sig-name descname"><span class="pre">compute_cv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">constraints</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">g</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/problem/constraint.html#ConstraintHandler.compute_cv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.ConstraintHandler.compute_cv" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ConstraintHandler.</span></span><span class="sig-name descname"><span class="pre">compute_cv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">constraints</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">g</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/problem/constraint.html#ConstraintHandler.compute_cv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.ConstraintHandler.compute_cv" title="Link to this definition">#</a></dt>
 <dd><p>Aggregate raw constraint values into a scalar constraint violation.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1141,7 +1141,7 @@ repair).</p></li>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

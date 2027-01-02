@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -956,7 +956,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.core.compiler.graph</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;The graph vocabulary used by the compiler boundary.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""The graph vocabulary used by the compiler boundary."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -982,17 +982,17 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.compiler.compiler</span><span class="w"> </span><span class="kn">import</span> <span class="n">RuleContext</span><span class="p">,</span> <span class="n">VerificationResult</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;ComponentBindings&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ComponentGraph&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ComponentId&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ComponentNode&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ControlEdge&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;DataEdge&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;GraphTemplate&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;IdentityRule&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;NodeRef&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ReachabilityRule&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;StateBinding&quot;</span><span class="p">,</span>
+    <span class="s2">"ComponentBindings"</span><span class="p">,</span>
+    <span class="s2">"ComponentGraph"</span><span class="p">,</span>
+    <span class="s2">"ComponentId"</span><span class="p">,</span>
+    <span class="s2">"ComponentNode"</span><span class="p">,</span>
+    <span class="s2">"ControlEdge"</span><span class="p">,</span>
+    <span class="s2">"DataEdge"</span><span class="p">,</span>
+    <span class="s2">"GraphTemplate"</span><span class="p">,</span>
+    <span class="s2">"IdentityRule"</span><span class="p">,</span>
+    <span class="s2">"NodeRef"</span><span class="p">,</span>
+    <span class="s2">"ReachabilityRule"</span><span class="p">,</span>
+    <span class="s2">"StateBinding"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="n">ComponentId</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="nb">str</span>
@@ -1000,17 +1000,17 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_name</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">value</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> must be a non-empty string&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> must be a non-empty string"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">validate_name</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_component_name</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Validate plain or dot-qualified component identifiers.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Validate plain or dot-qualified component identifiers."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">value</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> must be a non-empty string&quot;</span><span class="p">)</span>
-    <span class="n">parts</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> must be a non-empty string"</span><span class="p">)</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">part</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> must contain non-empty identifiers&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> must contain non-empty identifiers"</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">:</span>
         <span class="n">validate_name</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">value</span>
@@ -1020,21 +1020,21 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.compiler.NodeRef.html#saealib.core.NodeRef">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">NodeRef</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Identify a graph node, optionally in one of its component roles.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Identify a graph node, optionally in one of its component roles."""</span>
 
     <span class="n">component_id</span><span class="p">:</span> <span class="n">ComponentId</span>
     <span class="n">role</span><span class="p">:</span> <span class="n">RoleName</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">component_id</span><span class="p">,</span> <span class="s2">&quot;NodeRef component_id&quot;</span><span class="p">)</span>
+        <span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">component_id</span><span class="p">,</span> <span class="s2">"NodeRef component_id"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">role</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="p">,</span> <span class="s2">&quot;NodeRef role&quot;</span><span class="p">)</span>
+            <span class="n">_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="p">,</span> <span class="s2">"NodeRef role"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="NodeRef.from_value">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.compiler.NodeRef.html#saealib.core.NodeRef.from_value">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_value</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NodeRef</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Normalize the convenient endpoint forms accepted by the API.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Normalize the convenient endpoint forms accepted by the API."""</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="bp">cls</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">value</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
@@ -1044,7 +1044,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">component_id</span><span class="o">=</span><span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">role</span><span class="o">=</span><span class="n">value</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">None</span>
             <span class="p">)</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;Node endpoints must be NodeRef, string, or (component_id, role)&quot;</span>
+            <span class="s2">"Node endpoints must be NodeRef, string, or (component_id, role)"</span>
         <span class="p">)</span></div>
 </div>
 
@@ -1054,7 +1054,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.compiler.ComponentNode.html#saealib.core.ComponentNode">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ComponentNode</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Hold a component instance and its compilation-local contract snapshot.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Hold a component instance and its compilation-local contract snapshot."""</span>
 
     <span class="n">component_id</span><span class="p">:</span> <span class="n">ComponentId</span>
     <span class="n">component</span><span class="p">:</span> <span class="nb">object</span>
@@ -1065,60 +1065,60 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">component_id</span><span class="p">,</span> <span class="s2">&quot;ComponentNode component_id&quot;</span><span class="p">)</span>
+        <span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">component_id</span><span class="p">,</span> <span class="s2">"ComponentNode component_id"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">role</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="p">,</span> <span class="s2">&quot;ComponentNode role&quot;</span><span class="p">)</span>
+            <span class="n">_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="p">,</span> <span class="s2">"ComponentNode role"</span><span class="p">)</span>
         <span class="n">resolved_services</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">resolved_services</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">service_name</span> <span class="ow">in</span> <span class="n">resolved_services</span><span class="p">:</span>
-            <span class="n">_name</span><span class="p">(</span><span class="n">service_name</span><span class="p">,</span> <span class="s2">&quot;ComponentNode resolved service name&quot;</span><span class="p">)</span>
+            <span class="n">_name</span><span class="p">(</span><span class="n">service_name</span><span class="p">,</span> <span class="s2">"ComponentNode resolved service name"</span><span class="p">)</span>
         <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span>
             <span class="bp">self</span><span class="p">,</span>
-            <span class="s2">&quot;resolved_services&quot;</span><span class="p">,</span>
+            <span class="s2">"resolved_services"</span><span class="p">,</span>
             <span class="n">MappingProxyType</span><span class="p">(</span><span class="n">resolved_services</span><span class="p">),</span>
         <span class="p">)</span>
-        <span class="n">contract_method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;contract&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">contract_method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">"contract"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">contract_method</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;ComponentNode component must provide contract()&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"ComponentNode component must provide contract()"</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the cached contract, taking a compatibility snapshot on demand.</span>
+<span class="w">        </span><span class="sd">"""Return the cached contract, taking a compatibility snapshot on demand.</span>
 
 <span class="sd">        Compilation calls :meth:`with_contract_snapshot` before any compiler rule</span>
 <span class="sd">        can read this property.  The fallback keeps the graph vocabulary usable</span>
 <span class="sd">        by callers that inspect a node outside compilation, without doing work in</span>
 <span class="sd">        ``ComponentNode`` construction.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">contract</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_contract_snapshot</span>
         <span class="k">if</span> <span class="n">contract</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">contract</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_contract</span><span class="p">()</span>
-            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_contract_snapshot&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="p">)</span>
+            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_contract_snapshot"</span><span class="p">,</span> <span class="n">contract</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">contract</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_read_contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-        <span class="n">contract_method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;contract&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">contract_method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">"contract"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">contract_method</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;ComponentNode component must provide contract()&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"ComponentNode component must provide contract()"</span><span class="p">)</span>
         <span class="n">contract</span> <span class="o">=</span> <span class="n">contract_method</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">contract</span><span class="p">,</span> <span class="n">ComponentContract</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;ComponentNode contract() must return ComponentContract&quot;</span>
+                <span class="s2">"ComponentNode contract() must return ComponentContract"</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">contract</span>
 
 <div class="viewcode-block" id="ComponentNode.with_contract_snapshot">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.compiler.ComponentNode.html#saealib.core.ComponentNode.with_contract_snapshot">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">with_contract_snapshot</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentNode</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a node with one immutable compilation snapshot.</span>
+<span class="w">        </span><span class="sd">"""Return a node with one immutable compilation snapshot.</span>
 
 <span class="sd">        ``refresh`` is used only for the first pass of a new compilation.  A</span>
 <span class="sd">        subsequent resolution pass preserves the snapshot already attached to</span>
 <span class="sd">        the node, including when resolution only changes service bindings.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">refresh</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_contract_snapshot</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">&quot;_contract_snapshot&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_contract</span><span class="p">())</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">"_contract_snapshot"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_contract</span><span class="p">())</span>
         <span class="k">return</span> <span class="n">result</span></div>
 
 
@@ -1127,16 +1127,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">with_resolved_services</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">resolved_services</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentNode</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a service-enriched node without re-reading its contract.</span>
+<span class="w">        </span><span class="sd">"""Return a service-enriched node without re-reading its contract.</span>
 
 <span class="sd">        Resolution rules may add service bindings later, but rebuilding the</span>
 <span class="sd">        dataclass with ``dataclasses.replace`` must not invoke ``contract()``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">values</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">resolved_services</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">service_name</span> <span class="ow">in</span> <span class="n">values</span><span class="p">:</span>
-            <span class="n">_name</span><span class="p">(</span><span class="n">service_name</span><span class="p">,</span> <span class="s2">&quot;ComponentNode resolved service name&quot;</span><span class="p">)</span>
+            <span class="n">_name</span><span class="p">(</span><span class="n">service_name</span><span class="p">,</span> <span class="s2">"ComponentNode resolved service name"</span><span class="p">)</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">&quot;resolved_services&quot;</span><span class="p">,</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="n">values</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">"resolved_services"</span><span class="p">,</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="n">values</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">result</span></div>
 </div>
 
@@ -1146,7 +1146,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.compiler.DataEdge.html#saealib.core.DataEdge">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">DataEdge</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Connect a source port to a target port.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Connect a source port to a target port."""</span>
 
     <span class="n">source</span><span class="p">:</span> <span class="n">NodeRef</span>
     <span class="n">target</span><span class="p">:</span> <span class="n">NodeRef</span>
@@ -1154,10 +1154,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">target_port</span><span class="p">:</span> <span class="nb">str</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">))</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;target&quot;</span><span class="p">,</span> <span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target</span><span class="p">))</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;source_port&quot;</span><span class="p">,</span> <span class="n">_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source_port</span><span class="p">,</span> <span class="s2">&quot;source_port&quot;</span><span class="p">))</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;target_port&quot;</span><span class="p">,</span> <span class="n">_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target_port</span><span class="p">,</span> <span class="s2">&quot;target_port&quot;</span><span class="p">))</span></div>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">,</span> <span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"target"</span><span class="p">,</span> <span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"source_port"</span><span class="p">,</span> <span class="n">_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source_port</span><span class="p">,</span> <span class="s2">"source_port"</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"target_port"</span><span class="p">,</span> <span class="n">_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target_port</span><span class="p">,</span> <span class="s2">"target_port"</span><span class="p">))</span></div>
 
 
 
@@ -1165,14 +1165,14 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.compiler.ControlEdge.html#saealib.core.ControlEdge">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ControlEdge</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Express control dependency between two graph nodes.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Express control dependency between two graph nodes."""</span>
 
     <span class="n">source</span><span class="p">:</span> <span class="n">NodeRef</span>
     <span class="n">target</span><span class="p">:</span> <span class="n">NodeRef</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">))</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;target&quot;</span><span class="p">,</span> <span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target</span><span class="p">))</span></div>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">,</span> <span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"target"</span><span class="p">,</span> <span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target</span><span class="p">))</span></div>
 
 
 
@@ -1180,15 +1180,15 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.compiler.StateBinding.html#saealib.core.StateBinding">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">StateBinding</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Bind a component node to an actual state key.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Bind a component node to an actual state key."""</span>
 
     <span class="n">node</span><span class="p">:</span> <span class="n">NodeRef</span>
     <span class="n">state_key</span><span class="p">:</span> <span class="n">StateKey</span><span class="p">[</span><span class="nb">object</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;node&quot;</span><span class="p">,</span> <span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">node</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"node"</span><span class="p">,</span> <span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">node</span><span class="p">))</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">state_key</span><span class="p">,</span> <span class="n">StateKey</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;StateBinding state_key must be a StateKey&quot;</span><span class="p">)</span></div>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"StateBinding state_key must be a StateKey"</span><span class="p">)</span></div>
 
 
 
@@ -1196,7 +1196,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.ComponentGraph.html#saealib.core.ComponentGraph">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ComponentGraph</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A self-contained graph and its declared entry points.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A self-contained graph and its declared entry points."""</span>
 
     <span class="n">nodes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ComponentNode</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">data_edges</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">DataEdge</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
@@ -1207,24 +1207,24 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">nodes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ComponentNode</span><span class="p">)</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">nodes</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;ComponentGraph nodes must be ComponentNode values&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;nodes&quot;</span><span class="p">,</span> <span class="n">nodes</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"ComponentGraph nodes must be ComponentNode values"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"nodes"</span><span class="p">,</span> <span class="n">nodes</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="p">(</span><span class="s2">&quot;data_edges&quot;</span><span class="p">,</span> <span class="n">DataEdge</span><span class="p">),</span>
-            <span class="p">(</span><span class="s2">&quot;control_edges&quot;</span><span class="p">,</span> <span class="n">ControlEdge</span><span class="p">),</span>
-            <span class="p">(</span><span class="s2">&quot;state_bindings&quot;</span><span class="p">,</span> <span class="n">StateBinding</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"data_edges"</span><span class="p">,</span> <span class="n">DataEdge</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"control_edges"</span><span class="p">,</span> <span class="n">ControlEdge</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"state_bindings"</span><span class="p">,</span> <span class="n">StateBinding</span><span class="p">),</span>
         <span class="p">):</span>
             <span class="n">values</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
             <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">expected</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must contain </span><span class="si">{</span><span class="n">expected</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> values&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must contain </span><span class="si">{</span><span class="n">expected</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> values"</span><span class="p">)</span>
             <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span><span class="p">)</span>
         <span class="n">entries</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">NodeRef</span><span class="o">.</span><span class="n">from_value</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entry_points</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;entry_points&quot;</span><span class="p">,</span> <span class="n">entries</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"entry_points"</span><span class="p">,</span> <span class="n">entries</span><span class="p">)</span>
 
 <div class="viewcode-block" id="ComponentGraph.node_by_id">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.ComponentGraph.html#saealib.core.ComponentGraph.node_by_id">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">node_by_id</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">component_id</span><span class="p">:</span> <span class="n">ComponentId</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentNode</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the first node with the requested component ID.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the first node with the requested component ID."""</span>
         <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">component_id</span> <span class="o">==</span> <span class="n">component_id</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">node</span>
@@ -1234,7 +1234,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ComponentGraph.well_formedness">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.ComponentGraph.html#saealib.core.ComponentGraph.well_formedness">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">well_formedness</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DiagnosticBag</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Collect structural and graph-level diagnostics without raising.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Collect structural and graph-level diagnostics without raising."""</span>
         <span class="n">findings</span> <span class="o">=</span> <span class="n">DiagnosticBag</span><span class="p">()</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">component_id</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span>
         <span class="n">known</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
@@ -1243,30 +1243,30 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">endpoint</span><span class="o">.</span><span class="n">component_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
                     <span class="n">findings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                         <span class="n">_diagnostic</span><span class="p">(</span>
-                            <span class="s2">&quot;invalid_graph_edge&quot;</span><span class="p">,</span>
+                            <span class="s2">"invalid_graph_edge"</span><span class="p">,</span>
                             <span class="n">endpoint</span><span class="o">.</span><span class="n">component_id</span><span class="p">,</span>
-                            <span class="sa">f</span><span class="s2">&quot;Edge endpoint </span><span class="si">{</span><span class="n">endpoint</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> is not a graph &quot;</span>
-                            <span class="s2">&quot;node.&quot;</span><span class="p">,</span>
-                            <span class="s2">&quot;Add the referenced node or remove the edge.&quot;</span><span class="p">,</span>
+                            <span class="sa">f</span><span class="s2">"Edge endpoint </span><span class="si">{</span><span class="n">endpoint</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> is not a graph "</span>
+                            <span class="s2">"node."</span><span class="p">,</span>
+                            <span class="s2">"Add the referenced node or remove the edge."</span><span class="p">,</span>
                         <span class="p">)</span>
                     <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">entry_points</span><span class="p">:</span>
             <span class="n">findings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">_diagnostic</span><span class="p">(</span>
-                    <span class="s2">&quot;invalid_entry_point&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;graph&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;The graph has no entry point.&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;Declare at least one entry point.&quot;</span><span class="p">,</span>
+                    <span class="s2">"invalid_entry_point"</span><span class="p">,</span>
+                    <span class="s2">"graph"</span><span class="p">,</span>
+                    <span class="s2">"The graph has no entry point."</span><span class="p">,</span>
+                    <span class="s2">"Declare at least one entry point."</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entry_points</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">component_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
                 <span class="n">findings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                     <span class="n">_diagnostic</span><span class="p">(</span>
-                        <span class="s2">&quot;invalid_entry_point&quot;</span><span class="p">,</span>
+                        <span class="s2">"invalid_entry_point"</span><span class="p">,</span>
                         <span class="n">entry</span><span class="o">.</span><span class="n">component_id</span><span class="p">,</span>
-                        <span class="sa">f</span><span class="s2">&quot;Entry point </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> is not a graph node.&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;Declare an existing node as the entry point.&quot;</span><span class="p">,</span>
+                        <span class="sa">f</span><span class="s2">"Entry point </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> is not a graph node."</span><span class="p">,</span>
+                        <span class="s2">"Declare an existing node as the entry point."</span><span class="p">,</span>
                     <span class="p">)</span>
                 <span class="p">)</span>
         <span class="k">return</span> <span class="n">findings</span></div>
@@ -1288,34 +1288,34 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ComponentBindings</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The minimal immutable component mapping supplied to a template.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""The minimal immutable component mapping supplied to a template."""</span>
 
     <span class="n">components</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ComponentId</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">values</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">components</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">component_id</span> <span class="ow">in</span> <span class="n">values</span><span class="p">:</span>
-            <span class="n">_name</span><span class="p">(</span><span class="n">component_id</span><span class="p">,</span> <span class="s2">&quot;ComponentBindings component id&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;components&quot;</span><span class="p">,</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="n">values</span><span class="p">))</span>
+            <span class="n">_name</span><span class="p">(</span><span class="n">component_id</span><span class="p">,</span> <span class="s2">"ComponentBindings component id"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"components"</span><span class="p">,</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="n">values</span><span class="p">))</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">GraphTemplate</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Provide the graph-building seam without defining compilation policy.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Provide the graph-building seam without defining compilation policy."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">build_graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">bindings</span><span class="p">:</span> <span class="n">ComponentBindings</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentGraph</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a component graph from bound components.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build a component graph from bound components."""</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">IdentityRule</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Check graph-level component identity without inspecting concrete types.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Check graph-level component identity without inspecting concrete types."""</span>
 
-    <span class="n">namespace</span> <span class="o">=</span> <span class="s2">&quot;core&quot;</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;identity&quot;</span>
-    <span class="n">phase</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;verification&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;verification&quot;</span>
+    <span class="n">namespace</span> <span class="o">=</span> <span class="s2">"core"</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"identity"</span>
+    <span class="n">phase</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"verification"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"verification"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">RuleContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">VerificationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply through the compiler rule protocol.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply through the compiler rule protocol."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.compiler.compiler</span><span class="w"> </span><span class="kn">import</span> <span class="n">VerificationResult</span>
 
         <span class="k">return</span> <span class="n">VerificationResult</span><span class="p">(</span>
@@ -1330,24 +1330,24 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">ids</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">component_id</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">bag</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">_diagnostic</span><span class="p">(</span>
-                    <span class="s2">&quot;duplicate_component_id&quot;</span><span class="p">,</span>
+                    <span class="s2">"duplicate_component_id"</span><span class="p">,</span>
                     <span class="n">component_id</span><span class="p">,</span>
-                    <span class="sa">f</span><span class="s2">&quot;ComponentId </span><span class="si">{</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> is duplicated.&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;Use one node per ComponentId.&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">"ComponentId </span><span class="si">{</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> is duplicated."</span><span class="p">,</span>
+                    <span class="s2">"Use one node per ComponentId."</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">)</span>
     <span class="k">return</span> <span class="n">bag</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ReachabilityRule</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Check reachability over both data and control edges.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Check reachability over both data and control edges."""</span>
 
-    <span class="n">namespace</span> <span class="o">=</span> <span class="s2">&quot;core&quot;</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;reachability&quot;</span>
-    <span class="n">phase</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;verification&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;verification&quot;</span>
+    <span class="n">namespace</span> <span class="o">=</span> <span class="s2">"core"</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"reachability"</span>
+    <span class="n">phase</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"verification"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"verification"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">RuleContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">VerificationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply through the compiler rule protocol.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply through the compiler rule protocol."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.compiler.compiler</span><span class="w"> </span><span class="kn">import</span> <span class="n">VerificationResult</span>
 
         <span class="k">return</span> <span class="n">VerificationResult</span><span class="p">(</span>
@@ -1379,10 +1379,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">component_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">reachable</span><span class="p">:</span>
             <span class="n">bag</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">_diagnostic</span><span class="p">(</span>
-                    <span class="s2">&quot;unreachable_node&quot;</span><span class="p">,</span>
+                    <span class="s2">"unreachable_node"</span><span class="p">,</span>
                     <span class="n">node</span><span class="o">.</span><span class="n">component_id</span><span class="p">,</span>
-                    <span class="sa">f</span><span class="s2">&quot;Node </span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> is unreachable from the entry points.&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;Connect the node to an entry point or remove it.&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">"Node </span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> is unreachable from the entry points."</span><span class="p">,</span>
+                    <span class="s2">"Connect the node to an entry point or remove it."</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">)</span>
     <span class="k">return</span> <span class="n">bag</span>
@@ -1436,7 +1436,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

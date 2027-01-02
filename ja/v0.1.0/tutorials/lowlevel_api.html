@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/translations.js?v=4755f45a"></script>
@@ -1093,12 +1093,12 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 <span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">archive_x</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
-<span class="n">archive_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span>
+<span class="n">archive_x</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)</span>
+<span class="n">archive_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span>
 <span class="n">best_idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">archive_f</span><span class="p">))</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Best solution:&quot;</span><span class="p">,</span> <span class="n">archive_x</span><span class="p">[</span><span class="n">best_idx</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Objective value:&quot;</span><span class="p">,</span> <span class="n">archive_f</span><span class="p">[</span><span class="n">best_idx</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evaluations:&quot;</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Best solution:"</span><span class="p">,</span> <span class="n">archive_x</span><span class="p">[</span><span class="n">best_idx</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Objective value:"</span><span class="p">,</span> <span class="n">archive_f</span><span class="p">[</span><span class="n">best_idx</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Evaluations:"</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>乱数シードは、<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">seed=SEED)</span></code> と <code class="docutils literal notranslate"><span class="pre">LHSInitializer(...,</span> <span class="pre">seed=SEED)</span></code> の両方へ同じ値を渡します。</p>
@@ -1117,7 +1117,7 @@ window.runMermaid = runMermaid;</script>
 <p>lambdaで独自の条件を追加することもできます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span>
     <span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span>
-    <span class="k">lambda</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-4</span><span class="p">,</span>
+    <span class="k">lambda</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-4</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -1140,11 +1140,11 @@ window.runMermaid = runMermaid;</script>
 <p>世代ごとの状態が必要な場合は <code class="docutils literal notranslate"><span class="pre">run()</span></code> の代わりに <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> を使います。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
 <span class="k">for</span> <span class="n">ctx</span> <span class="ow">in</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">iterate</span><span class="p">():</span>
-    <span class="n">best_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span>
+    <span class="n">best_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span>
     <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">best_f</span><span class="p">)))</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;gen=</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2">  fe=</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2">  best_f=</span><span class="si">{</span><span class="n">best_f</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"gen=</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2">  fe=</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2">  best_f=</span><span class="si">{</span><span class="n">best_f</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evaluations:&quot;</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Evaluations:"</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">ctx.archive</span></code> は評価済み解を保持し、<code class="docutils literal notranslate"><span class="pre">ctx.fe</span></code> と <code class="docutils literal notranslate"><span class="pre">ctx.gen</span></code> は評価回数と完了世代を示します。 途中でStrategyやSurrogateManagerを交換する場合は、各世代の <code class="docutils literal notranslate"><span class="pre">ctx</span></code> を読んで <code class="docutils literal notranslate"><span class="pre">optimizer.set_*()</span></code> を呼び出します。実行環境が変化を検出してplanを再コンパイルし、次世代から反映します。 この手順はStage互換経路とgraph-native経路のどちらでも利用できます。 Component側から再コンパイルを要求する経路については <a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a> の「Behavior of runtime swapping」を参照してください。 checkpointの保存と再開は <a class="reference internal" href="checkpoint.html"><span class="std std-doc">Checkpointing</span></a> に委ねます。</p>
@@ -1264,7 +1264,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -899,7 +899,7 @@
 <h1>saealib.DuplicateElimination<a class="headerlink" href="#saealib-duplicateelimination" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.DuplicateElimination">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">DuplicateElimination</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-16</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_retries</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/operators/dedup.html#DuplicateElimination"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DuplicateElimination" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">DuplicateElimination</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-16</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_retries</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/operators/dedup.html#DuplicateElimination"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DuplicateElimination" title="Link to this definition">#</a></dt>
 <dd><p>ベースクラス: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>Filter offspring that duplicate any member of the current population.</p>
 <dl class="field-list simple">
@@ -969,8 +969,8 @@ Matches the <code class="docutils literal notranslate"><span class="pre">rtol</s
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>off_x</strong> (<em>numpy.ndarray</em><em> of </em><em>shape</em><em> (</em><em>N</em><em>, </em><em>dim</em><em>)</em>) -- Offspring decision vectors.</p></li>
-<li><p><strong>pop_x</strong> (<em>numpy.ndarray</em><em> of </em><em>shape</em><em> (</em><em>M</em><em>, </em><em>dim</em><em>)</em>) -- Current population decision vectors.</p></li>
+<li><p><strong>off_x</strong> (<em>numpy.ndarray</em><em> of </em><em>shape</em><em> (</em><em>N</em><em>, </em><a class="reference internal" href="saealib.Problem.html#saealib.Problem.dim" title="saealib.Problem.dim"><em>dim</em></a><em>)</em>) -- Offspring decision vectors.</p></li>
+<li><p><strong>pop_x</strong> (<em>numpy.ndarray</em><em> of </em><em>shape</em><em> (</em><em>M</em><em>, </em><a class="reference internal" href="saealib.Problem.html#saealib.Problem.dim" title="saealib.Problem.dim"><em>dim</em></a><em>)</em>) -- Current population decision vectors.</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
@@ -1083,7 +1083,7 @@ Matches the <code class="docutils literal notranslate"><span class="pre">rtol</s
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

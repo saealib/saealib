@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -957,20 +957,20 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.registry のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Registry: name -&gt; class resolution and recursive construction from specs.</span>
+<span></span><span class="sd">"""Registry: name -&gt; class resolution and recursive construction from specs.</span>
 
-<span class="sd">A &quot;spec&quot; is one of:</span>
+<span class="sd">A "spec" is one of:</span>
 
 <span class="sd">- a live instance, returned unchanged</span>
-<span class="sd">- a string ``&quot;Name&quot;``, resolved via the registry (or as a dotted import path</span>
-<span class="sd">  ``&quot;module.submodule.ClassName&quot;`` if not registered) and instantiated with</span>
+<span class="sd">- a string ``"Name"``, resolved via the registry (or as a dotted import path</span>
+<span class="sd">  ``"module.submodule.ClassName"`` if not registered) and instantiated with</span>
 <span class="sd">  no arguments</span>
-<span class="sd">- a mapping ``{&quot;type&quot;: &quot;Name&quot;, &quot;params&quot;: {...}}``, resolved the same way and</span>
+<span class="sd">- a mapping ``{"type": "Name", "params": {...}}``, resolved the same way and</span>
 <span class="sd">  instantiated with ``params``. If ``params`` is a dict, it is passed as</span>
 <span class="sd">  keyword arguments (``cls(**params)``); if it is a list, as positional</span>
 <span class="sd">  arguments (``cls(*params)``), for constructors taking ``*args``. Values</span>
 <span class="sd">  that are themselves specs are built recursively first.</span>
-<span class="sd">- a mapping ``{&quot;callable&quot;: &quot;module.submodule.function_name&quot;}``, resolved via</span>
+<span class="sd">- a mapping ``{"callable": "module.submodule.function_name"}``, resolved via</span>
 <span class="sd">  the registry (or dotted import path) to the function/builtin itself,</span>
 <span class="sd">  without calling it.</span>
 
@@ -991,11 +991,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">... class MyCustomSurrogate(Surrogate):</span>
 <span class="sd">...     ...</span>
 
-<span class="sd">Once registered, ``&quot;MyCustomSurrogate&quot;`` (or ``{&quot;type&quot;: &quot;MyCustomSurrogate&quot;,</span>
-<span class="sd">&quot;params&quot;: {...}}``) resolves via :func:`get`/:func:`build` exactly like a</span>
+<span class="sd">Once registered, ``"MyCustomSurrogate"`` (or ``{"type": "MyCustomSurrogate",</span>
+<span class="sd">"params": {...}}``) resolves via :func:`get`/:func:`build` exactly like a</span>
 <span class="sd">bundled component, including inside a preset passed to</span>
 <span class="sd">:meth:`~saealib.optimizer.Optimizer.set_preset`.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1015,13 +1015,13 @@ window.runMermaid = runMermaid;</script>
     <span class="vm">__name__</span><span class="p">:</span> <span class="nb">str</span>
 
 
-<span class="n">T</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">&quot;T&quot;</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="n">_Named</span><span class="p">)</span>
+<span class="n">T</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T"</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="n">_Named</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="register">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.register.html#saealib.register">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">register</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">T</span><span class="p">],</span> <span class="n">T</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Register a class or function under ``name`` (default ``cls.__name__``).</span>
+<span class="w">    </span><span class="sd">"""Register a class or function under ``name`` (default ``cls.__name__``).</span>
 
 <span class="sd">    Use this to make a custom ``Algorithm``/``Surrogate``/etc. subclass</span>
 <span class="sd">    resolvable by name from a preset YAML file, the same way bundled</span>
@@ -1034,11 +1034,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ... class MyCustomSurrogate(Surrogate):</span>
 <span class="sd">    ...     ...</span>
 
-<span class="sd">    ``MyCustomSurrogate`` can now be referenced as ``&quot;MyCustomSurrogate&quot;`` or</span>
-<span class="sd">    ``{&quot;type&quot;: &quot;MyCustomSurrogate&quot;, &quot;params&quot;: {...}}`` anywhere a spec is</span>
+<span class="sd">    ``MyCustomSurrogate`` can now be referenced as ``"MyCustomSurrogate"`` or</span>
+<span class="sd">    ``{"type": "MyCustomSurrogate", "params": {...}}`` anywhere a spec is</span>
 <span class="sd">    accepted, e.g. in a preset consumed by</span>
 <span class="sd">    :meth:`~saealib.optimizer.Optimizer.set_preset`.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_decorator</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="n">T</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">T</span><span class="p">:</span>
         <span class="n">_REGISTRY</span><span class="p">[</span><span class="n">name</span> <span class="ow">or</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="p">]</span> <span class="o">=</span> <span class="bp">cls</span>
@@ -1051,45 +1051,45 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="get">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.registry.get.html#saealib.get">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Resolve ``name`` to a class/function via the registry, or a dotted path.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Resolve ``name`` to a class/function via the registry, or a dotted path."""</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_REGISTRY</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_REGISTRY</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
-    <span class="k">if</span> <span class="s2">&quot;.&quot;</span> <span class="ow">in</span> <span class="n">name</span><span class="p">:</span>
-        <span class="n">module_path</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">cls_name</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="s2">"."</span> <span class="ow">in</span> <span class="n">name</span><span class="p">:</span>
+        <span class="n">module_path</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">cls_name</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">module</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">import_module</span><span class="p">(</span><span class="n">module_path</span><span class="p">)</span>
             <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">module</span><span class="p">,</span> <span class="n">cls_name</span><span class="p">)</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">ImportError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Cannot resolve </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cannot resolve </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;Unknown name: </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">. Registered names: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">_REGISTRY</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="sa">f</span><span class="s2">"Unknown name: </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">. Registered names: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">_REGISTRY</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
     <span class="p">)</span></div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_spec</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">&quot;type&quot;</span> <span class="ow">in</span> <span class="n">value</span>
+    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"type"</span> <span class="ow">in</span> <span class="n">value</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_callable_ref</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">&quot;callable&quot;</span> <span class="ow">in</span> <span class="n">value</span> <span class="ow">and</span> <span class="s2">&quot;type&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">value</span>
+    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"callable"</span> <span class="ow">in</span> <span class="n">value</span> <span class="ow">and</span> <span class="s2">"type"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">value</span>
 
 
 <div class="viewcode-block" id="build">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.registry.build.html#saealib.build">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Recursively construct an object from a spec; non-spec values pass through.</span>
+<span class="w">    </span><span class="sd">"""Recursively construct an object from a spec; non-spec values pass through.</span>
 
-<span class="sd">    A ``{&quot;callable&quot;: &quot;dotted.path&quot;}`` node resolves to the referenced</span>
+<span class="sd">    A ``{"callable": "dotted.path"}`` node resolves to the referenced</span>
 <span class="sd">    function/builtin itself, without calling it.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">_is_callable_ref</span><span class="p">(</span><span class="n">spec</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">&quot;callable&quot;</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"callable"</span><span class="p">])</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="p">)()</span>
     <span class="k">if</span> <span class="n">_is_spec</span><span class="p">(</span><span class="n">spec</span><span class="p">):</span>
-        <span class="bp">cls</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">])</span>
-        <span class="n">params</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;params&quot;</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="bp">cls</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"type"</span><span class="p">])</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">,</span> <span class="p">{})</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
             <span class="n">args</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="n">build</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">if</span> <span class="n">_is_spec</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_is_callable_ref</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">else</span> <span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">params</span>
@@ -1097,7 +1097,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">try</span><span class="p">:</span>
                 <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">)</span>
             <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Cannot construct </span><span class="si">{</span><span class="n">spec</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cannot construct </span><span class="si">{</span><span class="n">spec</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="n">built_params</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">k</span><span class="p">:</span> <span class="n">build</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">if</span> <span class="n">_is_spec</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_is_callable_ref</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">else</span> <span class="n">v</span>
             <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
@@ -1105,13 +1105,13 @@ window.runMermaid = runMermaid;</script>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="n">built_params</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Cannot construct </span><span class="si">{</span><span class="n">spec</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cannot construct </span><span class="si">{</span><span class="n">spec</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
     <span class="k">return</span> <span class="n">spec</span></div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_dotted_path</span><span class="p">(</span><span class="n">obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">obj</span><span class="o">.</span><span class="vm">__module__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">obj</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">obj</span><span class="o">.</span><span class="vm">__module__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">obj</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2">"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_find_registered_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1124,17 +1124,17 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="to_spec">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.registry.to_spec.html#saealib.to_spec">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">to_spec</span><span class="p">(</span><span class="n">obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Recursively serialize ``obj`` into a spec (the reverse of ``build()``).</span>
+<span class="w">    </span><span class="sd">"""Recursively serialize ``obj`` into a spec (the reverse of ``build()``).</span>
 
 <span class="sd">    Primitives, ``None``, lists/tuples, and dicts pass through structurally</span>
 <span class="sd">    (numpy arrays become lists). Functions/builtins become a</span>
-<span class="sd">    ``{&quot;callable&quot;: &quot;dotted.path&quot;}`` marker. Other objects are reflected via</span>
+<span class="sd">    ``{"callable": "dotted.path"}`` marker. Other objects are reflected via</span>
 <span class="sd">    their constructor signature: for each ``__init__`` parameter, the</span>
 <span class="sd">    same-named attribute on ``obj`` is read and serialized recursively. A</span>
 <span class="sd">    single ``*args`` (``VAR_POSITIONAL``) parameter is serialized as a</span>
-<span class="sd">    params *list* instead of a dict, so it round-trips through ``build()``&#39;s</span>
+<span class="sd">    params *list* instead of a dict, so it round-trips through ``build()``'s</span>
 <span class="sd">    positional-call path.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">obj</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">str</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">obj</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
@@ -1151,17 +1151,17 @@ window.runMermaid = runMermaid;</script>
             <span class="n">resolved</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">resolved</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">obj</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Cannot serialize </span><span class="si">{</span><span class="n">obj</span><span class="si">!r}</span><span class="s2"> as </span><span class="si">{</span><span class="n">path</span><span class="si">!r}</span><span class="s2">: lambdas and nested &quot;</span>
-                <span class="s2">&quot;functions cannot be serialized; use a module-level function.&quot;</span>
+                <span class="sa">f</span><span class="s2">"Cannot serialize </span><span class="si">{</span><span class="n">obj</span><span class="si">!r}</span><span class="s2"> as </span><span class="si">{</span><span class="n">path</span><span class="si">!r}</span><span class="s2">: lambdas and nested "</span>
+                <span class="s2">"functions cannot be serialized; use a module-level function."</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;callable&quot;</span><span class="p">:</span> <span class="n">path</span><span class="p">}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"callable"</span><span class="p">:</span> <span class="n">path</span><span class="p">}</span>
 
-    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">&quot;_registry_spec&quot;</span><span class="p">):</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"_registry_spec"</span><span class="p">):</span>
         <span class="n">spec</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">_registry_spec</span>
         <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> instance has no recorded spec and &quot;</span>
-                <span class="s2">&quot;cannot be serialized.&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> instance has no recorded spec and "</span>
+                <span class="s2">"cannot be serialized."</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">spec</span>
 
@@ -1170,7 +1170,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">parameters</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">p</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="fm">__init__</span><span class="p">)</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">&quot;self&quot;</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">"self"</span>
     <span class="p">]</span>
 
     <span class="n">var_positional</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parameters</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">p</span><span class="o">.</span><span class="n">VAR_POSITIONAL</span><span class="p">]</span>
@@ -1178,12 +1178,12 @@ window.runMermaid = runMermaid;</script>
         <span class="p">(</span><span class="n">param</span><span class="p">,)</span> <span class="o">=</span> <span class="n">var_positional</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Cannot serialize </span><span class="si">{</span><span class="n">type_name</span><span class="si">!r}</span><span class="s2">: no attribute </span><span class="si">{</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;matching *</span><span class="si">{</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> constructor parameter.&quot;</span>
+                <span class="sa">f</span><span class="s2">"Cannot serialize </span><span class="si">{</span><span class="n">type_name</span><span class="si">!r}</span><span class="s2">: no attribute </span><span class="si">{</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"matching *</span><span class="si">{</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> constructor parameter."</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="n">type_name</span><span class="p">,</span>
-            <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">to_spec</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">)],</span>
+            <span class="s2">"type"</span><span class="p">:</span> <span class="n">type_name</span><span class="p">,</span>
+            <span class="s2">"params"</span><span class="p">:</span> <span class="p">[</span><span class="n">to_spec</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">)],</span>
         <span class="p">}</span>
 
     <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1194,52 +1194,52 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">param</span><span class="o">.</span><span class="n">default</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">param</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
                 <span class="k">continue</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Cannot serialize </span><span class="si">{</span><span class="n">type_name</span><span class="si">!r}</span><span class="s2">: no attribute </span><span class="si">{</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> &quot;</span>
-                <span class="s2">&quot;matching required constructor parameter.&quot;</span>
+                <span class="sa">f</span><span class="s2">"Cannot serialize </span><span class="si">{</span><span class="n">type_name</span><span class="si">!r}</span><span class="s2">: no attribute </span><span class="si">{</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> "</span>
+                <span class="s2">"matching required constructor parameter."</span>
             <span class="p">)</span>
         <span class="n">params</span><span class="p">[</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">to_spec</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="n">type_name</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="n">params</span><span class="p">}</span></div>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="n">type_name</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="n">params</span><span class="p">}</span></div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_strip_params</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="n">names</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a copy of ``spec`` with the given param names removed recursively.</span>
+<span class="w">    </span><span class="sd">"""Return a copy of ``spec`` with the given param names removed recursively.</span>
 
 <span class="sd">    Non-spec values (including lists of specs, encountered while descending</span>
 <span class="sd">    into ``params``) pass through structurally. ``spec`` itself is not</span>
 <span class="sd">    mutated.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">[</span><span class="n">_strip_params</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="o">*</span><span class="n">names</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">spec</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_spec</span><span class="p">(</span><span class="n">spec</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">spec</span>
-    <span class="n">params</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;params&quot;</span><span class="p">,</span> <span class="p">{})</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">,</span> <span class="p">{})</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
         <span class="n">new_params</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="p">[</span><span class="n">_strip_params</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="o">*</span><span class="n">names</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">params</span><span class="p">]</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">new_params</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">k</span><span class="p">:</span> <span class="n">_strip_params</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="o">*</span><span class="n">names</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">names</span>
         <span class="p">}</span>
-    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">spec</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="n">new_params</span><span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">spec</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="n">new_params</span><span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_inject_params</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">overrides</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a copy of ``spec`` with ``overrides`` injected recursively.</span>
+<span class="w">    </span><span class="sd">"""Return a copy of ``spec`` with ``overrides`` injected recursively.</span>
 
-<span class="sd">    For each ``{&quot;type&quot;, &quot;params&quot;: dict}`` node, an override is injected only</span>
-<span class="sd">    if the target&#39;s signature accepts it as a parameter name and it is not</span>
+<span class="sd">    For each ``{"type", "params": dict}`` node, an override is injected only</span>
+<span class="sd">    if the target's signature accepts it as a parameter name and it is not</span>
 <span class="sd">    already present in ``params``. ``spec`` itself is not mutated.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">[</span><span class="n">_inject_params</span><span class="p">(</span><span class="n">spec_item</span><span class="p">,</span> <span class="o">**</span><span class="n">overrides</span><span class="p">)</span> <span class="k">for</span> <span class="n">spec_item</span> <span class="ow">in</span> <span class="n">spec</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_spec</span><span class="p">(</span><span class="n">spec</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">spec</span>
-    <span class="n">params</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;params&quot;</span><span class="p">,</span> <span class="p">{})</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">,</span> <span class="p">{})</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
         <span class="n">new_params</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="p">[</span><span class="n">_inject_params</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="o">**</span><span class="n">overrides</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">params</span><span class="p">]</span>
-        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">spec</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="n">new_params</span><span class="p">}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">spec</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="n">new_params</span><span class="p">}</span>
 
-    <span class="n">target</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">])</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"type"</span><span class="p">])</span>
     <span class="n">signature</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span>
         <span class="n">target</span><span class="o">.</span><span class="fm">__init__</span> <span class="k">if</span> <span class="n">inspect</span><span class="o">.</span><span class="n">isclass</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="k">else</span> <span class="n">target</span>
     <span class="p">)</span>
@@ -1248,7 +1248,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">overrides</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">accepted</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">new_params</span><span class="p">:</span>
             <span class="n">new_params</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
-    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">spec</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="n">new_params</span><span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">spec</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="n">new_params</span><span class="p">}</span>
 </pre></div>
 
                 </article>
@@ -1299,7 +1299,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.core.compiler.structured のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Structured graph representation retained alongside ordinary graph edges.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Structured graph representation retained alongside ordinary graph edges."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -970,14 +970,14 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts.state</span><span class="w"> </span><span class="kn">import</span> <span class="n">StateContract</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;StructuredGraph&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"StructuredGraph"</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="StructuredGraph">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StructuredGraph.html#saealib.core.StructuredGraph">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">StructuredGraph</span><span class="p">(</span><span class="n">ComponentGraph</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A frozen :class:`ComponentGraph` retaining structured control regions.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A frozen :class:`ComponentGraph` retaining structured control regions."""</span>
 
     <span class="n">region_nodes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">RegionNode</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="c1"># Source-order operations.  Region bodies carry their own operations.</span>
@@ -990,55 +990,55 @@ window.runMermaid = runMermaid;</script>
         <span class="n">regions</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">region_nodes</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">RegionNode</span><span class="p">)</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">regions</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;StructuredGraph region_nodes must contain RegionNode values&quot;</span>
+                <span class="s2">"StructuredGraph region_nodes must contain RegionNode values"</span>
             <span class="p">)</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">qualified_id</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">regions</span><span class="p">]</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;StructuredGraph region ids must be unique&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"StructuredGraph region ids must be unique"</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">regions</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">body</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">):</span>
                 <span class="n">node</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span>
-            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">region</span><span class="p">,</span> <span class="s2">&quot;otherwise&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span>
+            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">region</span><span class="p">,</span> <span class="s2">"otherwise"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span>
                 <span class="n">node</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">otherwise</span><span class="p">,</span> <span class="n">StructuredGraph</span>
             <span class="p">):</span>
                 <span class="n">node</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">otherwise</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">effect</span><span class="p">,</span> <span class="n">StateContract</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;StructuredGraph effect must be a StateContract&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;region_nodes&quot;</span><span class="p">,</span> <span class="n">regions</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"StructuredGraph effect must be a StateContract"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"region_nodes"</span><span class="p">,</span> <span class="n">regions</span><span class="p">)</span>
         <span class="n">operations</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">operations</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">,</span> <span class="o">*</span><span class="n">regions</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
             <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="p">(</span><span class="n">ComponentNode</span><span class="p">,</span> <span class="n">RegionNode</span><span class="p">))</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">operations</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;StructuredGraph operations must contain ComponentNode or &quot;</span>
-                <span class="s2">&quot;RegionNode values&quot;</span>
+                <span class="s2">"StructuredGraph operations must contain ComponentNode or "</span>
+                <span class="s2">"RegionNode values"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;operations&quot;</span><span class="p">,</span> <span class="n">operations</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;metadata&quot;</span><span class="p">,</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">)))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"operations"</span><span class="p">,</span> <span class="n">operations</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"metadata"</span><span class="p">,</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">)))</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">regions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">RegionNode</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Alias emphasizing that region nodes are structured graph content.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Alias emphasizing that region nodes are structured graph content."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">region_nodes</span>
 
 <div class="viewcode-block" id="StructuredGraph.validate">
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StructuredGraph.html#saealib.core.StructuredGraph.validate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Raise when this graph or one of its nested bodies is invalid.</span>
+<span class="w">        </span><span class="sd">"""Raise when this graph or one of its nested bodies is invalid.</span>
 
 <span class="sd">        ``ComponentGraph`` deliberately keeps its structural checks diagnostic-</span>
 <span class="sd">        based.  Structured control, however, is consumed directly by the</span>
 <span class="sd">        structured runtime, so its operation tree must be complete and lowered</span>
 <span class="sd">        before a plan can be created.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">component_id</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;StructuredGraph component ids must be unique&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"StructuredGraph component ids must be unique"</span><span class="p">)</span>
 
         <span class="n">regions</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">region_nodes</span><span class="p">)</span>
         <span class="n">region_ids</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">qualified_id</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">regions</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">region_ids</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">region_ids</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;StructuredGraph region ids must be unique&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"StructuredGraph region ids must be unique"</span><span class="p">)</span>
         <span class="n">region_set</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">region</span><span class="p">)</span> <span class="k">for</span> <span class="n">region</span> <span class="ow">in</span> <span class="n">regions</span><span class="p">}</span>
         <span class="n">node_ids</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
         <span class="n">operation_component_ids</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
@@ -1047,27 +1047,27 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">operation</span><span class="p">,</span> <span class="n">ComponentNode</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">operation</span><span class="o">.</span><span class="n">component_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">node_ids</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="s2">&quot;StructuredGraph operation component must belong to graph&quot;</span>
+                        <span class="s2">"StructuredGraph operation component must belong to graph"</span>
                     <span class="p">)</span>
                 <span class="k">if</span> <span class="n">operation</span><span class="o">.</span><span class="n">component_id</span> <span class="ow">in</span> <span class="n">operation_component_ids</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="s2">&quot;StructuredGraph operations must not repeat components&quot;</span>
+                        <span class="s2">"StructuredGraph operations must not repeat components"</span>
                     <span class="p">)</span>
                 <span class="n">operation_component_ids</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="p">)</span>
             <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">operation</span><span class="p">,</span> <span class="n">RegionNode</span><span class="p">):</span>
                 <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">operation</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">region_set</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="s2">&quot;StructuredGraph operation region must belong to graph&quot;</span>
+                        <span class="s2">"StructuredGraph operation region must belong to graph"</span>
                     <span class="p">)</span>
                 <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">operation</span><span class="p">)</span> <span class="ow">in</span> <span class="n">operation_regions</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="s2">&quot;StructuredGraph operations must not repeat regions&quot;</span>
+                        <span class="s2">"StructuredGraph operations must not repeat regions"</span>
                     <span class="p">)</span>
                 <span class="n">operation_regions</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">operation</span><span class="p">))</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;StructuredGraph operations must contain ComponentNode or &quot;</span>
-                    <span class="s2">&quot;RegionNode values&quot;</span>
+                    <span class="s2">"StructuredGraph operations must contain ComponentNode or "</span>
+                    <span class="s2">"RegionNode values"</span>
                 <span class="p">)</span>
 
         <span class="k">for</span> <span class="n">region_node</span> <span class="ow">in</span> <span class="n">regions</span><span class="p">:</span>
@@ -1075,16 +1075,16 @@ window.runMermaid = runMermaid;</script>
             <span class="n">body</span> <span class="o">=</span> <span class="n">region</span><span class="o">.</span><span class="n">body</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;StructuredGraph region </span><span class="si">{</span><span class="n">region</span><span class="o">.</span><span class="n">qualified_id</span><span class="si">!r}</span><span class="s2"> body must &quot;</span>
-                    <span class="s2">&quot;be a StructuredGraph&quot;</span>
+                    <span class="sa">f</span><span class="s2">"StructuredGraph region </span><span class="si">{</span><span class="n">region</span><span class="o">.</span><span class="n">qualified_id</span><span class="si">!r}</span><span class="s2"> body must "</span>
+                    <span class="s2">"be a StructuredGraph"</span>
                 <span class="p">)</span>
             <span class="n">body</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span>
-            <span class="n">otherwise</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="s2">&quot;otherwise&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">otherwise</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="s2">"otherwise"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">otherwise</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">otherwise</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">):</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">&quot;StructuredGraph region </span><span class="si">{</span><span class="n">region</span><span class="o">.</span><span class="n">qualified_id</span><span class="si">!r}</span><span class="s2"> alternate &quot;</span>
-                        <span class="s2">&quot;body must be a StructuredGraph&quot;</span>
+                        <span class="sa">f</span><span class="s2">"StructuredGraph region </span><span class="si">{</span><span class="n">region</span><span class="o">.</span><span class="n">qualified_id</span><span class="si">!r}</span><span class="s2"> alternate "</span>
+                        <span class="s2">"body must be a StructuredGraph"</span>
                     <span class="p">)</span>
                 <span class="n">otherwise</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span></div>
 
@@ -1100,7 +1100,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">effect</span><span class="p">:</span> <span class="n">StateContract</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StructuredGraph</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Promote an ordinary graph while retaining supplied structure.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Promote an ordinary graph while retaining supplied structure."""</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
             <span class="n">nodes</span><span class="o">=</span><span class="n">graph</span><span class="o">.</span><span class="n">nodes</span><span class="p">,</span>
             <span class="n">data_edges</span><span class="o">=</span><span class="n">graph</span><span class="o">.</span><span class="n">data_edges</span><span class="p">,</span>
@@ -1125,7 +1125,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">region_node</span> <span class="ow">in</span> <span class="n">current</span><span class="o">.</span><span class="n">region_nodes</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">region_node</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">body</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">):</span>
                 <span class="n">collect</span><span class="p">(</span><span class="n">region_node</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">body</span><span class="p">)</span>
-            <span class="n">otherwise</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">region_node</span><span class="o">.</span><span class="n">region</span><span class="p">,</span> <span class="s2">&quot;otherwise&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">otherwise</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">region_node</span><span class="o">.</span><span class="n">region</span><span class="p">,</span> <span class="s2">"otherwise"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">otherwise</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">):</span>
                 <span class="n">collect</span><span class="p">(</span><span class="n">otherwise</span><span class="p">)</span>
 
@@ -1140,10 +1140,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">region</span><span class="o">.</span><span class="n">body</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">)</span>
                 <span class="k">else</span> <span class="n">region</span><span class="o">.</span><span class="n">body</span>
             <span class="p">)</span>
-            <span class="n">otherwise</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="s2">&quot;otherwise&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">otherwise</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="s2">"otherwise"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">otherwise</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">):</span>
                 <span class="n">otherwise</span> <span class="o">=</span> <span class="n">rebind</span><span class="p">(</span><span class="n">otherwise</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">otherwise</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="s2">&quot;otherwise&quot;</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">otherwise</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="s2">"otherwise"</span><span class="p">):</span>
                 <span class="n">region</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">,</span> <span class="n">otherwise</span><span class="o">=</span><span class="n">otherwise</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">region</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">)</span>
@@ -1169,12 +1169,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_execution_signature</span><span class="p">(</span><span class="n">graph</span><span class="p">:</span> <span class="n">StructuredGraph</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the executable tree shape, excluding semantic metadata.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the executable tree shape, excluding semantic metadata."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">region_signature</span><span class="p">(</span><span class="n">region_node</span><span class="p">:</span> <span class="n">RegionNode</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
         <span class="n">region</span> <span class="o">=</span> <span class="n">region_node</span><span class="o">.</span><span class="n">region</span>
         <span class="n">body</span> <span class="o">=</span> <span class="n">region</span><span class="o">.</span><span class="n">body</span>
-        <span class="n">otherwise</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="s2">&quot;otherwise&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">otherwise</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="s2">"otherwise"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="nb">type</span><span class="p">(</span><span class="n">region</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
             <span class="n">region</span><span class="o">.</span><span class="n">qualified_id</span><span class="p">,</span>
@@ -1185,9 +1185,9 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
 
     <span class="n">operations</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-        <span class="p">(</span><span class="s2">&quot;component&quot;</span><span class="p">,</span> <span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="p">)</span>
+        <span class="p">(</span><span class="s2">"component"</span><span class="p">,</span> <span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">operation</span><span class="p">,</span> <span class="n">ComponentNode</span><span class="p">)</span>
-        <span class="k">else</span> <span class="p">(</span><span class="s2">&quot;region&quot;</span><span class="p">,</span> <span class="n">operation</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">qualified_id</span><span class="p">)</span>
+        <span class="k">else</span> <span class="p">(</span><span class="s2">"region"</span><span class="p">,</span> <span class="n">operation</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">qualified_id</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">operation</span> <span class="ow">in</span> <span class="n">graph</span><span class="o">.</span><span class="n">operations</span>
     <span class="p">)</span>
     <span class="n">regions</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">region_signature</span><span class="p">(</span><span class="n">region</span><span class="p">)</span> <span class="k">for</span> <span class="n">region</span> <span class="ow">in</span> <span class="n">graph</span><span class="o">.</span><span class="n">region_nodes</span><span class="p">)</span>
@@ -1247,7 +1247,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

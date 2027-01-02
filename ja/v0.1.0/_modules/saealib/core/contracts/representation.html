@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.core.contracts.representation のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;RepresentationSpec, RepresentationKind, and the REPRESENTATION_KINDS registry.</span>
+<span></span><span class="sd">"""RepresentationSpec, RepresentationKind, and the REPRESENTATION_KINDS registry.</span>
 
 <span class="sd">``RepresentationSpec`` binds the ``representation`` schema variable.  A spec</span>
 <span class="sd">is a registered kind name plus its own named parameters.</span>
@@ -976,7 +976,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">``ParameterSpec.value`` and ``DataSpec.bindings`` share the ``SchemaBinding``</span>
 <span class="sd">carriers.  Representation parameters use a per-kind vocabulary during</span>
 <span class="sd">unification, so names such as ``dim`` remain local to their representation.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -997,11 +997,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;REPRESENTATION_KINDS&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ParameterSpec&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RepresentationKind&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RepresentationSpec&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;unify_representation_specs&quot;</span><span class="p">,</span>
+    <span class="s2">"REPRESENTATION_KINDS"</span><span class="p">,</span>
+    <span class="s2">"ParameterSpec"</span><span class="p">,</span>
+    <span class="s2">"RepresentationKind"</span><span class="p">,</span>
+    <span class="s2">"RepresentationSpec"</span><span class="p">,</span>
+    <span class="s2">"unify_representation_specs"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
@@ -1010,7 +1010,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ParameterSpec</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One named parameter of a representation, expressed as a schema binding.</span>
+<span class="w">    </span><span class="sd">"""One named parameter of a representation, expressed as a schema binding.</span>
 
 <span class="sd">    The ``value`` field uses the same carrier types as ``DataSpec.bindings``</span>
 <span class="sd">    (``Var`` / ``Fixed`` / ``Contained`` / ``Product``).  This is deliberate:</span>
@@ -1032,7 +1032,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``RepresentationKind`` descriptor the value is ``Var(name=...)`` to express</span>
 <span class="sd">    that the parameter must be bound by the spec.  ``Contained`` and ``Product``</span>
 <span class="sd">    are available for custom kinds with richer semantics (e.g. alphabet subsets).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">value</span><span class="p">:</span> <span class="n">SchemaBinding</span>
@@ -1041,8 +1041,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">validate_identifier</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">_SCHEMA_BINDING_TYPES</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;ParameterSpec value must be a schema binding &quot;</span>
-                <span class="s2">&quot;(Var, Fixed, Contained, Product)&quot;</span>
+                <span class="s2">"ParameterSpec value must be a schema binding "</span>
+                <span class="s2">"(Var, Fixed, Contained, Product)"</span>
             <span class="p">)</span>
 
 
@@ -1053,7 +1053,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">result</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Duplicate parameter name in RepresentationKind: </span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"Duplicate parameter name in RepresentationKind: </span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="n">result</span><span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">value</span>
     <span class="k">return</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
@@ -1062,7 +1062,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_kind_param_registry</span><span class="p">(</span>
     <span class="n">kind_descriptor</span><span class="p">:</span> <span class="n">RepresentationKind</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">VocabularyDescriptor</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build a vocabulary of this kind&#39;s parameter names.</span>
+<span class="w">    </span><span class="sd">"""Build a vocabulary of this kind's parameter names.</span>
 
 <span class="sd">    ``unify_bindings`` classifies any name absent from its registry as an</span>
 <span class="sd">    ``unknown_variable`` and returns ``unified=False``.  Representation</span>
@@ -1070,23 +1070,23 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    build a per-kind registry containing exactly the parameter names the kind</span>
 <span class="sd">    declares.  This prevents ``dim``, ``length``, etc. from being treated as</span>
 <span class="sd">    unknown variables during parameter unification.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">reg</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">VocabularyDescriptor</span><span class="p">]</span> <span class="o">=</span> <span class="n">Vocabulary</span><span class="p">(</span>
         <span class="n">name_validator</span><span class="o">=</span><span class="n">validate_identifier</span>
     <span class="p">)</span>
     <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">kind_descriptor</span><span class="o">.</span><span class="n">parameters</span><span class="p">:</span>
-        <span class="n">reg</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">VocabularyDescriptor</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">))</span>
+        <span class="n">reg</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">VocabularyDescriptor</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">""</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">reg</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RepresentationKind</span><span class="p">(</span><span class="n">VocabularyDescriptor</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Registry descriptor for one representation kind.</span>
+<span class="w">    </span><span class="sd">"""Registry descriptor for one representation kind.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    name : str</span>
-<span class="sd">        The stable kind name (e.g. ``&quot;vector&quot;``).  Registered permanently.</span>
+<span class="sd">        The stable kind name (e.g. ``"vector"``).  Registered permanently.</span>
 <span class="sd">    description : str</span>
 <span class="sd">        Human-readable description.</span>
 <span class="sd">    parameters : tuple[ParameterSpec, ...]</span>
@@ -1102,8 +1102,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        (the default), per-parameter equality via</span>
 <span class="sd">        :func:`~saealib.core.contracts.schema.unify_bindings` is used.</span>
 <span class="sd">        Override only when a parameter must unify by containment instead of</span>
-<span class="sd">        equality (e.g. the ``sequence`` kind&#39;s ``alphabet`` parameter).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        equality (e.g. the ``sequence`` kind's ``alphabet`` parameter).</span>
+<span class="sd">    """</span>
 
     <span class="n">parameters</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ParameterSpec</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">unify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Vocabulary</span><span class="p">],</span> <span class="n">UnificationResult</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1114,28 +1114,28 @@ window.runMermaid = runMermaid;</script>
             <span class="n">params</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;RepresentationKind.parameters must be iterable&quot;</span>
+                <span class="s2">"RepresentationKind.parameters must be iterable"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">ParameterSpec</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;RepresentationKind.parameters must contain ParameterSpec values&quot;</span>
+                    <span class="s2">"RepresentationKind.parameters must contain ParameterSpec values"</span>
                 <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;parameters&quot;</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"parameters"</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
         <span class="n">_make_params_mapping</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">unify</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">unify</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RepresentationKind.unify must be callable or None&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RepresentationKind.unify must be callable or None"</span><span class="p">)</span>
 
 
 <span class="n">REPRESENTATION_KINDS</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">RepresentationKind</span><span class="p">]</span> <span class="o">=</span> <span class="n">Vocabulary</span><span class="p">(</span>
     <span class="n">name_validator</span><span class="o">=</span><span class="n">validate_identifier</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="sd">&quot;&quot;&quot;Registry of representation kind descriptors.</span>
+<span class="sd">"""Registry of representation kind descriptors.</span>
 
 <span class="sd">Registered names are persistent schema vocabulary.  Do not remove or rename</span>
 <span class="sd">existing entries.  The initial registrations are ``vector``,</span>
 <span class="sd">``permutation``, and ``sequence``.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_sequence_unify</span><span class="p">(</span>
@@ -1143,7 +1143,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">required</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SchemaBinding</span><span class="p">],</span>
     <span class="n">registry</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">VocabularyDescriptor</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">UnificationResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Containment-based unification for the sequence kind.</span>
+<span class="w">    </span><span class="sd">"""Containment-based unification for the sequence kind.</span>
 
 <span class="sd">    The ``alphabet`` parameter supports containment (``Contained``) so that a</span>
 <span class="sd">    space offering a large alphabet accepts an operator that only requires a</span>
@@ -1152,49 +1152,49 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    responsible for putting ``Contained`` in the *required* binding when it</span>
 <span class="sd">    wants containment semantics; the core engine in ``schema.py`` then applies</span>
 <span class="sd">    the containment check.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">return</span> <span class="n">unify_bindings</span><span class="p">(</span><span class="n">provided</span><span class="p">,</span> <span class="n">required</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
 
 
 <span class="n">REPRESENTATION_KINDS</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;vector&quot;</span><span class="p">,</span>
+    <span class="s2">"vector"</span><span class="p">,</span>
     <span class="n">RepresentationKind</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">,</span>
-        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;A fixed-length dense real-valued (or integer) vector.&quot;</span><span class="p">,</span>
-        <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;dim&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;dim&quot;</span><span class="p">)),),</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">"A fixed-length dense real-valued (or integer) vector."</span><span class="p">,</span>
+        <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"dim"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"dim"</span><span class="p">)),),</span>
         <span class="n">unify</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>  <span class="c1"># equality on dim — the default path</span>
     <span class="p">),</span>
 <span class="p">)</span>
 
 <span class="n">REPRESENTATION_KINDS</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;permutation&quot;</span><span class="p">,</span>
+    <span class="s2">"permutation"</span><span class="p">,</span>
     <span class="n">RepresentationKind</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;permutation&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"permutation"</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-            <span class="s2">&quot;A permutation of the integers [0, length).  &quot;</span>
-            <span class="s2">&quot;Compatible operators must request exactly this kind — &quot;</span>
-            <span class="s2">&quot;there is no subtype relation with integer vectors.&quot;</span>
+            <span class="s2">"A permutation of the integers [0, length).  "</span>
+            <span class="s2">"Compatible operators must request exactly this kind — "</span>
+            <span class="s2">"there is no subtype relation with integer vectors."</span>
         <span class="p">),</span>
-        <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;length&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;length&quot;</span><span class="p">)),),</span>
+        <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"length"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"length"</span><span class="p">)),),</span>
         <span class="n">unify</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>  <span class="c1"># equality on length</span>
     <span class="p">),</span>
 <span class="p">)</span>
 
 <span class="n">REPRESENTATION_KINDS</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="s2">&quot;sequence&quot;</span><span class="p">,</span>
+    <span class="s2">"sequence"</span><span class="p">,</span>
     <span class="n">RepresentationKind</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;sequence&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"sequence"</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-            <span class="s2">&quot;A variable-length sequence over a finite alphabet.  &quot;</span>
-            <span class="s2">&quot;The alphabet parameter supports containment: a space with a larger &quot;</span>
-            <span class="s2">&quot;alphabet satisfies an operator that requires a subset.  &quot;</span>
-            <span class="s2">&quot;Use Contained(values=frozenset({...})) in the required spec&#39;s &quot;</span>
-            <span class="s2">&quot;alphabet parameter to express a subset requirement.&quot;</span>
+            <span class="s2">"A variable-length sequence over a finite alphabet.  "</span>
+            <span class="s2">"The alphabet parameter supports containment: a space with a larger "</span>
+            <span class="s2">"alphabet satisfies an operator that requires a subset.  "</span>
+            <span class="s2">"Use Contained(values=frozenset({...})) in the required spec's "</span>
+            <span class="s2">"alphabet parameter to express a subset requirement."</span>
         <span class="p">),</span>
         <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
-            <span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;alphabet&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;alphabet&quot;</span><span class="p">)),</span>
-            <span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;min_length&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;min_length&quot;</span><span class="p">)),</span>
-            <span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;max_length&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;max_length&quot;</span><span class="p">)),</span>
+            <span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"alphabet"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"alphabet"</span><span class="p">)),</span>
+            <span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"min_length"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"min_length"</span><span class="p">)),</span>
+            <span class="n">ParameterSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"max_length"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"max_length"</span><span class="p">)),</span>
         <span class="p">),</span>
         <span class="n">unify</span><span class="o">=</span><span class="n">_sequence_unify</span><span class="p">,</span>
     <span class="p">),</span>
@@ -1205,7 +1205,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.contracts.RepresentationSpec.html#saealib.core.contracts.RepresentationSpec">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RepresentationSpec</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A concrete representation: a registered kind name plus its parameters.</span>
+<span class="w">    </span><span class="sd">"""A concrete representation: a registered kind name plus its parameters.</span>
 
 <span class="sd">    This is the value that binds the ``representation`` schema variable</span>
 <span class="sd">    declared in :data:`~saealib.core.contracts.schema.SCHEMA_VARIABLES`.</span>
@@ -1218,7 +1218,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Concrete parameter values for the kind.  In a concrete spec the</span>
 <span class="sd">        parameter values are typically ``Fixed`` bindings wrapping plain</span>
 <span class="sd">        Python scalars.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">parameters</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ParameterSpec</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">tuple</span><span class="p">)</span>
@@ -1227,21 +1227,21 @@ window.runMermaid = runMermaid;</script>
         <span class="n">validate_identifier</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kind</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">REPRESENTATION_KINDS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kind</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Unknown representation kind: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">. &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;Register it in REPRESENTATION_KINDS before use.&quot;</span>
+                <span class="sa">f</span><span class="s2">"Unknown representation kind: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">. "</span>
+                <span class="sa">f</span><span class="s2">"Register it in REPRESENTATION_KINDS before use."</span>
             <span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">params</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;RepresentationSpec.parameters must be iterable&quot;</span>
+                <span class="s2">"RepresentationSpec.parameters must be iterable"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">ParameterSpec</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;RepresentationSpec.parameters must contain ParameterSpec values&quot;</span>
+                    <span class="s2">"RepresentationSpec.parameters must contain ParameterSpec values"</span>
                 <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;parameters&quot;</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"parameters"</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
         <span class="n">_make_params_mapping</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>  <span class="c1"># validates uniqueness</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_as_bindings</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SchemaBinding</span><span class="p">]:</span>
@@ -1253,35 +1253,35 @@ window.runMermaid = runMermaid;</script>
     <span class="n">provided</span><span class="p">:</span> <span class="n">RepresentationSpec</span><span class="p">,</span>
     <span class="n">required</span><span class="p">:</span> <span class="n">RepresentationSpec</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">UnificationResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Check whether *provided* satisfies *required*.</span>
+<span class="w">    </span><span class="sd">"""Check whether *provided* satisfies *required*.</span>
 
 <span class="sd">    Returns a :class:`~saealib.core.contracts.schema.UnificationResult`.</span>
 <span class="sd">    The result is unified (``result.unified is True``) iff:</span>
 
 <span class="sd">    1. Both specs share the same kind name.</span>
-<span class="sd">    2. The kind&#39;s per-parameter unification (or custom ``unify``) finds no</span>
+<span class="sd">    2. The kind's per-parameter unification (or custom ``unify``) finds no</span>
 <span class="sd">       conflict.</span>
 
 <span class="sd">    When the kind names differ the result carries a</span>
 <span class="sd">    ``representation_kind_mismatch`` finding (which compiler rules</span>
 <span class="sd">    map to an ``incompatible_representation`` diagnostic) and unification</span>
 <span class="sd">    fails immediately — there is no subtype lattice between kinds.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">provided</span><span class="p">,</span> <span class="n">RepresentationSpec</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span>
         <span class="n">required</span><span class="p">,</span> <span class="n">RepresentationSpec</span>
     <span class="p">):</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;unify_representation_specs requires RepresentationSpec values&quot;</span>
+            <span class="s2">"unify_representation_specs requires RepresentationSpec values"</span>
         <span class="p">)</span>
 
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts.schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">SchemaConstraint</span><span class="p">,</span> <span class="n">Substitution</span>
 
     <span class="k">if</span> <span class="n">provided</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="n">required</span><span class="o">.</span><span class="n">kind</span><span class="p">:</span>
         <span class="n">finding</span> <span class="o">=</span> <span class="n">SchemaConstraint</span><span class="p">(</span>
-            <span class="n">variable</span><span class="o">=</span><span class="s2">&quot;representation&quot;</span><span class="p">,</span>
-            <span class="n">reason</span><span class="o">=</span><span class="s2">&quot;representation_kind_mismatch&quot;</span><span class="p">,</span>
+            <span class="n">variable</span><span class="o">=</span><span class="s2">"representation"</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="s2">"representation_kind_mismatch"</span><span class="p">,</span>
             <span class="n">detail</span><span class="o">=</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;provided kind=</span><span class="si">{</span><span class="n">provided</span><span class="o">.</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">, required kind=</span><span class="si">{</span><span class="n">required</span><span class="o">.</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"provided kind=</span><span class="si">{</span><span class="n">provided</span><span class="o">.</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">, required kind=</span><span class="si">{</span><span class="n">required</span><span class="o">.</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">),</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">UnificationResult</span><span class="p">(</span>
@@ -1353,7 +1353,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

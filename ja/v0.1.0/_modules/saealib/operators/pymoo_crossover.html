@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.operators.pymoo_crossover のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Adapter exposing a constructed pymoo crossover operator as saealib&#39;s Crossover.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Adapter exposing a constructed pymoo crossover operator as saealib's Crossover."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -971,9 +971,9 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_PymooVariableLike</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Structural interface of a ``pymoo.core.variable.Variable`` (e.g. ``Real``).&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Structural interface of a ``pymoo.core.variable.Variable`` (e.g. ``Real``)."""</span>
 
-    <span class="c1"># pymoo&#39;s own stub types Variable.value as `object` (Variable.__init__&#39;s</span>
+    <span class="c1"># pymoo's own stub types Variable.value as `object` (Variable.__init__'s</span>
     <span class="c1"># `value: Optional[object]` parameter), even though it always holds a</span>
     <span class="c1"># float at runtime for Real. Any is the honest type here, not a</span>
     <span class="c1"># loosened-for-convenience shortcut.</span>
@@ -981,14 +981,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_PymooCrossoverLike</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Structural interface of a ``pymoo.core.crossover.Crossover`` instance.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Structural interface of a ``pymoo.core.crossover.Crossover`` instance."""</span>
 
     <span class="n">n_parents</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">n_offsprings</span><span class="p">:</span> <span class="nb">int</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">prob</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_PymooVariableLike</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Individual-level crossover probability, wrapped as a pymoo Variable.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Individual-level crossover probability, wrapped as a pymoo Variable."""</span>
         <span class="o">...</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_do</span><span class="p">(</span>
@@ -999,28 +999,28 @@ window.runMermaid = runMermaid;</script>
         <span class="n">random_state</span><span class="p">:</span> <span class="nb">object</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply crossover. (n_parents, n_matings, dim) -&gt; (n_offsprings, ..., dim).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply crossover. (n_parents, n_matings, dim) -&gt; (n_offsprings, ..., dim)."""</span>
         <span class="o">...</span>
 
 
 <div class="viewcode-block" id="PymooCrossover">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PymooCrossover.html#saealib.PymooCrossover">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">PymooCrossover</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Adapter wrapping a pymoo crossover operator as a saealib ``Crossover``.</span>
 
 <span class="sd">    Lets researchers who already have a pymoo ``Crossover`` (e.g. ``SBX()``,</span>
-<span class="sd">    ``PCX()``) reuse it unchanged inside saealib&#39;s ``GA``.</span>
+<span class="sd">    ``PCX()``) reuse it unchanged inside saealib's ``GA``.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    operator : pymoo.core.crossover.Crossover</span>
 <span class="sd">        An already-constructed pymoo crossover operator instance.</span>
 <span class="sd">    prob : float, optional</span>
-<span class="sd">        Individual-level crossover probability, gated by saealib&#39;s ``GA``</span>
+<span class="sd">        Individual-level crossover probability, gated by saealib's ``GA``</span>
 <span class="sd">        before ``crossover_batch()``/``crossover()`` is even called (on the</span>
 <span class="sd">        gated subset in batch mode, per gated pair in sequential mode).</span>
-<span class="sd">        Defaults to the wrapped operator&#39;s own ``prob.value`` (pymoo wraps</span>
+<span class="sd">        Defaults to the wrapped operator's own ``prob.value`` (pymoo wraps</span>
 <span class="sd">        it as a ``pymoo.core.variable.Real``).</span>
 <span class="sd">    n_parents : int, optional</span>
 <span class="sd">        Defaults to ``operator.n_parents``.</span>
@@ -1029,21 +1029,21 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
-<span class="sd">    ``crossover_batch()`` calls the wrapped operator&#39;s ``_do()`` (not</span>
-<span class="sd">    ``.do()``, which would apply pymoo&#39;s own ``prob`` gate a second time on</span>
-<span class="sd">    top of saealib&#39;s). The inherited ``crossover()`` derives a single-parent-</span>
+<span class="sd">    ``crossover_batch()`` calls the wrapped operator's ``_do()`` (not</span>
+<span class="sd">    ``.do()``, which would apply pymoo's own ``prob`` gate a second time on</span>
+<span class="sd">    top of saealib's). The inherited ``crossover()`` derives a single-parent-</span>
 <span class="sd">    group call from that batch implementation.</span>
 
 <span class="sd">    A minimal internal ``pymoo.core.problem.Problem`` is synthesized to satisfy</span>
 <span class="sd">    operators (e.g. SBX) that read ``problem.xl``/``problem.xu``/``problem.n_var``;</span>
 <span class="sd">    it is cached and rebuilt only when ``dim`` or ``bounds`` changes. Most pymoo</span>
 <span class="sd">    crossovers unconditionally require finite ``xl``/``xu`` and raise their own</span>
-<span class="sd">    (pymoo-internal) error when ``bounds=None`` is passed through; saealib&#39;s own</span>
+<span class="sd">    (pymoo-internal) error when ``bounds=None`` is passed through; saealib's own</span>
 <span class="sd">    ``GA`` always supplies bounds, so this only matters for direct calls.</span>
 
-<span class="sd">    ``rng`` is forwarded to the wrapped operator via pymoo&#39;s own ``random_state``</span>
-<span class="sd">    parameter, so results are reproducible under saealib&#39;s seeding.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    ``rng`` is forwarded to the wrapped operator via pymoo's own ``random_state``</span>
+<span class="sd">    parameter, so results are reproducible under saealib's seeding.</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="PymooCrossover.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PymooCrossover.html#saealib.PymooCrossover.__init__">[ドキュメント]</a>
@@ -1069,19 +1069,19 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="PymooCrossover.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PymooCrossover.html#saealib.PymooCrossover.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the wrapped crossover contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the wrapped crossover contract."""</span>
         <span class="n">base</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">&quot;crossover&quot;</span><span class="p">]</span>
+        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">"crossover"</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
             <span class="n">base</span><span class="p">,</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;crossover&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
+                <span class="s2">"crossover"</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
                     <span class="n">role</span><span class="p">,</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">replace</span><span class="p">(</span>
                             <span class="n">role</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
                             <span class="n">required_services</span><span class="o">=</span><span class="p">(</span>
-                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">),</span>
+                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"BoundsService"</span><span class="p">),</span>
                             <span class="p">),</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
@@ -1093,7 +1093,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_pymoo_problem</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a cached pymoo ``Problem`` shim, rebuilt when dim/bounds change.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a cached pymoo ``Problem`` shim, rebuilt when dim/bounds change."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">pymoo.core.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span> <span class="k">as</span> <span class="n">PymooProblem</span>
 
         <span class="k">if</span> <span class="n">bounds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1102,7 +1102,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">lb</span><span class="o">.</span><span class="n">tobytes</span><span class="p">(),</span> <span class="n">ub</span><span class="o">.</span><span class="n">tobytes</span><span class="p">())</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">lb</span> <span class="o">=</span> <span class="n">ub</span> <span class="o">=</span> <span class="kc">None</span>
-            <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">)</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="sa">b</span><span class="s2">""</span><span class="p">,</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_problem_key</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_problem</span> <span class="o">=</span> <span class="n">PymooProblem</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="n">dim</span><span class="p">,</span> <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">xl</span><span class="o">=</span><span class="n">lb</span><span class="p">,</span> <span class="n">xu</span><span class="o">=</span><span class="n">ub</span><span class="p">)</span>
@@ -1117,11 +1117,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute crossover on a batch of parent pairs via a single pymoo call.</span>
 
-<span class="sd">        This is the adapter&#39;s primary crossover implementation and calls the</span>
-<span class="sd">        wrapped operator&#39;s ``_do()`` exactly once for the whole batch.</span>
+<span class="sd">        This is the adapter's primary crossover implementation and calls the</span>
+<span class="sd">        wrapped operator's ``_do()`` exactly once for the whole batch.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1142,12 +1142,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        For ``n_pair &gt; 1``, a loop of separate single-pair</span>
 <span class="sd">        ``crossover_batch`` calls (equivalently, separate :meth:`crossover`</span>
 <span class="sd">        calls) does not reproduce the same per-row results as one batched</span>
-<span class="sd">        call with the same seeded ``rng``. Operators such as pymoo&#39;s SBX draw</span>
+<span class="sd">        call with the same seeded ``rng``. Operators such as pymoo's SBX draw</span>
 <span class="sd">        each random phase across the whole batch, whereas single-pair calls</span>
 <span class="sd">        interleave phases per row.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">problem</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pymoo_problem</span><span class="p">(</span><span class="n">parents_batch</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">bounds</span><span class="p">)</span>
-        <span class="c1"># saealib&#39;s (n_pair, n_parents, dim) vs. pymoo&#39;s own</span>
+        <span class="c1"># saealib's (n_pair, n_parents, dim) vs. pymoo's own</span>
         <span class="c1"># (n_parents, n_matings, dim) convention: swap the first two axes</span>
         <span class="c1"># (a view, no copy) rather than reshaping.</span>
         <span class="n">x_pymoo_layout</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">parents_batch</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
@@ -1205,7 +1205,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

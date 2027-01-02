@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -956,7 +956,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.operators.selection</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Selection operators for evolutionary algorithms.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Selection operators for evolutionary algorithms."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -983,7 +983,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_SelectionContext</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Comparison and random capabilities used by selection operators.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Comparison and random capabilities used by selection operators."""</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">comparator</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span> <span class="o">...</span>
@@ -995,30 +995,30 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ParentSelection">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ParentSelection.html#saealib.ParentSelection">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ParentSelection</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for parent selection operators.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Base class for parent selection operators."""</span>
 
 <div class="viewcode-block" id="ParentSelection.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ParentSelection.html#saealib.ParentSelection.contract">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the parent-selection contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the parent-selection contract."""</span>
         <span class="n">parents</span> <span class="o">=</span> <span class="n">DataSpec</span><span class="p">(</span>
-            <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;Ordering&quot;</span><span class="p">,</span>
-            <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;parent_count&quot;</span><span class="p">:</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;P&quot;</span><span class="p">)},</span>
+            <span class="n">kind</span><span class="o">=</span><span class="s2">"Ordering"</span><span class="p">,</span>
+            <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">"parent_count"</span><span class="p">:</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"P"</span><span class="p">)},</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;parent_selection&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
+                <span class="s2">"parent_selection"</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;population&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"population"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;Population&quot;</span><span class="p">),</span>
+                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"Population"</span><span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
                     <span class="n">outputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;parents&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"parents"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">OUTPUT</span><span class="p">,</span>
                             <span class="n">data</span><span class="o">=</span><span class="n">parents</span><span class="p">,</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
@@ -1040,7 +1040,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_parents</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Select parents for reproduction.</span>
 
 <span class="sd">        Parameters</span>
@@ -1060,7 +1060,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Selected parent indices. shape = (n_pair, n_parents)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">pass</span></div>
 </div>
 
@@ -1069,7 +1069,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="TournamentSelection">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TournamentSelection.html#saealib.TournamentSelection">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TournamentSelection</span><span class="p">(</span><span class="n">ParentSelection</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Tournament selection operator.</span>
 
 <span class="sd">    References</span>
@@ -1082,7 +1082,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    comparison of selection schemes used in evolutionary algorithms.</span>
 <span class="sd">    *Evolutionary Computation*, 4(4), 361-394. (Basis for the</span>
 <span class="sd">    ``tournament_size`` design.)</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="TournamentSelection.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TournamentSelection.html#saealib.TournamentSelection.__init__">[docs]</a>
@@ -1094,19 +1094,19 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="TournamentSelection.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TournamentSelection.html#saealib.TournamentSelection.contract">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the tournament-selection contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the tournament-selection contract."""</span>
         <span class="n">base</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">&quot;parent_selection&quot;</span><span class="p">]</span>
+        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">"parent_selection"</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
             <span class="n">base</span><span class="p">,</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;parent_selection&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
+                <span class="s2">"parent_selection"</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
                     <span class="n">role</span><span class="p">,</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">replace</span><span class="p">(</span>
                             <span class="n">role</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
                             <span class="n">required_services</span><span class="o">=</span><span class="p">(</span>
-                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;ComparisonService&quot;</span><span class="p">),</span>
+                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"ComparisonService"</span><span class="p">),</span>
                             <span class="p">),</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
@@ -1125,7 +1125,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_parents</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute tournament selection.</span>
 
 <span class="sd">        Parameters</span>
@@ -1145,7 +1145,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Selected parent indices. shape = (n_pair, n_parents)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">n_pop</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="n">cmp</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">comparator</span>
         <span class="n">selected_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_pair</span><span class="p">,</span> <span class="n">n_parents</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
@@ -1175,7 +1175,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SequentialSelection.html#saealib.SequentialSelection">[docs]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SequentialSelection</span><span class="p">(</span><span class="n">ParentSelection</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Sequential selection operator.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Sequential selection operator."""</span>
 
 <div class="viewcode-block" id="SequentialSelection.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SequentialSelection.html#saealib.SequentialSelection.__init__">[docs]</a>
@@ -1193,7 +1193,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_parents</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute sequential selection.</span>
 
 <span class="sd">        Assign parents sequentially without any fitness-based comparison.</span>
@@ -1215,10 +1215,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Selected parent indices. shape = (n_pair, n_parents)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">selected_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_pair</span><span class="p">,</span> <span class="n">n_parents</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
         <span class="n">i_grid</span><span class="p">,</span> <span class="n">j_grid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_pair</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_parents</span><span class="p">),</span> <span class="n">indexing</span><span class="o">=</span><span class="s2">&quot;ij&quot;</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_pair</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_parents</span><span class="p">),</span> <span class="n">indexing</span><span class="o">=</span><span class="s2">"ij"</span>
         <span class="p">)</span>
         <span class="n">selected_idx</span> <span class="o">=</span> <span class="n">i_grid</span> <span class="o">*</span> <span class="n">n_parents</span> <span class="o">+</span> <span class="n">j_grid</span>
         <span class="k">return</span> <span class="n">selected_idx</span></div>
@@ -1229,14 +1229,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="LinearRankSelection">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.LinearRankSelection.html#saealib.LinearRankSelection">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">LinearRankSelection</span><span class="p">(</span><span class="n">ParentSelection</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Parent selection using linear rank-based probabilities.</span>
 
 <span class="sd">    Selection probability is proportional to rank: the best individual has</span>
 <span class="sd">    the highest probability and the worst has the lowest. This avoids</span>
 <span class="sd">    numerical issues with raw fitness values (negative values, scale</span>
 <span class="sd">    sensitivity) while preserving a fitness-proportionate behaviour.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="LinearRankSelection.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.LinearRankSelection.html#saealib.LinearRankSelection.__init__">[docs]</a>
@@ -1247,19 +1247,19 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="LinearRankSelection.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.LinearRankSelection.html#saealib.LinearRankSelection.contract">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the linear-rank-selection contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the linear-rank-selection contract."""</span>
         <span class="n">base</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">&quot;parent_selection&quot;</span><span class="p">]</span>
+        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">"parent_selection"</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
             <span class="n">base</span><span class="p">,</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;parent_selection&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
+                <span class="s2">"parent_selection"</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
                     <span class="n">role</span><span class="p">,</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">replace</span><span class="p">(</span>
                             <span class="n">role</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
                             <span class="n">required_services</span><span class="o">=</span><span class="p">(</span>
-                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;ComparisonService&quot;</span><span class="p">),</span>
+                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"ComparisonService"</span><span class="p">),</span>
                             <span class="p">),</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
@@ -1278,7 +1278,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_parents</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute linear rank selection.</span>
 
 <span class="sd">        Parameters</span>
@@ -1298,7 +1298,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Selected parent indices. shape = (n_pair, n_parents)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">n_pop</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="n">weights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_pop</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1314,28 +1314,28 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SurvivorSelection">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SurvivorSelection.html#saealib.SurvivorSelection">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SurvivorSelection</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for survivor selection operators.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Base class for survivor selection operators."""</span>
 
 <div class="viewcode-block" id="SurvivorSelection.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SurvivorSelection.html#saealib.SurvivorSelection.contract">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the survivor-selection contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the survivor-selection contract."""</span>
         <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;survivor_selection&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
+                <span class="s2">"survivor_selection"</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pool&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"pool"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;Population&quot;</span><span class="p">),</span>
+                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"Population"</span><span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
                     <span class="n">outputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;survivors&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"survivors"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">OUTPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;Ordering&quot;</span><span class="p">),</span>
+                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"Ordering"</span><span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
@@ -1353,7 +1353,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">pool</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">n_survivors</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Select survivors from the selection pool.</span>
 
 <span class="sd">        The pool is a merged Population (e.g., parents + offspring) constructed</span>
@@ -1373,7 +1373,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Indices of selected survivors in the pool.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">pass</span></div>
 </div>
 
@@ -1383,7 +1383,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TruncationSelection.html#saealib.TruncationSelection">[docs]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">TruncationSelection</span><span class="p">(</span><span class="n">SurvivorSelection</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Truncation selection operator.</span>
 
 <span class="sd">    Attributes</span>
@@ -1391,15 +1391,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    randomize_ties : bool</span>
 <span class="sd">        When True, individuals tied at the truncation boundary (equal under</span>
 <span class="sd">        ``comparator.compare_population``) are shuffled before truncating,</span>
-<span class="sd">        matching pymoo&#39;s ``randomized_argsort`` treatment of the splitting</span>
+<span class="sd">        matching pymoo's ``randomized_argsort`` treatment of the splitting</span>
 <span class="sd">        front. When False (default), ties keep the order returned by</span>
 <span class="sd">        ``comparator.rank_population`` (deterministic).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="TruncationSelection.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TruncationSelection.html#saealib.TruncationSelection.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">randomize_ties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize truncation selection operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1407,16 +1407,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        randomize_ties : bool, optional</span>
 <span class="sd">            Randomize the order of individuals tied at the truncation</span>
 <span class="sd">            boundary, by default False.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">randomize_ties</span> <span class="o">=</span> <span class="n">randomize_ties</span></div>
 
 
 <div class="viewcode-block" id="TruncationSelection.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TruncationSelection.html#saealib.TruncationSelection.contract">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the truncation-selection contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the truncation-selection contract."""</span>
         <span class="n">base</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">&quot;survivor_selection&quot;</span><span class="p">]</span>
+        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">"survivor_selection"</span><span class="p">]</span>
         <span class="n">state</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">StateContract</span><span class="p">(</span><span class="n">reads</span><span class="o">=</span><span class="p">(</span><span class="n">RUNTIME_RNG</span><span class="p">,),</span> <span class="n">writes</span><span class="o">=</span><span class="p">(</span><span class="n">RUNTIME_RNG</span><span class="p">,))</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">randomize_ties</span>
@@ -1426,13 +1426,13 @@ window.runMermaid = runMermaid;</script>
             <span class="n">base</span><span class="p">,</span>
             <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;survivor_selection&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
+                <span class="s2">"survivor_selection"</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
                     <span class="n">role</span><span class="p">,</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">replace</span><span class="p">(</span>
                             <span class="n">role</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
                             <span class="n">required_services</span><span class="o">=</span><span class="p">(</span>
-                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;ComparisonService&quot;</span><span class="p">),</span>
+                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"ComparisonService"</span><span class="p">),</span>
                             <span class="p">),</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
@@ -1449,7 +1449,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">pool</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">n_survivors</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Select survivors by truncating the sorted pool.</span>
 
 <span class="sd">        Parameters</span>
@@ -1465,7 +1465,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Indices of selected survivors in the pool.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">cmp</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">comparator</span>
         <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">cmp</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">randomize_ties</span> <span class="ow">or</span> <span class="n">n_survivors</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sorted_idx</span><span class="p">):</span>
@@ -1543,7 +1543,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

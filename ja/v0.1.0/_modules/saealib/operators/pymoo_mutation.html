@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.operators.pymoo_mutation のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Adapter exposing a constructed pymoo mutation operator as saealib&#39;s Mutation.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Adapter exposing a constructed pymoo mutation operator as saealib's Mutation."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -969,7 +969,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_PymooMutationLike</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Structural interface of a ``pymoo.core.mutation.Mutation`` instance.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Structural interface of a ``pymoo.core.mutation.Mutation`` instance."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_do</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -979,18 +979,18 @@ window.runMermaid = runMermaid;</script>
         <span class="n">random_state</span><span class="p">:</span> <span class="nb">object</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply the mutation to a batch of individuals, (n, dim) -&gt; (n, dim).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply the mutation to a batch of individuals, (n, dim) -&gt; (n, dim)."""</span>
         <span class="o">...</span>
 
 
 <div class="viewcode-block" id="PymooMutation">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PymooMutation.html#saealib.PymooMutation">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">PymooMutation</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Adapter wrapping a pymoo mutation operator as a saealib ``Mutation``.</span>
 
 <span class="sd">    Lets researchers who already have a pymoo ``Mutation`` (e.g. ``PM()``)</span>
-<span class="sd">    reuse it unchanged inside saealib&#39;s ``GA``.</span>
+<span class="sd">    reuse it unchanged inside saealib's ``GA``.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1003,21 +1003,21 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
-<span class="sd">    ``prob_var`` (pymoo&#39;s per-variable mutation probability) is deliberately</span>
+<span class="sd">    ``prob_var`` (pymoo's per-variable mutation probability) is deliberately</span>
 <span class="sd">    **not** mirrored from the wrapped operator: pymoo stores it as a</span>
-<span class="sd">    ``pymoo.core.variable.Real`` or ``None``, and the wrapped operator&#39;s</span>
+<span class="sd">    ``pymoo.core.variable.Real`` or ``None``, and the wrapped operator's</span>
 <span class="sd">    ``_do()`` resolves its own per-variable rate internally regardless of</span>
-<span class="sd">    what saealib&#39;s ``prob_var`` attribute says. ``self.prob_var`` stays</span>
+<span class="sd">    what saealib's ``prob_var`` attribute says. ``self.prob_var`` stays</span>
 <span class="sd">    ``None`` here so that any saealib code reading it (e.g. mixed-variable</span>
 <span class="sd">    routing in ``GA``) falls back to its own default rather than seeing a</span>
 <span class="sd">    foreign, potentially non-``float`` value.</span>
 
-<span class="sd">    ``mutate_batch()`` calls the wrapped operator&#39;s ``_do()`` at most once,</span>
-<span class="sd">    on the gated subset, and forwards ``rng`` via pymoo&#39;s ``random_state``</span>
+<span class="sd">    ``mutate_batch()`` calls the wrapped operator's ``_do()`` at most once,</span>
+<span class="sd">    on the gated subset, and forwards ``rng`` via pymoo's ``random_state``</span>
 <span class="sd">    parameter for reproducibility. The inherited ``mutate()`` derives a</span>
 <span class="sd">    single-row call from that batch implementation. A minimal cached pymoo</span>
 <span class="sd">    ``Problem`` shim is synthesized the same way.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="PymooMutation.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PymooMutation.html#saealib.PymooMutation.__init__">[ドキュメント]</a>
@@ -1031,7 +1031,7 @@ window.runMermaid = runMermaid;</script>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_pymoo_problem</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a cached pymoo ``Problem`` shim, rebuilt when dim/bounds change.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a cached pymoo ``Problem`` shim, rebuilt when dim/bounds change."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">pymoo.core.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span> <span class="k">as</span> <span class="n">PymooProblem</span>
 
         <span class="n">lb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mutate_range</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1051,14 +1051,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mutate_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute mutation on a batch of candidates via a single pymoo call.</span>
 
 <span class="sd">        Unlike ``Crossover.crossover_batch``, this method owns its own</span>
 <span class="sd">        ``prob`` gate: it draws one gate value per row (``rng.random(n) &lt;</span>
-<span class="sd">        self.prob``, mirroring ``mutate()``&#39;s per-call ``rng.random() &gt;=</span>
+<span class="sd">        self.prob``, mirroring ``mutate()``'s per-call ``rng.random() &gt;=</span>
 <span class="sd">        self.prob`` check) and only mutates the gated rows; ungated rows are</span>
-<span class="sd">        returned unchanged. The wrapped operator&#39;s ``_do()`` is called at</span>
+<span class="sd">        returned unchanged. The wrapped operator's ``_do()`` is called at</span>
 <span class="sd">        most once, on only the gated subset. If no row is gated</span>
 <span class="sd">        (``gate.sum() == 0``), ``_do()`` is not called at all, avoiding a</span>
 <span class="sd">        zero-length-batch call into the wrapped pymoo operator.</span>
@@ -1085,7 +1085,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        the same seeded ``rng``. Pymoo operators such as PM draw each random</span>
 <span class="sd">        phase across the whole gated batch, whereas single-row calls</span>
 <span class="sd">        interleave phases per row.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">candidates_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">gate</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">prob</span>
@@ -1148,7 +1148,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

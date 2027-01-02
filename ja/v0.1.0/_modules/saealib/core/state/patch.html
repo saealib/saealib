@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.core.state.patch のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Declarative updates to values held by a :class:`StateStore`.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Declarative updates to values held by a :class:`StateStore`."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -969,17 +969,17 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.state.keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">StateKey</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenomeBatch</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;PopulationRowUpdate&quot;</span><span class="p">,</span> <span class="s2">&quot;StatePatch&quot;</span><span class="p">,</span> <span class="s2">&quot;StateUpdate&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"PopulationRowUpdate"</span><span class="p">,</span> <span class="s2">"StatePatch"</span><span class="p">,</span> <span class="s2">"StateUpdate"</span><span class="p">]</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">StateUpdate</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for updates applied to an existing state value.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Base class for updates applied to an existing state value."""</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PopulationRowUpdate</span><span class="p">(</span><span class="n">StateUpdate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Update selected rows and columns of a ``Population`` atomically.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Update selected rows and columns of a ``Population`` atomically."""</span>
 
     <span class="n">indices</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">values</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span>
@@ -990,7 +990,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.StatePatch.html#saealib.core.StatePatch">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">StatePatch</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Describe replacement, in-place, and deletion operations on state.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Describe replacement, in-place, and deletion operations on state."""</span>
 
     <span class="n">writes</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">StateKey</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span>
     <span class="n">deletes</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">StateKey</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span></div>
@@ -1045,7 +1045,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

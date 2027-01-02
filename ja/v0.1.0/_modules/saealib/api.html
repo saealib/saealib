@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.api のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;High-level API: minimize / maximize functions.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""High-level API: minimize / maximize functions."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -988,12 +988,12 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Surrogate</span>
 
 
-<span class="c1"># Sentinel distinguishing &quot;argument omitted&quot; (defer to Optimizer&#39;s own</span>
+<span class="c1"># Sentinel distinguishing "argument omitted" (defer to Optimizer's own</span>
 <span class="c1"># default resolution) from an explicit ``None`` passed by the caller (which</span>
 <span class="c1"># keeps its pre-existing meaning, e.g. surrogate=None raises ValidationError).</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_UnsetType</span><span class="p">:</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">&quot;UNSET&quot;</span>
+        <span class="k">return</span> <span class="s2">"UNSET"</span>
 
 
 <span class="n">_UNSET</span> <span class="o">=</span> <span class="n">_UnsetType</span><span class="p">()</span>
@@ -1004,9 +1004,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1"># ---------------------------------------------------------------------------</span>
 
 <span class="n">_STRATEGY_TYPE_NAMES</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;ib&quot;</span><span class="p">:</span> <span class="s2">&quot;IndividualBasedStrategy&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;gb&quot;</span><span class="p">:</span> <span class="s2">&quot;GenerationBasedStrategy&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ps&quot;</span><span class="p">:</span> <span class="s2">&quot;PreSelectionStrategy&quot;</span><span class="p">,</span>
+    <span class="s2">"ib"</span><span class="p">:</span> <span class="s2">"IndividualBasedStrategy"</span><span class="p">,</span>
+    <span class="s2">"gb"</span><span class="p">:</span> <span class="s2">"GenerationBasedStrategy"</span><span class="p">,</span>
+    <span class="s2">"ps"</span><span class="p">:</span> <span class="s2">"PreSelectionStrategy"</span><span class="p">,</span>
 <span class="p">}</span>
 
 
@@ -1015,17 +1015,17 @@ window.runMermaid = runMermaid;</script>
     <span class="n">n_obj</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">default</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert direction argument to a ±1 float array.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Convert direction argument to a ±1 float array."""</span>
     <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n_obj</span><span class="p">,</span> <span class="n">default</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">direction</span>
-    <span class="n">_map</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;minimize&quot;</span><span class="p">:</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="s2">&quot;maximize&quot;</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">}</span>
+    <span class="n">_map</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"minimize"</span><span class="p">:</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="s2">"maximize"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">}</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">_map</span><span class="p">[</span><span class="n">d</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">direction</span><span class="p">])</span>
     <span class="k">except</span> <span class="ne">KeyError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Unknown direction </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">. Use &#39;minimize&#39; or &#39;maximize&#39;.&quot;</span>
+            <span class="sa">f</span><span class="s2">"Unknown direction </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">. Use 'minimize' or 'maximize'."</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
 
 
@@ -1038,16 +1038,16 @@ window.runMermaid = runMermaid;</script>
     <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">default_direction</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Problem</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a Problem, building one from a callable if needed.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a Problem, building one from a callable if needed."""</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">Problem</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;direction cannot be passed when func is a Problem; configure the &quot;</span>
-                <span class="s2">&quot;Problem&#39;s own direction.&quot;</span>
+                <span class="s2">"direction cannot be passed when func is a Problem; configure the "</span>
+                <span class="s2">"Problem's own direction."</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">func</span>
     <span class="k">if</span> <span class="n">dim</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">lb</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ub</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;dim, lb, and ub are required when func is a callable.&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"dim, lb, and ub are required when func is a callable."</span><span class="p">)</span>
     <span class="n">direction_arr</span> <span class="o">=</span> <span class="n">_resolve_direction</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">default_direction</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">Problem</span><span class="p">(</span>
         <span class="n">func</span><span class="o">=</span><span class="n">func</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">dim</span><span class="p">,</span> <span class="n">n_obj</span><span class="o">=</span><span class="n">n_obj</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">direction_arr</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="n">ub</span>
@@ -1061,13 +1061,13 @@ window.runMermaid = runMermaid;</script>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">_inject_params</span><span class="p">,</span> <span class="n">build</span><span class="p">,</span> <span class="n">get</span>
 
         <span class="n">name</span> <span class="o">=</span> <span class="n">algorithm</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;GA&quot;</span><span class="p">,</span> <span class="s2">&quot;PSO&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"GA"</span><span class="p">,</span> <span class="s2">"PSO"</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Unknown algorithm: </span><span class="si">{</span><span class="n">algorithm</span><span class="si">!r}</span><span class="s2">. &quot;</span>
-                <span class="s2">&quot;Use &#39;GA&#39;, &#39;PSO&#39;, or an Algorithm instance.&quot;</span>
+                <span class="sa">f</span><span class="s2">"Unknown algorithm: </span><span class="si">{</span><span class="n">algorithm</span><span class="si">!r}</span><span class="s2">. "</span>
+                <span class="s2">"Use 'GA', 'PSO', or an Algorithm instance."</span>
             <span class="p">)</span>
-        <span class="n">spec</span> <span class="o">=</span> <span class="n">preset</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;algorithm&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
+        <span class="n">spec</span> <span class="o">=</span> <span class="n">preset</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"algorithm"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">build</span><span class="p">(</span>
                 <span class="n">_inject_params</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
             <span class="p">)</span>
@@ -1082,8 +1082,8 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">SurrogateManager</span><span class="p">,</span> <span class="n">AcquisitionFunction</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
     <span class="k">if</span> <span class="n">surrogate</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;surrogate=None is not supported. &quot;</span>
-            <span class="s2">&quot;Use &#39;rbf&#39; or a Surrogate/SurrogateManager instance.&quot;</span>
+            <span class="s2">"surrogate=None is not supported. "</span>
+            <span class="s2">"Use 'rbf' or a Surrogate/SurrogateManager instance."</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">SurrogateManager</span><span class="p">):</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">build</span>
@@ -1093,16 +1093,16 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">surrogate</span><span class="p">,</span> <span class="n">acquisition</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">&quot;rbf&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"rbf"</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">Optimizer</span><span class="o">.</span><span class="n">_build_components_from_spec_static</span><span class="p">(</span>
-                <span class="n">preset</span><span class="p">[</span><span class="s2">&quot;surrogate_manager&quot;</span><span class="p">],</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">direction</span>
+                <span class="n">preset</span><span class="p">[</span><span class="s2">"surrogate_manager"</span><span class="p">],</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">direction</span>
             <span class="p">)</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Unknown surrogate: </span><span class="si">{</span><span class="n">surrogate</span><span class="si">!r}</span><span class="s2">. &quot;</span>
-            <span class="s2">&quot;Use &#39;rbf&#39; or a Surrogate/SurrogateManager instance.&quot;</span>
+            <span class="sa">f</span><span class="s2">"Unknown surrogate: </span><span class="si">{</span><span class="n">surrogate</span><span class="si">!r}</span><span class="s2">. "</span>
+            <span class="s2">"Use 'rbf' or a Surrogate/SurrogateManager instance."</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">Optimizer</span><span class="o">.</span><span class="n">_build_components_from_spec_static</span><span class="p">(</span>
-        <span class="n">preset</span><span class="p">[</span><span class="s2">&quot;surrogate_manager&quot;</span><span class="p">],</span>
+        <span class="n">preset</span><span class="p">[</span><span class="s2">"surrogate_manager"</span><span class="p">],</span>
         <span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span>
         <span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
         <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate</span><span class="p">,</span>
@@ -1121,19 +1121,19 @@ window.runMermaid = runMermaid;</script>
     <span class="n">type_name</span> <span class="o">=</span> <span class="n">_STRATEGY_TYPE_NAMES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">type_name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Unknown strategy: </span><span class="si">{</span><span class="n">strategy</span><span class="si">!r}</span><span class="s2">. &quot;</span>
-            <span class="s2">&quot;Use &#39;ib&#39;, &#39;gb&#39;, &#39;ps&#39;, or an OptimizationStrategy instance.&quot;</span>
+            <span class="sa">f</span><span class="s2">"Unknown strategy: </span><span class="si">{</span><span class="n">strategy</span><span class="si">!r}</span><span class="s2">. "</span>
+            <span class="s2">"Use 'ib', 'gb', 'ps', or an OptimizationStrategy instance."</span>
         <span class="p">)</span>
-    <span class="n">spec</span> <span class="o">=</span> <span class="n">preset</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">type_name</span><span class="p">:</span>
+    <span class="n">spec</span> <span class="o">=</span> <span class="n">preset</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"strategy"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="n">type_name</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">_inject_params</span><span class="p">,</span> <span class="n">build</span>
 
         <span class="k">return</span> <span class="n">build</span><span class="p">(</span><span class="n">_inject_params</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">))</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;ib&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"ib"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">IndividualBasedStrategy</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;gb&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"gb"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">GenerationBasedStrategy</span><span class="p">(</span><span class="n">gen_ctrl</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;ps&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"ps"</span><span class="p">:</span>
         <span class="n">n_select</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">pop_size</span> <span class="o">//</span> <span class="mi">10</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">PreSelectionStrategy</span><span class="p">(</span><span class="n">n_candidates</span><span class="o">=</span><span class="n">pop_size</span><span class="p">,</span> <span class="n">n_select</span><span class="o">=</span><span class="n">n_select</span><span class="p">)</span>
 
@@ -1163,7 +1163,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">algorithm_name</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
     <span class="n">defaults</span> <span class="o">=</span> <span class="n">load_defaults</span><span class="p">()</span>
     <span class="n">preset_name</span> <span class="o">=</span> <span class="n">select_preset_name</span><span class="p">(</span><span class="n">defaults</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">algorithm_name</span><span class="p">)</span>
-    <span class="n">bundled_preset</span> <span class="o">=</span> <span class="n">defaults</span><span class="p">[</span><span class="s2">&quot;presets&quot;</span><span class="p">][</span><span class="n">preset_name</span><span class="p">]</span>
+    <span class="n">bundled_preset</span> <span class="o">=</span> <span class="n">defaults</span><span class="p">[</span><span class="s2">"presets"</span><span class="p">][</span><span class="n">preset_name</span><span class="p">]</span>
 
     <span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">pop_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1181,8 +1181,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">preset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">opt</span><span class="o">.</span><span class="n">set_preset</span><span class="p">(</span><span class="n">preset</span><span class="p">)</span>
 
-    <span class="c1"># Arguments left at _UNSET are not passed to set_*(); Optimizer.run()&#39;s</span>
-    <span class="c1"># _resolve_defaults() then fills them from the library&#39;s bundled preset.</span>
+    <span class="c1"># Arguments left at _UNSET are not passed to set_*(); Optimizer.run()'s</span>
+    <span class="c1"># _resolve_defaults() then fills them from the library's bundled preset.</span>
     <span class="k">if</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_UNSET</span><span class="p">:</span>
         <span class="c1"># An explicit None resolves to None here, same as never calling</span>
         <span class="c1"># set_algorithm(); Optimizer._resolve_defaults() then fills it in.</span>
@@ -1233,7 +1233,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">history_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run surrogate-assisted minimization.</span>
+<span class="w">    </span><span class="sd">"""Run surrogate-assisted minimization.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1243,8 +1243,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``n_obj`` are ignored; its own ``direction`` is respected, and passing</span>
 <span class="sd">        ``direction`` is invalid).</span>
 <span class="sd">    algorithm : str, Algorithm, or None</span>
-<span class="sd">        ``&#39;GA&#39;``, ``&#39;PSO&#39;``, or an :class:`Algorithm` instance. If omitted,</span>
-<span class="sd">        the library&#39;s bundled default preset resolves it (currently GA with</span>
+<span class="sd">        ``'GA'``, ``'PSO'``, or an :class:`Algorithm` instance. If omitted,</span>
+<span class="sd">        the library's bundled default preset resolves it (currently GA with</span>
 <span class="sd">        BLX-alpha crossover and uniform mutation).</span>
 <span class="sd">    dim : int, optional</span>
 <span class="sd">        Number of design variables. Required when *func* is a callable.</span>
@@ -1255,17 +1255,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    n_obj : int</span>
 <span class="sd">        Number of objectives. Ignored when *func* is a :class:`Problem`. Default: 1.</span>
 <span class="sd">    direction : np.ndarray, list[str], or None</span>
-<span class="sd">        Optimization direction per objective. Each element is ``-1``/``&quot;minimize&quot;``</span>
-<span class="sd">        (minimize) or ``+1``/``&quot;maximize&quot;`` (maximize). Default: all minimize for</span>
+<span class="sd">        Optimization direction per objective. Each element is ``-1``/``"minimize"``</span>
+<span class="sd">        (minimize) or ``+1``/``"maximize"`` (maximize). Default: all minimize for</span>
 <span class="sd">        callable objectives. A :class:`Problem` uses its own direction.</span>
 <span class="sd">    surrogate : str, Surrogate, SurrogateManager, or None</span>
-<span class="sd">        ``&#39;rbf&#39;``, a :class:`Surrogate`, or a :class:`SurrogateManager`. If</span>
-<span class="sd">        omitted, the library&#39;s bundled default preset resolves it (currently</span>
+<span class="sd">        ``'rbf'``, a :class:`Surrogate`, or a :class:`SurrogateManager`. If</span>
+<span class="sd">        omitted, the library's bundled default preset resolves it (currently</span>
 <span class="sd">        an RBF surrogate with mean-prediction acquisition). Passing ``None``</span>
 <span class="sd">        explicitly is not supported and raises :class:`ValidationError`.</span>
 <span class="sd">    strategy : str, OptimizationStrategy, or None</span>
-<span class="sd">        ``&#39;ib&#39;``, ``&#39;gb&#39;``, ``&#39;ps&#39;``, or an :class:`OptimizationStrategy`. If</span>
-<span class="sd">        omitted, the library&#39;s bundled default preset resolves it (currently</span>
+<span class="sd">        ``'ib'``, ``'gb'``, ``'ps'``, or an :class:`OptimizationStrategy`. If</span>
+<span class="sd">        omitted, the library's bundled default preset resolves it (currently</span>
 <span class="sd">        individual-based).</span>
 <span class="sd">    preset : str, Path, dict, or None, optional</span>
 <span class="sd">        A preset (YAML file path or dict) providing default component</span>
@@ -1281,7 +1281,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Random seed for :class:`LHSInitializer`.</span>
 <span class="sd">    history_channels : sequence of str or None</span>
 <span class="sd">        Execution history channels to record. ``None`` keeps the default</span>
-<span class="sd">        summary history. Include ``&quot;evaluation&quot;`` to record every true</span>
+<span class="sd">        summary history. Include ``"evaluation"`` to record every true</span>
 <span class="sd">        evaluation result.</span>
 <span class="sd">    verbose : bool</span>
 <span class="sd">        If ``False``, suppress per-generation log output. Default: ``True``.</span>
@@ -1297,7 +1297,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; result = minimize(lambda x: np.sum(x**2), dim=5, lb=[-5]*5, ub=[5]*5,</span>
 <span class="sd">    ...                   max_fe=500, seed=0, verbose=False)</span>
 <span class="sd">    &gt;&gt;&gt; result.x, result.f</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">problem</span> <span class="o">=</span> <span class="n">_ensure_problem</span><span class="p">(</span>
         <span class="n">func</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">default_direction</span><span class="o">=-</span><span class="mf">1.0</span>
     <span class="p">)</span>
@@ -1336,7 +1336,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">history_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run surrogate-assisted maximization.</span>
+<span class="w">    </span><span class="sd">"""Run surrogate-assisted maximization.</span>
 
 <span class="sd">    Identical to :func:`minimize` except that all objectives are maximized</span>
 <span class="sd">    (``direction = +1``) for callable objectives. When a :class:`Problem` is</span>
@@ -1350,8 +1350,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``n_obj`` are ignored; its own ``direction`` is respected, and passing</span>
 <span class="sd">        ``direction`` is invalid).</span>
 <span class="sd">    algorithm : str, Algorithm, or None</span>
-<span class="sd">        ``&#39;GA&#39;``, ``&#39;PSO&#39;``, or an :class:`Algorithm` instance. If omitted,</span>
-<span class="sd">        the library&#39;s bundled default preset resolves it (currently GA with</span>
+<span class="sd">        ``'GA'``, ``'PSO'``, or an :class:`Algorithm` instance. If omitted,</span>
+<span class="sd">        the library's bundled default preset resolves it (currently GA with</span>
 <span class="sd">        BLX-alpha crossover and uniform mutation).</span>
 <span class="sd">    dim : int, optional</span>
 <span class="sd">        Number of design variables. Required when *func* is a callable.</span>
@@ -1362,17 +1362,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    n_obj : int</span>
 <span class="sd">        Number of objectives. Ignored when *func* is a :class:`Problem`. Default: 1.</span>
 <span class="sd">    direction : np.ndarray, list[str], or None</span>
-<span class="sd">        Optimization direction per objective. Each element is ``-1``/``&quot;minimize&quot;``</span>
-<span class="sd">        (minimize) or ``+1``/``&quot;maximize&quot;`` (maximize). Default: all maximize for</span>
+<span class="sd">        Optimization direction per objective. Each element is ``-1``/``"minimize"``</span>
+<span class="sd">        (minimize) or ``+1``/``"maximize"`` (maximize). Default: all maximize for</span>
 <span class="sd">        callable objectives. A :class:`Problem` uses its own direction.</span>
 <span class="sd">    surrogate : str, Surrogate, SurrogateManager, or None</span>
-<span class="sd">        ``&#39;rbf&#39;``, a :class:`Surrogate`, or a :class:`SurrogateManager`. If</span>
-<span class="sd">        omitted, the library&#39;s bundled default preset resolves it (currently</span>
+<span class="sd">        ``'rbf'``, a :class:`Surrogate`, or a :class:`SurrogateManager`. If</span>
+<span class="sd">        omitted, the library's bundled default preset resolves it (currently</span>
 <span class="sd">        an RBF surrogate with mean-prediction acquisition). Passing ``None``</span>
 <span class="sd">        explicitly is not supported and raises :class:`ValidationError`.</span>
 <span class="sd">    strategy : str, OptimizationStrategy, or None</span>
-<span class="sd">        ``&#39;ib&#39;``, ``&#39;gb&#39;``, ``&#39;ps&#39;``, or an :class:`OptimizationStrategy`. If</span>
-<span class="sd">        omitted, the library&#39;s bundled default preset resolves it (currently</span>
+<span class="sd">        ``'ib'``, ``'gb'``, ``'ps'``, or an :class:`OptimizationStrategy`. If</span>
+<span class="sd">        omitted, the library's bundled default preset resolves it (currently</span>
 <span class="sd">        individual-based).</span>
 <span class="sd">    preset : str, Path, dict, or None, optional</span>
 <span class="sd">        A preset (YAML file path or dict) providing default component</span>
@@ -1388,7 +1388,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Random seed for :class:`LHSInitializer`.</span>
 <span class="sd">    history_channels : sequence of str or None</span>
 <span class="sd">        Execution history channels to record. ``None`` keeps the default</span>
-<span class="sd">        summary history. Include ``&quot;evaluation&quot;`` to record every true</span>
+<span class="sd">        summary history. Include ``"evaluation"`` to record every true</span>
 <span class="sd">        evaluation result.</span>
 <span class="sd">    verbose : bool</span>
 <span class="sd">        If ``False``, suppress per-generation log output. Default: ``True``.</span>
@@ -1404,7 +1404,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; result = maximize(lambda x: -np.sum(x**2) + 10, dim=5, lb=[-5]*5, ub=[5]*5,</span>
 <span class="sd">    ...                   max_fe=500, seed=0, verbose=False)</span>
 <span class="sd">    &gt;&gt;&gt; result.x, result.f</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">problem</span> <span class="o">=</span> <span class="n">_ensure_problem</span><span class="p">(</span>
         <span class="n">func</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">default_direction</span><span class="o">=+</span><span class="mf">1.0</span>
     <span class="p">)</span>
@@ -1471,7 +1471,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

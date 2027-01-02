@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -981,59 +981,59 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;CARDINALITIES&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;MANY&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ONE&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;OPTIONAL&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;SERVICE_VOCABULARY&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Cardinality&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;PortCompatibility&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;PortContract&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;PortDirection&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;PortSpec&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ServiceDescriptor&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ServiceProvider&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ServiceRequirement&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;cardinality_satisfies&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;check_port_compatibility&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;validate_port_contract_directions&quot;</span><span class="p">,</span>
+    <span class="s2">"CARDINALITIES"</span><span class="p">,</span>
+    <span class="s2">"MANY"</span><span class="p">,</span>
+    <span class="s2">"ONE"</span><span class="p">,</span>
+    <span class="s2">"OPTIONAL"</span><span class="p">,</span>
+    <span class="s2">"SERVICE_VOCABULARY"</span><span class="p">,</span>
+    <span class="s2">"Cardinality"</span><span class="p">,</span>
+    <span class="s2">"PortCompatibility"</span><span class="p">,</span>
+    <span class="s2">"PortContract"</span><span class="p">,</span>
+    <span class="s2">"PortDirection"</span><span class="p">,</span>
+    <span class="s2">"PortSpec"</span><span class="p">,</span>
+    <span class="s2">"ServiceDescriptor"</span><span class="p">,</span>
+    <span class="s2">"ServiceProvider"</span><span class="p">,</span>
+    <span class="s2">"ServiceRequirement"</span><span class="p">,</span>
+    <span class="s2">"cardinality_satisfies"</span><span class="p">,</span>
+    <span class="s2">"check_port_compatibility"</span><span class="p">,</span>
+    <span class="s2">"validate_port_contract_directions"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="n">Cardinality</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="nb">str</span>
-<span class="n">ONE</span><span class="p">:</span> <span class="n">Cardinality</span> <span class="o">=</span> <span class="s2">&quot;ONE&quot;</span>
-<span class="n">MANY</span><span class="p">:</span> <span class="n">Cardinality</span> <span class="o">=</span> <span class="s2">&quot;MANY&quot;</span>
-<span class="n">OPTIONAL</span><span class="p">:</span> <span class="n">Cardinality</span> <span class="o">=</span> <span class="s2">&quot;OPTIONAL&quot;</span>
+<span class="n">ONE</span><span class="p">:</span> <span class="n">Cardinality</span> <span class="o">=</span> <span class="s2">"ONE"</span>
+<span class="n">MANY</span><span class="p">:</span> <span class="n">Cardinality</span> <span class="o">=</span> <span class="s2">"MANY"</span>
+<span class="n">OPTIONAL</span><span class="p">:</span> <span class="n">Cardinality</span> <span class="o">=</span> <span class="s2">"OPTIONAL"</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">PortDirection</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The direction in which a port carries data.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""The direction in which a port carries data."""</span>
 
-    <span class="n">INPUT</span> <span class="o">=</span> <span class="s2">&quot;input&quot;</span>
-    <span class="n">OUTPUT</span> <span class="o">=</span> <span class="s2">&quot;output&quot;</span>
+    <span class="n">INPUT</span> <span class="o">=</span> <span class="s2">"input"</span>
+    <span class="n">OUTPUT</span> <span class="o">=</span> <span class="s2">"output"</span>
 
 
-<span class="n">ServiceProvider</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;space&quot;</span><span class="p">,</span> <span class="s2">&quot;problem&quot;</span><span class="p">]</span>
+<span class="n">ServiceProvider</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"space"</span><span class="p">,</span> <span class="s2">"problem"</span><span class="p">]</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ServiceDescriptor</span><span class="p">(</span><span class="n">VocabularyDescriptor</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Metadata for a named service and the object that provides it.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Metadata for a named service and the object that provides it."""</span>
 
     <span class="n">provider</span><span class="p">:</span> <span class="n">ServiceProvider</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__post_init__</span><span class="p">()</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">provider</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;space&quot;</span><span class="p">,</span> <span class="s2">&quot;problem&quot;</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">provider</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"space"</span><span class="p">,</span> <span class="s2">"problem"</span><span class="p">}:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;Service providers must be either &#39;space&#39; or &#39;problem&#39;&quot;</span>
+                <span class="s2">"Service providers must be either 'space' or 'problem'"</span>
             <span class="p">)</span>
 
 
 <span class="n">CARDINALITIES</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">VocabularyDescriptor</span><span class="p">]</span> <span class="o">=</span> <span class="n">Vocabulary</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_description</span> <span class="ow">in</span> <span class="p">(</span>
-    <span class="p">(</span><span class="n">ONE</span><span class="p">,</span> <span class="s2">&quot;Exactly one item per activation.&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="n">MANY</span><span class="p">,</span> <span class="s2">&quot;A finite batch known in full at activation.&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="n">OPTIONAL</span><span class="p">,</span> <span class="s2">&quot;Zero or one item.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="n">ONE</span><span class="p">,</span> <span class="s2">"Exactly one item per activation."</span><span class="p">),</span>
+    <span class="p">(</span><span class="n">MANY</span><span class="p">,</span> <span class="s2">"A finite batch known in full at activation."</span><span class="p">),</span>
+    <span class="p">(</span><span class="n">OPTIONAL</span><span class="p">,</span> <span class="s2">"Zero or one item."</span><span class="p">),</span>
 <span class="p">):</span>
     <span class="n">CARDINALITIES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
         <span class="n">_name</span><span class="p">,</span>
@@ -1044,41 +1044,41 @@ window.runMermaid = runMermaid;</script>
 <span class="n">SERVICE_VOCABULARY</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">ServiceDescriptor</span><span class="p">]</span> <span class="o">=</span> <span class="n">Vocabulary</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_description</span> <span class="ow">in</span> <span class="p">(</span>
     <span class="p">(</span>
-        <span class="s2">&quot;SamplingService&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;draw genomes (initialization, restart, random immigrants)&quot;</span><span class="p">,</span>
+        <span class="s2">"SamplingService"</span><span class="p">,</span>
+        <span class="s2">"draw genomes (initialization, restart, random immigrants)"</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;ValidationService&quot;</span><span class="p">,</span> <span class="s2">&quot;is this genome well-formed for this space&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;CloneService&quot;</span><span class="p">,</span> <span class="s2">&quot;produce an independent copy&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"ValidationService"</span><span class="p">,</span> <span class="s2">"is this genome well-formed for this space"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"CloneService"</span><span class="p">,</span> <span class="s2">"produce an independent copy"</span><span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;FingerprintService&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;an exact, canonical, hashable identity for a genome&quot;</span><span class="p">,</span>
+        <span class="s2">"FingerprintService"</span><span class="p">,</span>
+        <span class="s2">"an exact, canonical, hashable identity for a genome"</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;EquivalenceService&quot;</span><span class="p">,</span> <span class="s2">&quot;configurable approximate duplicate matching&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;GenomeCodec&quot;</span><span class="p">,</span> <span class="s2">&quot;genome ↔ persistable primitives&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"EquivalenceService"</span><span class="p">,</span> <span class="s2">"configurable approximate duplicate matching"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"GenomeCodec"</span><span class="p">,</span> <span class="s2">"genome ↔ persistable primitives"</span><span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;DenseNumericView&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;zero-copy dense numeric access, where it exists&quot;</span><span class="p">,</span>
+        <span class="s2">"DenseNumericView"</span><span class="p">,</span>
+        <span class="s2">"zero-copy dense numeric access, where it exists"</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;FeatureEncoder&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;explicit genome-to-feature conversion for surrogate consumers&quot;</span><span class="p">,</span>
+        <span class="s2">"FeatureEncoder"</span><span class="p">,</span>
+        <span class="s2">"explicit genome-to-feature conversion for surrogate consumers"</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">,</span> <span class="s2">&quot;per-variable bounds, where they exist&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;DistanceService&quot;</span><span class="p">,</span> <span class="s2">&quot;distance between genomes&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;ComparisonService&quot;</span><span class="p">,</span> <span class="s2">&quot;order candidates by their objective values&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"BoundsService"</span><span class="p">,</span> <span class="s2">"per-variable bounds, where they exist"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"DistanceService"</span><span class="p">,</span> <span class="s2">"distance between genomes"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"ComparisonService"</span><span class="p">,</span> <span class="s2">"order candidates by their objective values"</span><span class="p">),</span>
 <span class="p">):</span>
     <span class="n">SERVICE_VOCABULARY</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
         <span class="n">_name</span><span class="p">,</span>
         <span class="n">ServiceDescriptor</span><span class="p">(</span>
             <span class="n">name</span><span class="o">=</span><span class="n">_name</span><span class="p">,</span>
             <span class="n">description</span><span class="o">=</span><span class="n">_description</span><span class="p">,</span>
-            <span class="n">provider</span><span class="o">=</span><span class="s2">&quot;problem&quot;</span> <span class="k">if</span> <span class="n">_name</span> <span class="o">==</span> <span class="s2">&quot;ComparisonService&quot;</span> <span class="k">else</span> <span class="s2">&quot;space&quot;</span><span class="p">,</span>
+            <span class="n">provider</span><span class="o">=</span><span class="s2">"problem"</span> <span class="k">if</span> <span class="n">_name</span> <span class="o">==</span> <span class="s2">"ComparisonService"</span> <span class="k">else</span> <span class="s2">"space"</span><span class="p">,</span>
         <span class="p">),</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">cardinality_satisfies</span><span class="p">(</span><span class="n">provided</span><span class="p">:</span> <span class="n">Cardinality</span><span class="p">,</span> <span class="n">required</span><span class="p">:</span> <span class="n">Cardinality</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether a produced cardinality satisfies a consumer.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether a produced cardinality satisfies a consumer."""</span>
     <span class="k">if</span> <span class="n">provided</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">CARDINALITIES</span> <span class="ow">or</span> <span class="n">required</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">CARDINALITIES</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="k">if</span> <span class="n">provided</span> <span class="o">==</span> <span class="n">required</span><span class="p">:</span>
@@ -1088,7 +1088,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ServiceRequirement</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A named service required by one port.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A named service required by one port."""</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
 
@@ -1100,18 +1100,18 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.PortSpec.html#saealib.core.PortSpec">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PortSpec</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A named, directional data contract.</span>
+<span class="w">    </span><span class="sd">"""A named, directional data contract.</span>
 
 <span class="sd">    ``cardinality`` and ``optional`` are independent axes despite the shared</span>
 <span class="sd">    vocabulary. ``cardinality`` describes how many items arrive per</span>
 <span class="sd">    activation once the port is connected (membership in ``CARDINALITIES``,</span>
-<span class="sd">    including ``&quot;OPTIONAL&quot;``, is checked by the compiler&#39;s contract</span>
+<span class="sd">    including ``"OPTIONAL"``, is checked by the compiler's contract</span>
 <span class="sd">    diagnostics, not here). ``optional`` describes whether the port may have</span>
 <span class="sd">    no upstream producer at all (checked by the dataflow compilation rule).</span>
 <span class="sd">    Any combination of the two is valid, e.g. a port with</span>
 <span class="sd">    ``cardinality=ONE, optional=True`` requires exactly one item whenever it</span>
 <span class="sd">    is connected, but the connection itself is not required.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">direction</span><span class="p">:</span> <span class="n">PortDirection</span>
@@ -1123,20 +1123,20 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">validate_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">PortDirection</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Port direction must be a PortDirection&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Port direction must be a PortDirection"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">DataSpec</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Port data must be a DataSpec&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Port data must be a DataSpec"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cardinality</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">cardinality</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Port cardinality must be a non-empty name&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Port cardinality must be a non-empty name"</span><span class="p">)</span>
         <span class="n">validate_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cardinality</span><span class="p">)</span>
         <span class="n">required_services</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">required_services</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
             <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">service</span><span class="p">,</span> <span class="n">ServiceRequirement</span><span class="p">)</span> <span class="k">for</span> <span class="n">service</span> <span class="ow">in</span> <span class="n">required_services</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;Port required_services must contain ServiceRequirement values&quot;</span>
+                <span class="s2">"Port required_services must contain ServiceRequirement values"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;required_services&quot;</span><span class="p">,</span> <span class="n">required_services</span><span class="p">)</span></div>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"required_services"</span><span class="p">,</span> <span class="n">required_services</span><span class="p">)</span></div>
 
 
 
@@ -1144,7 +1144,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../../api/_autosummary/saealib.core.PortContract.html#saealib.core.PortContract">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PortContract</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Input and output ports for one component role.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Input and output ports for one component role."""</span>
 
     <span class="n">inputs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">PortSpec</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">outputs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">PortSpec</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
@@ -1154,17 +1154,17 @@ window.runMermaid = runMermaid;</script>
         <span class="n">outputs</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">outputs</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">ports</span> <span class="ow">in</span> <span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="n">outputs</span><span class="p">):</span>
             <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">port</span><span class="p">,</span> <span class="n">PortSpec</span><span class="p">)</span> <span class="k">for</span> <span class="n">port</span> <span class="ow">in</span> <span class="n">ports</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Port tuples must contain PortSpec values&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Port tuples must contain PortSpec values"</span><span class="p">)</span>
             <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">port</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">port</span> <span class="ow">in</span> <span class="n">ports</span><span class="p">]</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">)):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Port names must be unique per direction&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;inputs&quot;</span><span class="p">,</span> <span class="n">inputs</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;outputs&quot;</span><span class="p">,</span> <span class="n">outputs</span><span class="p">)</span></div>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Port names must be unique per direction"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"inputs"</span><span class="p">,</span> <span class="n">inputs</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"outputs"</span><span class="p">,</span> <span class="n">outputs</span><span class="p">)</span></div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">validate_port_contract_directions</span><span class="p">(</span><span class="n">contract</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Validate both direction-specific tuples in a port contract.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Validate both direction-specific tuples in a port contract."""</span>
     <span class="k">for</span> <span class="n">ports</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="p">(</span>
         <span class="p">(</span><span class="n">contract</span><span class="o">.</span><span class="n">inputs</span><span class="p">,</span> <span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">),</span>
         <span class="p">(</span><span class="n">contract</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span> <span class="n">PortDirection</span><span class="o">.</span><span class="n">OUTPUT</span><span class="p">),</span>
@@ -1172,13 +1172,13 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">port</span> <span class="ow">in</span> <span class="n">ports</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">port</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">expected</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;Port </span><span class="si">{</span><span class="n">port</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not an </span><span class="si">{</span><span class="n">expected</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2"> port&quot;</span>
+                    <span class="sa">f</span><span class="s2">"Port </span><span class="si">{</span><span class="n">port</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not an </span><span class="si">{</span><span class="n">expected</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2"> port"</span>
                 <span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PortCompatibility</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Result of the port checks implemented in this contract layer.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Result of the port checks implemented in this contract layer."""</span>
 
     <span class="n">kind_ok</span><span class="p">:</span> <span class="nb">bool</span>
     <span class="n">cardinality_ok</span><span class="p">:</span> <span class="nb">bool</span>
@@ -1190,12 +1190,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">schema_ok</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether schema bindings unified without unknown variables.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether schema bindings unified without unknown variables."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">unified</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">compatible</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether every performed compatibility check passed.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether every performed compatibility check passed."""</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">kind_ok</span>
             <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">cardinality_ok</span>
@@ -1211,7 +1211,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">data_registry</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">DataSpecKind</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">substitution</span><span class="p">:</span> <span class="n">Substitution</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PortCompatibility</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Check port kinds, schema bindings, and cardinalities.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Check port kinds, schema bindings, and cardinalities."""</span>
     <span class="n">registry</span> <span class="o">=</span> <span class="n">DATA_SPEC_KINDS</span> <span class="k">if</span> <span class="n">data_registry</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">data_registry</span>
     <span class="n">kind_names</span> <span class="o">=</span> <span class="p">(</span><span class="n">producer</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="n">consumer</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">kind</span><span class="p">)</span>
     <span class="n">unknown_kinds</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
@@ -1246,7 +1246,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span>
         <span class="n">unknown_kinds</span><span class="o">=</span><span class="n">unknown_kinds</span><span class="p">,</span>
         <span class="n">unknown_cardinalities</span><span class="o">=</span><span class="n">unknown_cardinalities</span><span class="p">,</span>
-        <span class="n">unchecked</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;services&quot;</span><span class="p">,),</span>
+        <span class="n">unchecked</span><span class="o">=</span><span class="p">(</span><span class="s2">"services"</span><span class="p">,),</span>
     <span class="p">)</span>
 </pre></div>
 
@@ -1298,7 +1298,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

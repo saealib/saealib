@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/design-tabs.js?v=f930bc37"></script>
@@ -636,7 +636,7 @@ This page shows how to save a reproducible low-level run and resume it partway t
 <span class="n">ctx1</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="n">ctx2</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">ctx1</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">ctx2</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)))</span>  <span class="c1"># True</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">ctx1</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">),</span> <span class="n">ctx2</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)))</span>  <span class="c1"># True</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code> is used in the following sections too, to rebuild an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> with the same component configuration.</p>
@@ -647,17 +647,17 @@ The current API does not support passing an AcquisitionFunction as an argument t
 <h2>Save and resume a checkpoint<a class="headerlink" href="#save-and-resume-a-checkpoint" title="Link to this heading">#</a></h2>
 <p>The <code class="docutils literal notranslate"><span class="pre">ctx</span></code> returned by <code class="docutils literal notranslate"><span class="pre">run()</span></code> can be saved to a single npz file with <code class="docutils literal notranslate"><span class="pre">ctx.save(path)</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">ctx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">&quot;checkpoint.npz&quot;</span><span class="p">)</span>
+<span class="n">ctx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">"checkpoint.npz"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>A saved checkpoint can be loaded with <code class="docutils literal notranslate"><span class="pre">OptimizationState.load(path,</span> <span class="pre">problem)</span></code>, and passing it to <code class="docutils literal notranslate"><span class="pre">Optimizer.run_from(ctx)</span></code> resumes from where it left off.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
 
-<span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">OptimizationState</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">&quot;checkpoint.npz&quot;</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
+<span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">OptimizationState</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"checkpoint.npz"</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
 
 <span class="n">resumed_ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">600</span><span class="p">)</span><span class="o">.</span><span class="n">run_from</span><span class="p">(</span><span class="n">loaded_ctx</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">resumed_ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>  <span class="c1"># includes the evaluations from before saving</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">resumed_ctx</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;resumed&quot;</span><span class="p">])</span>  <span class="c1"># True</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">resumed_ctx</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">"resumed"</span><span class="p">])</span>  <span class="c1"># True</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">ctx.data[&quot;resumed&quot;]</span></code> is a flag set to <code class="docutils literal notranslate"><span class="pre">True</span></code> only on a context resumed via <code class="docutils literal notranslate"><span class="pre">run_from()</span></code>.</p>
@@ -667,19 +667,19 @@ The current API does not support passing an AcquisitionFunction as an argument t
 <h2>Save checkpoints automatically<a class="headerlink" href="#save-checkpoints-automatically" title="Link to this heading">#</a></h2>
 <p>Passing <code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> to <code class="docutils literal notranslate"><span class="pre">run()</span></code>/<code class="docutils literal notranslate"><span class="pre">iterate()</span></code> saves automatically every <code class="docutils literal notranslate"><span class="pre">checkpoint_interval</span></code> generations.</p>
 <p><code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> is treated as a directory rather than a single file, and per-generation snapshots are created, named <code class="docutils literal notranslate"><span class="pre">checkpoint_{gen:06d}.npz</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span> <span class="n">checkpoint_interval</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">"checkpoints"</span><span class="p">,</span> <span class="n">checkpoint_interval</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>To resume, load the most recent snapshot in the directory.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
-<span class="n">latest</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;checkpoint_*.npz&quot;</span><span class="p">))[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<span class="n">latest</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"checkpoints"</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"checkpoint_*.npz"</span><span class="p">))[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
 <span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">OptimizationState</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">latest</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>If you don’t want to leave snapshots behind after a successful run, specify <code class="docutils literal notranslate"><span class="pre">checkpoint_delete_on_success=True</span></code> (the directory itself is kept; only the files inside it are deleted).</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-    <span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span>
+    <span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">"checkpoints"</span><span class="p">,</span>
     <span class="n">checkpoint_interval</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
     <span class="n">checkpoint_delete_on_success</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span>
@@ -691,9 +691,9 @@ The current API does not support passing an AcquisitionFunction as an argument t
 <p>npz saves only <code class="docutils literal notranslate"><span class="pre">ctx</span></code>, but pickle format can save the entire <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, including the fitted surrogate parameters.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span>
 <span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">save_pickle</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">&quot;checkpoint.pkl&quot;</span><span class="p">)</span>
+<span class="n">optimizer</span><span class="o">.</span><span class="n">save_pickle</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">"checkpoint.pkl"</span><span class="p">)</span>
 
-<span class="n">loaded_optimizer</span><span class="p">,</span> <span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="o">.</span><span class="n">load_pickle</span><span class="p">(</span><span class="s2">&quot;checkpoint.pkl&quot;</span><span class="p">)</span>
+<span class="n">loaded_optimizer</span><span class="p">,</span> <span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="o">.</span><span class="n">load_pickle</span><span class="p">(</span><span class="s2">"checkpoint.pkl"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>A <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> about the Python or library version may appear at runtime.</p>
@@ -706,7 +706,7 @@ The current API does not support passing an AcquisitionFunction as an argument t
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointCallback</span>
 
 <span class="n">optimizer</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span>
-<span class="n">callback</span> <span class="o">=</span> <span class="n">CheckpointCallback</span><span class="p">(</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optimizer</span><span class="p">)</span>
+<span class="n">callback</span> <span class="o">=</span> <span class="n">CheckpointCallback</span><span class="p">(</span><span class="s2">"checkpoints"</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optimizer</span><span class="p">)</span>
 <span class="n">callback</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="p">)</span>
 
 <span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -823,7 +823,7 @@ The current API does not support passing an AcquisitionFunction as an argument t
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

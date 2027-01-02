@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.operators.crossover のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Crossover operators for evolutionary algorithms.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Crossover operators for evolutionary algorithms."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -990,7 +990,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Crossover">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Crossover.html#saealib.Crossover">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Crossover</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for crossover operators.</span>
+<span class="w">    </span><span class="sd">"""Base class for crossover operators.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1004,7 +1004,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        different number of offspring.</span>
 <span class="sd">    prob : float</span>
 <span class="sd">        Individual-level crossover probability.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">n_parents</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
     <span class="n">n_children</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
@@ -1013,20 +1013,20 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Crossover.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Crossover.html#saealib.Crossover.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the crossover contract.&quot;&quot;&quot;</span>
-        <span class="n">representation</span> <span class="o">=</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;R&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Return the crossover contract."""</span>
+        <span class="n">representation</span> <span class="o">=</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"R"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;crossover&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
+                <span class="s2">"crossover"</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;parents&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"parents"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
                             <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;GenomeBatch&quot;</span><span class="p">,</span>
+                                <span class="n">kind</span><span class="o">=</span><span class="s2">"GenomeBatch"</span><span class="p">,</span>
                                 <span class="n">bindings</span><span class="o">=</span><span class="p">{</span>
-                                    <span class="s2">&quot;representation&quot;</span><span class="p">:</span> <span class="n">representation</span><span class="p">,</span>
-                                    <span class="s2">&quot;parent_count&quot;</span><span class="p">:</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_parents</span><span class="p">),</span>
+                                    <span class="s2">"representation"</span><span class="p">:</span> <span class="n">representation</span><span class="p">,</span>
+                                    <span class="s2">"parent_count"</span><span class="p">:</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_parents</span><span class="p">),</span>
                                 <span class="p">},</span>
                             <span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
@@ -1034,13 +1034,13 @@ window.runMermaid = runMermaid;</script>
                     <span class="p">),</span>
                     <span class="n">outputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;offspring&quot;</span><span class="p">,</span>
+                            <span class="n">name</span><span class="o">=</span><span class="s2">"offspring"</span><span class="p">,</span>
                             <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">OUTPUT</span><span class="p">,</span>
                             <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;GenomeBatch&quot;</span><span class="p">,</span>
+                                <span class="n">kind</span><span class="o">=</span><span class="s2">"GenomeBatch"</span><span class="p">,</span>
                                 <span class="n">bindings</span><span class="o">=</span><span class="p">{</span>
-                                    <span class="s2">&quot;representation&quot;</span><span class="p">:</span> <span class="n">representation</span><span class="p">,</span>
-                                    <span class="s2">&quot;candidate_count&quot;</span><span class="p">:</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_children</span><span class="p">),</span>
+                                    <span class="s2">"representation"</span><span class="p">:</span> <span class="n">representation</span><span class="p">,</span>
+                                    <span class="s2">"candidate_count"</span><span class="p">:</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_children</span><span class="p">),</span>
                                 <span class="p">},</span>
                             <span class="p">),</span>
                             <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
@@ -1059,7 +1059,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute crossover for one parent group.</span>
 
 <span class="sd">        This method is derived from :meth:`crossover_batch` by passing a</span>
@@ -1068,10 +1068,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
 <span class="sd">        Overriding only this method (not :meth:`crossover_batch`) has no</span>
-<span class="sd">        effect under GA&#39;s default ``variation_execution=&quot;batch&quot;``: the batch</span>
+<span class="sd">        effect under GA's default ``variation_execution="batch"``: the batch</span>
 <span class="sd">        path calls :meth:`crossover_batch` directly and never calls</span>
 <span class="sd">        ``crossover()``. Such an override only takes effect under</span>
-<span class="sd">        ``variation_execution=&quot;sequential&quot;``. To customize behavior under</span>
+<span class="sd">        ``variation_execution="sequential"``. To customize behavior under</span>
 <span class="sd">        both modes, override :meth:`crossover_batch`.</span>
 
 <span class="sd">        Parameters</span>
@@ -1087,7 +1087,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Offspring individuals. shape = (n_offspring, dim)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover_batch</span><span class="p">(</span><span class="n">parent</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span> <span class="n">bounds</span><span class="p">,</span> <span class="n">rng</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span></div>
 
 
@@ -1100,7 +1100,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute crossover on a batch of parent pairs at once.</span>
 
 <span class="sd">        This is the required primitive that every concrete crossover class</span>
@@ -1129,7 +1129,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        No ``prob`` gating is performed inside ``crossover_batch``: the caller</span>
 <span class="sd">        is responsible for having already filtered ``parents_batch`` down to</span>
 <span class="sd">        only the pairs that should undergo crossover.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">pass</span></div>
 
 
@@ -1142,7 +1142,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
         <span class="n">ctx</span><span class="p">:</span> <span class="n">ExecutionContext</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Post-crossover lifecycle hook; override to inject custom processing.</span>
+<span class="w">        </span><span class="sd">"""Post-crossover lifecycle hook; override to inject custom processing.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1159,7 +1159,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Processed offspring. shape = (n_children, dim)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">offspring</span></div>
 
 
@@ -1172,7 +1172,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
         <span class="n">ctx</span><span class="p">:</span> <span class="n">ExecutionContext</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run the post-crossover lifecycle hook for a batch.</span>
+<span class="w">        </span><span class="sd">"""Run the post-crossover lifecycle hook for a batch.</span>
 
 <span class="sd">        The default implementation calls :meth:`post_crossover` once per</span>
 <span class="sd">        parent group, in order. Override this method to provide genuinely</span>
@@ -1197,13 +1197,13 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
-<span class="sd">        :meth:`with_post` reassigns only the instance&#39;s</span>
+<span class="sd">        :meth:`with_post` reassigns only the instance's</span>
 <span class="sd">        :meth:`post_crossover` hook. A subclass override of this method is</span>
 <span class="sd">        responsible for composing that hook itself. If the override does not</span>
 <span class="sd">        call ``self.post_crossover``, a hook installed with :meth:`with_post`</span>
 <span class="sd">        will not run in GA batch mode. It still runs in GA sequential mode,</span>
 <span class="sd">        which calls :meth:`post_crossover` directly.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">offspring_batch</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">offspring_batch</span><span class="p">)):</span>
             <span class="n">result</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_crossover</span><span class="p">(</span>
@@ -1221,7 +1221,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a copy of this operator with ``fn`` appended to the hook.</span>
+<span class="w">        </span><span class="sd">"""Return a copy of this operator with ``fn`` appended to the hook.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1232,7 +1232,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        Crossover</span>
 <span class="sd">            Shallow copy with the hook registered.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">new</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">prev</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_crossover</span>
         <span class="n">new</span><span class="o">.</span><span class="n">post_crossover</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="kc">None</span><span class="p">:</span> <span class="n">fn</span><span class="p">(</span>  <span class="c1"># type: ignore  # lambda hook; slot type stricter than inferred lambda signature</span>
@@ -1247,7 +1247,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverBLXAlpha.html#saealib.CrossoverBLXAlpha">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CrossoverBLXAlpha</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    BLX-alpha crossover operator.</span>
 
 <span class="sd">    Attributes</span>
@@ -1256,7 +1256,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Individual-level crossover probability.</span>
 <span class="sd">    alpha : float</span>
 <span class="sd">        Alpha parameter for BLX-alpha crossover. Controls how far outside</span>
-<span class="sd">        the parents&#39; range offspring can be generated.</span>
+<span class="sd">        the parents' range offspring can be generated.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -1273,12 +1273,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    J. L. (1998). Tackling real-coded genetic algorithms: Operators and</span>
 <span class="sd">    tools for behavioural analysis. *Artificial Intelligence Review*, 12,</span>
 <span class="sd">    265-319.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="CrossoverBLXAlpha.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverBLXAlpha.html#saealib.CrossoverBLXAlpha.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize BLX-alpha crossover operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1287,7 +1287,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Individual-level crossover probability.</span>
 <span class="sd">        alpha : float</span>
 <span class="sd">            Alpha parameter for BLX-alpha crossover.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="n">alpha</span></div>
@@ -1301,7 +1301,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute BLX-alpha crossover on a batch of parent pairs at once.</span>
 
 <span class="sd">        This is the primary BLX-alpha implementation.</span>
@@ -1328,7 +1328,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        call with the same seeded ``rng``. Drawing</span>
 <span class="sd">        ``rng.uniform(size=(n_pair, dim))`` for the whole batch has a</span>
 <span class="sd">        different draw order from looping ``rng.uniform(size=dim)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">p1</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">p2</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">n_pair</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">p1</span><span class="o">.</span><span class="n">shape</span>
@@ -1343,7 +1343,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CrossoverSBX">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverSBX.html#saealib.CrossoverSBX">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CrossoverSBX</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Simulated Binary Crossover (SBX) operator.</span>
 
 <span class="sd">    When *bounds* are provided and finite, the bounded variant is used,</span>
@@ -1363,12 +1363,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    :cite:`deb1995sbx`: Deb, K., &amp; Agrawal, R. B. (1995). Simulated binary</span>
 <span class="sd">    crossover for continuous search space. *Complex Systems*, 9(2), 115-148.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="CrossoverSBX.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverSBX.html#saealib.CrossoverSBX.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">eta</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize SBX crossover operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1379,7 +1379,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Distribution index.</span>
 <span class="sd">        prob_var : float, optional</span>
 <span class="sd">            Per-variable crossover probability, by default 0.5.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">eta</span> <span class="o">=</span> <span class="n">eta</span>
@@ -1389,26 +1389,26 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CrossoverSBX.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverSBX.html#saealib.CrossoverSBX.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the bounded real-valued crossover contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the bounded real-valued crossover contract."""</span>
         <span class="n">base</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">&quot;crossover&quot;</span><span class="p">]</span>
+        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">"crossover"</span><span class="p">]</span>
         <span class="n">parent_data</span> <span class="o">=</span> <span class="n">role</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">data</span>
         <span class="n">offspring_data</span> <span class="o">=</span> <span class="n">role</span><span class="o">.</span><span class="n">outputs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">data</span>
         <span class="n">parent_bindings</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">parent_data</span><span class="o">.</span><span class="n">bindings</span><span class="p">)</span>
         <span class="n">offspring_bindings</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">offspring_data</span><span class="o">.</span><span class="n">bindings</span><span class="p">)</span>
-        <span class="n">parent_bindings</span><span class="p">[</span><span class="s2">&quot;representation&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">&quot;real&quot;</span><span class="p">)</span>
-        <span class="n">offspring_bindings</span><span class="p">[</span><span class="s2">&quot;representation&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">&quot;real&quot;</span><span class="p">)</span>
+        <span class="n">parent_bindings</span><span class="p">[</span><span class="s2">"representation"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">"real"</span><span class="p">)</span>
+        <span class="n">offspring_bindings</span><span class="p">[</span><span class="s2">"representation"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">"real"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
             <span class="n">base</span><span class="p">,</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;crossover&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
+                <span class="s2">"crossover"</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
                     <span class="n">role</span><span class="p">,</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">replace</span><span class="p">(</span>
                             <span class="n">role</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
                             <span class="n">data</span><span class="o">=</span><span class="n">replace</span><span class="p">(</span><span class="n">parent_data</span><span class="p">,</span> <span class="n">bindings</span><span class="o">=</span><span class="n">parent_bindings</span><span class="p">),</span>
                             <span class="n">required_services</span><span class="o">=</span><span class="p">(</span>
-                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">),</span>
+                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"BoundsService"</span><span class="p">),</span>
                             <span class="p">),</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
@@ -1431,7 +1431,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute SBX crossover on a batch of parent pairs at once.</span>
 
 <span class="sd">        This is the primary SBX implementation, vectorized over the leading</span>
@@ -1460,7 +1460,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        call with the same seeded ``rng``. Drawing each random phase for the</span>
 <span class="sd">        whole batch has a different draw order from interleaving those phases</span>
 <span class="sd">        one pair at a time.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">p1</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">p2</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">dim</span> <span class="o">=</span> <span class="n">p1</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
@@ -1495,7 +1495,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">o2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">((</span><span class="n">y1</span> <span class="o">+</span> <span class="n">y2</span><span class="p">)</span> <span class="o">+</span> <span class="n">beta_q2</span> <span class="o">*</span> <span class="n">diff</span><span class="p">),</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
             <span class="c1"># assign the lower/upper-side offspring to c1/c2 with a fresh</span>
             <span class="c1"># 50/50 draw per dimension, independent of parent identity</span>
-            <span class="c1"># (matches DEAP&#39;s cxSimulatedBinaryBounded and pymoo&#39;s net effect)</span>
+            <span class="c1"># (matches DEAP's cxSimulatedBinaryBounded and pymoo's net effect)</span>
             <span class="n">swap</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n_pair</span><span class="p">,</span> <span class="n">dim</span><span class="p">))</span> <span class="o">&lt;</span> <span class="mf">0.5</span>
             <span class="n">c1_sbx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">swap</span><span class="p">,</span> <span class="n">o2</span><span class="p">,</span> <span class="n">o1</span><span class="p">)</span>
             <span class="n">c2_sbx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">swap</span><span class="p">,</span> <span class="n">o1</span><span class="p">,</span> <span class="n">o2</span><span class="p">)</span>
@@ -1525,7 +1525,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CrossoverUniform">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverUniform.html#saealib.CrossoverUniform">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CrossoverUniform</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Uniform crossover operator.</span>
 
 <span class="sd">    Each dimension is independently swapped between parents with probability</span>
@@ -1543,12 +1543,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Originates from Syswerda (1989); the paper is a scanned document whose</span>
 <span class="sd">    content could not be machine-verified, so it is credited here by name</span>
 <span class="sd">    only.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="CrossoverUniform.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverUniform.html#saealib.CrossoverUniform.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">swap_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize uniform crossover operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1557,7 +1557,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Individual-level crossover probability.</span>
 <span class="sd">        swap_rate : float, optional</span>
 <span class="sd">            Per-dimension swap probability, by default 0.5.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">swap_rate</span> <span class="o">=</span> <span class="n">swap_rate</span></div>
@@ -1571,7 +1571,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute uniform crossover on a batch of parent pairs at once.</span>
 
 <span class="sd">        This is the primary uniform crossover implementation.</span>
@@ -1598,7 +1598,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        call with the same seeded ``rng``. Drawing</span>
 <span class="sd">        ``rng.random(size=(n_pair, dim))`` for the whole batch has a</span>
 <span class="sd">        different draw order from looping ``rng.random(dim)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">p1</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">p2</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">n_pair</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">p1</span><span class="o">.</span><span class="n">shape</span>
@@ -1613,26 +1613,26 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CrossoverOnePoint">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverOnePoint.html#saealib.CrossoverOnePoint">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CrossoverOnePoint</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    One-point crossover operator.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    prob : float</span>
 <span class="sd">        Individual-level crossover probability.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="CrossoverOnePoint.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverOnePoint.html#saealib.CrossoverOnePoint.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize one-point crossover operator.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        prob : float</span>
 <span class="sd">            Individual-level crossover probability.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span></div>
 
@@ -1645,7 +1645,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute one-point crossover on a batch of parent pairs at once.</span>
 
 <span class="sd">        This is the primary one-point crossover implementation. Each pair</span>
@@ -1673,13 +1673,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        (equivalently, separate :meth:`crossover` calls). Consequently, every</span>
 <span class="sd">        row reproduces the corresponding result from that loop with an</span>
 <span class="sd">        identically seeded ``rng``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">p1</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">p2</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">n_pair</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">p1</span><span class="o">.</span><span class="n">shape</span>
         <span class="n">points</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_pair</span><span class="p">)</span>
         <span class="n">col_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>
-        <span class="c1"># True where the column index is before this row&#39;s cut point</span>
+        <span class="c1"># True where the column index is before this row's cut point</span>
         <span class="n">mask</span> <span class="o">=</span> <span class="n">col_idx</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:]</span> <span class="o">&lt;</span> <span class="n">points</span><span class="p">[:,</span> <span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span>
         <span class="n">c1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">p1</span><span class="p">,</span> <span class="n">p2</span><span class="p">)</span>
         <span class="n">c2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">p2</span><span class="p">,</span> <span class="n">p1</span><span class="p">)</span>
@@ -1691,26 +1691,26 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CrossoverTwoPoint">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverTwoPoint.html#saealib.CrossoverTwoPoint">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CrossoverTwoPoint</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Two-point crossover operator.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    prob : float</span>
 <span class="sd">        Individual-level crossover probability.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="CrossoverTwoPoint.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverTwoPoint.html#saealib.CrossoverTwoPoint.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize two-point crossover operator.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        prob : float</span>
 <span class="sd">            Individual-level crossover probability.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span></div>
 
@@ -1723,13 +1723,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute two-point crossover on a batch of parent pairs at once.</span>
 
 <span class="sd">        Unlike every other ``crossover_batch`` in this module, the cut-point</span>
 <span class="sd">        sampling itself is **not** vectorized here: ``rng.choice(dim + 1,</span>
 <span class="sd">        size=2, replace=False)`` draws two values without replacement from</span>
-<span class="sd">        the *same* row&#39;s ``range(dim + 1)`` population. Calling</span>
+<span class="sd">        the *same* row's ``range(dim + 1)`` population. Calling</span>
 <span class="sd">        ``rng.choice`` with a multi-row ``size`` and ``replace=False``</span>
 <span class="sd">        would instead draw that many DISTINCT values across the WHOLE</span>
 <span class="sd">        output (not independently per row), which is a different -- and</span>
@@ -1762,7 +1762,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        separate :meth:`crossover` calls), every row reproduces the</span>
 <span class="sd">        corresponding result from that loop with an identically seeded</span>
 <span class="sd">        ``rng``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">p1</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">p2</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">n_pair</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">p1</span><span class="o">.</span><span class="n">shape</span>
@@ -1786,7 +1786,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CrossoverIntegerSBX">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverIntegerSBX.html#saealib.CrossoverIntegerSBX">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CrossoverIntegerSBX</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Simulated Binary Crossover (SBX) for integer-valued dimensions.</span>
 
 <span class="sd">    Applies SBX then rounds offspring to the nearest integer.</span>
@@ -1804,12 +1804,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    :cite:`deb1995sbx`: Deb, K., &amp; Agrawal, R. B. (1995). Simulated binary</span>
 <span class="sd">    crossover for continuous search space. *Complex Systems*, 9(2), 115-148.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="CrossoverIntegerSBX.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverIntegerSBX.html#saealib.CrossoverIntegerSBX.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">eta</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize integer SBX crossover operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1820,7 +1820,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Distribution index.</span>
 <span class="sd">        prob_var : float, optional</span>
 <span class="sd">            Per-variable crossover probability, by default 0.5.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">eta</span> <span class="o">=</span> <span class="n">eta</span>
@@ -1830,26 +1830,26 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CrossoverIntegerSBX.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverIntegerSBX.html#saealib.CrossoverIntegerSBX.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the integer crossover contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the integer crossover contract."""</span>
         <span class="n">base</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">&quot;crossover&quot;</span><span class="p">]</span>
+        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">"crossover"</span><span class="p">]</span>
         <span class="n">parent_data</span> <span class="o">=</span> <span class="n">role</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">data</span>
         <span class="n">offspring_data</span> <span class="o">=</span> <span class="n">role</span><span class="o">.</span><span class="n">outputs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">data</span>
         <span class="n">parent_bindings</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">parent_data</span><span class="o">.</span><span class="n">bindings</span><span class="p">)</span>
         <span class="n">offspring_bindings</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">offspring_data</span><span class="o">.</span><span class="n">bindings</span><span class="p">)</span>
-        <span class="n">parent_bindings</span><span class="p">[</span><span class="s2">&quot;representation&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">&quot;integer&quot;</span><span class="p">)</span>
-        <span class="n">offspring_bindings</span><span class="p">[</span><span class="s2">&quot;representation&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">&quot;integer&quot;</span><span class="p">)</span>
+        <span class="n">parent_bindings</span><span class="p">[</span><span class="s2">"representation"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">"integer"</span><span class="p">)</span>
+        <span class="n">offspring_bindings</span><span class="p">[</span><span class="s2">"representation"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">"integer"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
             <span class="n">base</span><span class="p">,</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;crossover&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
+                <span class="s2">"crossover"</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
                     <span class="n">role</span><span class="p">,</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">replace</span><span class="p">(</span>
                             <span class="n">role</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
                             <span class="n">data</span><span class="o">=</span><span class="n">replace</span><span class="p">(</span><span class="n">parent_data</span><span class="p">,</span> <span class="n">bindings</span><span class="o">=</span><span class="n">parent_bindings</span><span class="p">),</span>
                             <span class="n">required_services</span><span class="o">=</span><span class="p">(</span>
-                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">),</span>
+                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"BoundsService"</span><span class="p">),</span>
                             <span class="p">),</span>
                         <span class="p">),</span>
                     <span class="p">),</span>
@@ -1872,7 +1872,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute integer SBX crossover on a batch of parent pairs at once.</span>
 
 <span class="sd">        This is the primary integer SBX implementation, vectorized over the</span>
@@ -1901,7 +1901,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        call with the same seeded ``rng``. Drawing each random phase for the</span>
 <span class="sd">        whole batch has a different draw order from interleaving those phases</span>
 <span class="sd">        one pair at a time.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">p1</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">p2</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">n_pair</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">p1</span><span class="o">.</span><span class="n">shape</span>
@@ -1961,10 +1961,10 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CrossoverCategorical">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverCategorical.html#saealib.CrossoverCategorical">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CrossoverCategorical</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Uniform crossover for categorical dimensions.</span>
 
-<span class="sd">    Each dimension independently inherits one parent&#39;s value with equal</span>
+<span class="sd">    Each dimension independently inherits one parent's value with equal</span>
 <span class="sd">    probability (50/50).  Offspring are always exact copies of a parent</span>
 <span class="sd">    value, preserving the validity of categorical indices.</span>
 
@@ -1972,19 +1972,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    prob : float</span>
 <span class="sd">        Individual-level crossover probability.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="CrossoverCategorical.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverCategorical.html#saealib.CrossoverCategorical.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize categorical crossover operator.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        prob : float</span>
 <span class="sd">            Individual-level crossover probability.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span></div>
 
@@ -1992,19 +1992,19 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CrossoverCategorical.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverCategorical.html#saealib.CrossoverCategorical.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the categorical crossover contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the categorical crossover contract."""</span>
         <span class="n">base</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">&quot;crossover&quot;</span><span class="p">]</span>
+        <span class="n">role</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s2">"crossover"</span><span class="p">]</span>
         <span class="n">parent_data</span> <span class="o">=</span> <span class="n">role</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">data</span>
         <span class="n">offspring_data</span> <span class="o">=</span> <span class="n">role</span><span class="o">.</span><span class="n">outputs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">data</span>
         <span class="n">parent_bindings</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">parent_data</span><span class="o">.</span><span class="n">bindings</span><span class="p">)</span>
         <span class="n">offspring_bindings</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">offspring_data</span><span class="o">.</span><span class="n">bindings</span><span class="p">)</span>
-        <span class="n">parent_bindings</span><span class="p">[</span><span class="s2">&quot;representation&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">&quot;categorical&quot;</span><span class="p">)</span>
-        <span class="n">offspring_bindings</span><span class="p">[</span><span class="s2">&quot;representation&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">&quot;categorical&quot;</span><span class="p">)</span>
+        <span class="n">parent_bindings</span><span class="p">[</span><span class="s2">"representation"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">"categorical"</span><span class="p">)</span>
+        <span class="n">offspring_bindings</span><span class="p">[</span><span class="s2">"representation"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">"categorical"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
             <span class="n">base</span><span class="p">,</span>
             <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;crossover&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
+                <span class="s2">"crossover"</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
                     <span class="n">role</span><span class="p">,</span>
                     <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
                         <span class="n">replace</span><span class="p">(</span>
@@ -2031,7 +2031,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute categorical crossover on a batch of parent pairs at once.</span>
 
 <span class="sd">        This is the primary categorical crossover implementation.</span>
@@ -2058,7 +2058,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        call with the same seeded ``rng``. Drawing</span>
 <span class="sd">        ``rng.random(size=(n_pair, dim))`` for the whole batch has a</span>
 <span class="sd">        different draw order from looping ``rng.random(dim)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">p1</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">p2</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">n_pair</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">p1</span><span class="o">.</span><span class="n">shape</span>
@@ -2118,7 +2118,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../_static/documentation_options.js?v=01f34227"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -956,7 +956,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.checkpoint</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;CheckpointCallback: automatic checkpoint saving during optimization.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""CheckpointCallback: automatic checkpoint saving during optimization."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -973,15 +973,15 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CheckpointCallback">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CheckpointCallback.html#saealib.CheckpointCallback">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CheckpointCallback</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Callback that saves checkpoints at regular generation intervals.</span>
 
 <span class="sd">    Two formats are supported:</span>
 
-<span class="sd">    - ``&#39;npz&#39;``: portable numpy format (best-effort reproducibility).</span>
-<span class="sd">    - ``&#39;pickle&#39;``: full optimizer + context state (limited complete</span>
+<span class="sd">    - ``'npz'``: portable numpy format (best-effort reproducibility).</span>
+<span class="sd">    - ``'pickle'``: full optimizer + context state (limited complete</span>
 <span class="sd">      reproducibility; version-sensitive).</span>
-<span class="sd">    - ``&#39;both&#39;``: saves both formats each checkpoint.</span>
+<span class="sd">    - ``'both'``: saves both formats each checkpoint.</span>
 
 <span class="sd">    Register this callback with :meth:`register`, or pass it implicitly</span>
 <span class="sd">    via the ``checkpoint_*`` parameters of :meth:`~saealib.Optimizer.run`</span>
@@ -993,18 +993,18 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Directory where checkpoint files are saved.  Created if absent.</span>
 <span class="sd">    interval : int, optional</span>
 <span class="sd">        Save a checkpoint every *interval* generations.  Default: 1.</span>
-<span class="sd">    format : {&#39;npz&#39;, &#39;pickle&#39;, &#39;both&#39;}, optional</span>
-<span class="sd">        Checkpoint format.  Default: ``&#39;npz&#39;``.</span>
+<span class="sd">    format : {'npz', 'pickle', 'both'}, optional</span>
+<span class="sd">        Checkpoint format.  Default: ``'npz'``.</span>
 <span class="sd">    delete_on_success : bool, optional</span>
 <span class="sd">        If True, all checkpoint files produced by this callback are</span>
 <span class="sd">        deleted when the run terminates normally (``RunEndEvent``).</span>
 <span class="sd">        Useful to avoid accumulating files after a successful run.</span>
 <span class="sd">        Default: False.</span>
 <span class="sd">    optimizer : Optimizer or None, optional</span>
-<span class="sd">        Required when *format* is ``&#39;pickle&#39;`` or ``&#39;both&#39;``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        Required when *format* is ``'pickle'`` or ``'both'``.</span>
+<span class="sd">    """</span>
 
-    <span class="n">_VALID_FORMATS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">&quot;npz&quot;</span><span class="p">,</span> <span class="s2">&quot;pickle&quot;</span><span class="p">,</span> <span class="s2">&quot;both&quot;</span><span class="p">})</span>
+    <span class="n">_VALID_FORMATS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"npz"</span><span class="p">,</span> <span class="s2">"pickle"</span><span class="p">,</span> <span class="s2">"both"</span><span class="p">})</span>
 
 <div class="viewcode-block" id="CheckpointCallback.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CheckpointCallback.html#saealib.CheckpointCallback.__init__">[docs]</a>
@@ -1012,17 +1012,17 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
         <span class="n">interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
-        <span class="nb">format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;npz&quot;</span><span class="p">,</span>
+        <span class="nb">format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"npz"</span><span class="p">,</span>
         <span class="n">delete_on_success</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">optimizer</span><span class="p">:</span> <span class="n">Optimizer</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">format</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_VALID_FORMATS</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;format must be one of </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_VALID_FORMATS</span><span class="p">)</span><span class="si">!r}</span><span class="s2">, got </span><span class="si">{</span><span class="nb">format</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"format must be one of </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_VALID_FORMATS</span><span class="p">)</span><span class="si">!r}</span><span class="s2">, got </span><span class="si">{</span><span class="nb">format</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="nb">format</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;pickle&quot;</span><span class="p">,</span> <span class="s2">&quot;both&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">format</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"pickle"</span><span class="p">,</span> <span class="s2">"both"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">&quot;optimizer must be provided when format is &#39;pickle&#39; or &#39;both&#39;&quot;</span>
+                <span class="s2">"optimizer must be provided when format is 'pickle' or 'both'"</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_base</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">interval</span> <span class="o">=</span> <span class="n">interval</span>
@@ -1035,7 +1035,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CheckpointCallback.register">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CheckpointCallback.html#saealib.CheckpointCallback.register">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">register</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cbmanager</span><span class="p">:</span> <span class="n">CallbackManager</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Register generation-end and run-end handlers on *cbmanager*.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Register generation-end and run-end handlers on *cbmanager*."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.callback</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">RunEndEvent</span>
 
         <span class="n">cbmanager</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_on_generation_end</span><span class="p">)</span>
@@ -1048,20 +1048,20 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_base</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">stem</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;checkpoint_</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="si">:</span><span class="s2">06d</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="n">stem</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"checkpoint_</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="si">:</span><span class="s2">06d</span><span class="si">}</span><span class="s2">"</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">format</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;npz&quot;</span><span class="p">,</span> <span class="s2">&quot;both&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">format</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"npz"</span><span class="p">,</span> <span class="s2">"both"</span><span class="p">):</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
 
             <span class="n">state</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">OptimizationState</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
-            <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.npz&quot;</span>
+            <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.npz"</span>
             <span class="n">state</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_saved</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">format</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;pickle&quot;</span><span class="p">,</span> <span class="s2">&quot;both&quot;</span><span class="p">):</span>
-            <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.pkl&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">format</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"pickle"</span><span class="p">,</span> <span class="s2">"both"</span><span class="p">):</span>
+            <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.pkl"</span>
             <span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">():</span>
-                <span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="ne">UserWarning</span><span class="p">)</span>
+                <span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="ne">UserWarning</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span><span class="o">.</span><span class="n">save_pickle</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>  <span class="c1"># type: ignore  # save_pickle typing incomplete in stubs</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_saved</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
 
@@ -1123,7 +1123,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

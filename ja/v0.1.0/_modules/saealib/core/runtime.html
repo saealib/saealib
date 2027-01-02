@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,12 +957,12 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.core.runtime のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Immutable vocabulary at the compiled-plan/runtime boundary.</span>
+<span></span><span class="sd">"""Immutable vocabulary at the compiled-plan/runtime boundary.</span>
 
 <span class="sd">This module deliberately contains no execution loop.  It defines the values</span>
 <span class="sd">which a runtime consumes and returns; concrete runtimes are added by later</span>
 <span class="sd">phase units.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -986,37 +986,37 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;ExecutionRuntime&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;IssueCandidateIds&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;NodeResult&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;NodeStatus&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;PollResult&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RegionFrame&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RequestCheckpoint&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RequestRecompile&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RequestTermination&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RuntimeCommand&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RuntimeSession&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RuntimeStep&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;SequentialPlan&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;StructuredPlan&quot;</span><span class="p">,</span>
+    <span class="s2">"ExecutionRuntime"</span><span class="p">,</span>
+    <span class="s2">"IssueCandidateIds"</span><span class="p">,</span>
+    <span class="s2">"NodeResult"</span><span class="p">,</span>
+    <span class="s2">"NodeStatus"</span><span class="p">,</span>
+    <span class="s2">"PollResult"</span><span class="p">,</span>
+    <span class="s2">"RegionFrame"</span><span class="p">,</span>
+    <span class="s2">"RequestCheckpoint"</span><span class="p">,</span>
+    <span class="s2">"RequestRecompile"</span><span class="p">,</span>
+    <span class="s2">"RequestTermination"</span><span class="p">,</span>
+    <span class="s2">"RuntimeCommand"</span><span class="p">,</span>
+    <span class="s2">"RuntimeSession"</span><span class="p">,</span>
+    <span class="s2">"RuntimeStep"</span><span class="p">,</span>
+    <span class="s2">"SequentialPlan"</span><span class="p">,</span>
+    <span class="s2">"StructuredPlan"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">NodeStatus</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The execution state observed by a plan node.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""The execution state observed by a plan node."""</span>
 
-    <span class="n">COMPLETED</span> <span class="o">=</span> <span class="s2">&quot;completed&quot;</span>
-    <span class="n">BLOCKED</span> <span class="o">=</span> <span class="s2">&quot;blocked&quot;</span>
-    <span class="n">RUNNING</span> <span class="o">=</span> <span class="s2">&quot;running&quot;</span>
-    <span class="n">FAILED</span> <span class="o">=</span> <span class="s2">&quot;failed&quot;</span>
+    <span class="n">COMPLETED</span> <span class="o">=</span> <span class="s2">"completed"</span>
+    <span class="n">BLOCKED</span> <span class="o">=</span> <span class="s2">"blocked"</span>
+    <span class="n">RUNNING</span> <span class="o">=</span> <span class="s2">"running"</span>
+    <span class="n">FAILED</span> <span class="o">=</span> <span class="s2">"failed"</span>
 
 
 <div class="viewcode-block" id="PollResult">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.PollResult.html#saealib.core.PollResult">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PollResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The state and progress observed by one asynchronous poll.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""The state and progress observed by one asynchronous poll."""</span>
 
     <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="n">progressed</span><span class="p">:</span> <span class="nb">bool</span></div>
@@ -1025,47 +1025,47 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RuntimeCommand</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A refusal-capable request from a node to its execution runtime.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A refusal-capable request from a node to its execution runtime."""</span>
 
     <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">reason</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reason</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RuntimeCommand reason must be a string or None&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RuntimeCommand reason must be a string or None"</span><span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RequestRecompile</span><span class="p">(</span><span class="n">RuntimeCommand</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Request that a subsequent runtime step use a rebuilt plan.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Request that a subsequent runtime step use a rebuilt plan."""</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">IssueCandidateIds</span><span class="p">(</span><span class="n">RuntimeCommand</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Request allocation of a number of candidate identifiers.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Request allocation of a number of candidate identifiers."""</span>
 
     <span class="n">count</span><span class="p">:</span> <span class="nb">int</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__post_init__</span><span class="p">()</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">count</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">count</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;IssueCandidateIds count must be an integer&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"IssueCandidateIds count must be an integer"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">count</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;IssueCandidateIds count must be positive&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"IssueCandidateIds count must be positive"</span><span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RequestTermination</span><span class="p">(</span><span class="n">RuntimeCommand</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Request that the runtime terminate execution.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Request that the runtime terminate execution."""</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RequestCheckpoint</span><span class="p">(</span><span class="n">RuntimeCommand</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Request that the runtime create a checkpoint.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Request that the runtime create a checkpoint."""</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">NodeResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The immutable result envelope returned by one plan node.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""The immutable result envelope returned by one plan node."""</span>
 
     <span class="n">patch</span><span class="p">:</span> <span class="n">StatePatch</span>
     <span class="n">events</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Event</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
@@ -1074,19 +1074,19 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">patch</span><span class="p">,</span> <span class="n">StatePatch</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;NodeResult patch must be a StatePatch&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"NodeResult patch must be a StatePatch"</span><span class="p">)</span>
         <span class="n">events</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">events</span><span class="p">)</span>
         <span class="n">commands</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">commands</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">Event</span><span class="p">)</span> <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">events</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;NodeResult events must contain Event values&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"NodeResult events must contain Event values"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">RuntimeCommand</span><span class="p">)</span> <span class="k">for</span> <span class="n">command</span> <span class="ow">in</span> <span class="n">commands</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;NodeResult commands must contain RuntimeCommand values&quot;</span>
+                <span class="s2">"NodeResult commands must contain RuntimeCommand values"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">NodeStatus</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;NodeResult status must be a NodeStatus&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;events&quot;</span><span class="p">,</span> <span class="n">events</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;commands&quot;</span><span class="p">,</span> <span class="n">commands</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"NodeResult status must be a NodeStatus"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"events"</span><span class="p">,</span> <span class="n">events</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"commands"</span><span class="p">,</span> <span class="n">commands</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_unique_control_order</span><span class="p">(</span>
@@ -1098,12 +1098,12 @@ window.runMermaid = runMermaid;</script>
             <span class="n">predecessors</span><span class="p">[</span><span class="n">target</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
     <span class="n">available</span> <span class="o">=</span> <span class="p">[</span><span class="n">node_id</span> <span class="k">for</span> <span class="n">node_id</span><span class="p">,</span> <span class="n">parents</span> <span class="ow">in</span> <span class="n">predecessors</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">parents</span><span class="p">]</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">available</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SequentialPlan </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> has no unique entry&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SequentialPlan </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> has no unique entry"</span><span class="p">)</span>
     <span class="n">ordered</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">remaining</span> <span class="o">=</span> <span class="n">predecessors</span>
     <span class="k">while</span> <span class="n">available</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">available</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SequentialPlan </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> is ambiguous&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SequentialPlan </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> is ambiguous"</span><span class="p">)</span>
         <span class="n">current</span> <span class="o">=</span> <span class="n">available</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
         <span class="n">ordered</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">successors</span><span class="p">[</span><span class="n">current</span><span class="p">]:</span>
@@ -1111,18 +1111,18 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">remaining</span><span class="p">[</span><span class="n">target</span><span class="p">]:</span>
                 <span class="n">available</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ordered</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">node_ids</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SequentialPlan </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> contains a cycle&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SequentialPlan </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> contains a cycle"</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">ordered</span><span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SequentialPlan</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;An immutable ordered view over an :class:`ExecutablePlan`.</span>
+<span class="w">    </span><span class="sd">"""An immutable ordered view over an :class:`ExecutablePlan`.</span>
 
 <span class="sd">    Node ordering is supplied by the graph adapter.  Keeping it explicit</span>
 <span class="sd">    makes the boundary usable by the later graph adapter without making this</span>
 <span class="sd">    vocabulary module responsible for graph execution or topological policy.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">plan</span><span class="p">:</span> <span class="n">ExecutablePlan</span>
     <span class="n">nodes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ComponentNode</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
@@ -1133,33 +1133,33 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="n">ExecutablePlan</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;SequentialPlan plan must be an ExecutablePlan&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"SequentialPlan plan must be an ExecutablePlan"</span><span class="p">)</span>
         <span class="n">nodes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ComponentNode</span><span class="p">)</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">nodes</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;SequentialPlan nodes must contain ComponentNode values&quot;</span>
+                <span class="s2">"SequentialPlan nodes must contain ComponentNode values"</span>
             <span class="p">)</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">component_id</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">nodes</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;SequentialPlan nodes must have unique component IDs&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"SequentialPlan nodes must have unique component IDs"</span><span class="p">)</span>
         <span class="n">graph_ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">node</span><span class="o">.</span><span class="n">component_id</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">nodes</span><span class="p">}</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">node_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">graph_ids</span> <span class="k">for</span> <span class="n">node_id</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;SequentialPlan nodes must belong to the executable plan&quot;</span>
+                <span class="s2">"SequentialPlan nodes must belong to the executable plan"</span>
             <span class="p">)</span>
         <span class="n">execution_nodes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">execution_nodes</span><span class="p">)</span> <span class="ow">or</span> <span class="n">nodes</span>
         <span class="n">execution_ids</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">component_id</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">execution_nodes</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ComponentNode</span><span class="p">)</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">execution_nodes</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;SequentialPlan execution_nodes must contain ComponentNode values&quot;</span>
+                <span class="s2">"SequentialPlan execution_nodes must contain ComponentNode values"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">execution_ids</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">execution_ids</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;SequentialPlan execution_nodes must have unique component IDs&quot;</span>
+                <span class="s2">"SequentialPlan execution_nodes must have unique component IDs"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">node_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">graph_ids</span> <span class="k">for</span> <span class="n">node_id</span> <span class="ow">in</span> <span class="n">execution_ids</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;SequentialPlan execution_nodes must belong to the executable plan&quot;</span>
+                <span class="s2">"SequentialPlan execution_nodes must belong to the executable plan"</span>
             <span class="p">)</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.graph_builder</span><span class="w"> </span><span class="kn">import</span> <span class="n">cached_execution_target</span>
 
@@ -1173,22 +1173,22 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">execute</span><span class="p">)</span>
             <span class="p">)</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;SequentialPlan node </span><span class="si">{</span><span class="n">invalid_node</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> is not executable&quot;</span>
+                <span class="sa">f</span><span class="s2">"SequentialPlan node </span><span class="si">{</span><span class="n">invalid_node</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> is not executable"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;nodes&quot;</span><span class="p">,</span> <span class="n">nodes</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;execution_nodes&quot;</span><span class="p">,</span> <span class="n">execution_nodes</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_execute_targets&quot;</span><span class="p">,</span> <span class="n">execute_targets</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"nodes"</span><span class="p">,</span> <span class="n">nodes</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"execution_nodes"</span><span class="p">,</span> <span class="n">execution_nodes</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_execute_targets"</span><span class="p">,</span> <span class="n">execute_targets</span><span class="p">)</span>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_executable_plan</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">plan</span><span class="p">:</span> <span class="n">ExecutablePlan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SequentialPlan</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build the ordered executable view consumed by sync runtime.</span>
+<span class="w">        </span><span class="sd">"""Build the ordered executable view consumed by sync runtime.</span>
 
 <span class="sd">        Stage adapters remain the convenience path for the standard profile.</span>
 <span class="sd">        A graph containing only framework components is also executable: its</span>
-<span class="sd">        ``execute(StateView)`` nodes are ordered by the graph&#39;s control edges.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        ``execute(StateView)`` nodes are ordered by the graph's control edges.</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">ExecutablePlan</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;SequentialPlan requires an ExecutablePlan&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"SequentialPlan requires an ExecutablePlan"</span><span class="p">)</span>
 
         <span class="c1"># Import locally: graph_builder owns the Stage compatibility bridge and also</span>
         <span class="c1"># imports compiler vocabulary used while constructing the graph.</span>
@@ -1202,7 +1202,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="n">StageNodeAdapter</span><span class="p">)</span>
         <span class="p">}</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">graph</span><span class="o">.</span><span class="n">entry_points</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;SequentialPlan requires a graph entry point&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"SequentialPlan requires a graph entry point"</span><span class="p">)</span>
 
         <span class="n">graph_successors</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">node_id</span><span class="p">:</span> <span class="nb">set</span><span class="p">()</span> <span class="k">for</span> <span class="n">node_id</span> <span class="ow">in</span> <span class="n">nodes_by_id</span>
@@ -1211,7 +1211,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">source</span> <span class="o">=</span> <span class="n">edge</span><span class="o">.</span><span class="n">source</span><span class="o">.</span><span class="n">component_id</span>
             <span class="n">target</span> <span class="o">=</span> <span class="n">edge</span><span class="o">.</span><span class="n">target</span><span class="o">.</span><span class="n">component_id</span>
             <span class="k">if</span> <span class="n">source</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">nodes_by_id</span> <span class="ow">or</span> <span class="n">target</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">nodes_by_id</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;SequentialPlan control edge has an unknown node&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"SequentialPlan control edge has an unknown node"</span><span class="p">)</span>
             <span class="c1"># A port may legally be wired back to itself (notably adapter</span>
             <span class="c1"># bookkeeping); it does not impose an execution-order constraint.</span>
             <span class="k">if</span> <span class="n">source</span> <span class="o">!=</span> <span class="n">target</span><span class="p">:</span>
@@ -1223,7 +1223,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">node_id</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">node_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">nodes_by_id</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;SequentialPlan entry point </span><span class="si">{</span><span class="n">node_id</span><span class="si">!r}</span><span class="s2"> is not in the graph&quot;</span>
+                    <span class="sa">f</span><span class="s2">"SequentialPlan entry point </span><span class="si">{</span><span class="n">node_id</span><span class="si">!r}</span><span class="s2"> is not in the graph"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">node_id</span> <span class="ow">in</span> <span class="n">reachable</span><span class="p">:</span>
                 <span class="k">continue</span>
@@ -1235,7 +1235,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">executable_ids</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">node_id</span>
             <span class="k">for</span> <span class="n">node_id</span> <span class="ow">in</span> <span class="n">reachable</span>
-            <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">nodes_by_id</span><span class="p">[</span><span class="n">node_id</span><span class="p">]</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;execute&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+            <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">nodes_by_id</span><span class="p">[</span><span class="n">node_id</span><span class="p">]</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">"execute"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
         <span class="p">}</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">executable_successors_for</span><span class="p">(</span><span class="n">node_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -1250,7 +1250,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">continue</span>
                 <span class="k">if</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">path</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="s2">&quot;SequentialPlan executable control order contains a cycle&quot;</span>
+                        <span class="s2">"SequentialPlan executable control order contains a cycle"</span>
                     <span class="p">)</span>
                 <span class="n">pending_nodes</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
                     <span class="p">(</span><span class="n">successor</span><span class="p">,</span> <span class="n">path</span> <span class="o">|</span> <span class="p">{</span><span class="n">target</span><span class="p">})</span>
@@ -1266,7 +1266,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">for</span> <span class="n">node_id</span> <span class="ow">in</span> <span class="n">executable_ids</span>
             <span class="p">}</span>
             <span class="n">ordered_ids</span> <span class="o">=</span> <span class="n">_unique_control_order</span><span class="p">(</span>
-                <span class="n">executable_ids</span><span class="p">,</span> <span class="n">executable_successors</span><span class="p">,</span> <span class="s2">&quot;control order&quot;</span>
+                <span class="n">executable_ids</span><span class="p">,</span> <span class="n">executable_successors</span><span class="p">,</span> <span class="s2">"control order"</span>
             <span class="p">)</span>
             <span class="n">ordered_nodes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">nodes_by_id</span><span class="p">[</span><span class="n">node_id</span><span class="p">]</span> <span class="k">for</span> <span class="n">node_id</span> <span class="ow">in</span> <span class="n">ordered_ids</span><span class="p">)</span>
             <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
@@ -1277,12 +1277,12 @@ window.runMermaid = runMermaid;</script>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">reachable_stages</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;SequentialPlan entry points do not reach a StageNodeAdapter&quot;</span>
+                <span class="s2">"SequentialPlan entry points do not reach a StageNodeAdapter"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">reachable_stages</span> <span class="o">!=</span> <span class="n">stage_ids</span><span class="p">:</span>
-            <span class="n">missing</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">stage_ids</span> <span class="o">-</span> <span class="n">reachable_stages</span><span class="p">))</span>
+            <span class="n">missing</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">stage_ids</span> <span class="o">-</span> <span class="n">reachable_stages</span><span class="p">))</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;SequentialPlan has unreachable stage nodes: </span><span class="si">{</span><span class="n">missing</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"SequentialPlan has unreachable stage nodes: </span><span class="si">{</span><span class="n">missing</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">stage_successors</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -1295,7 +1295,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">continue</span>
                 <span class="k">if</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">path</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="s2">&quot;SequentialPlan control order contains a cycle&quot;</span>
+                        <span class="s2">"SequentialPlan control order contains a cycle"</span>
                     <span class="p">)</span>
                 <span class="n">pending_nodes</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
                     <span class="p">(</span><span class="n">successor</span><span class="p">,</span> <span class="n">path</span> <span class="o">|</span> <span class="p">{</span><span class="n">target</span><span class="p">})</span>
@@ -1307,14 +1307,14 @@ window.runMermaid = runMermaid;</script>
             <span class="n">node_id</span><span class="p">:</span> <span class="n">stage_successors</span><span class="p">(</span><span class="n">node_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">node_id</span> <span class="ow">in</span> <span class="n">reachable_stages</span>
         <span class="p">}</span>
         <span class="n">ordered_ids</span> <span class="o">=</span> <span class="n">_unique_control_order</span><span class="p">(</span>
-            <span class="n">reachable_stages</span><span class="p">,</span> <span class="n">successors</span><span class="p">,</span> <span class="s2">&quot;control order&quot;</span>
+            <span class="n">reachable_stages</span><span class="p">,</span> <span class="n">successors</span><span class="p">,</span> <span class="s2">"control order"</span>
         <span class="p">)</span>
 
         <span class="n">executable_successors</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">node_id</span><span class="p">:</span> <span class="n">executable_successors_for</span><span class="p">(</span><span class="n">node_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">node_id</span> <span class="ow">in</span> <span class="n">executable_ids</span>
         <span class="p">}</span>
         <span class="n">execution_ids</span> <span class="o">=</span> <span class="n">_unique_control_order</span><span class="p">(</span>
-            <span class="n">executable_ids</span><span class="p">,</span> <span class="n">executable_successors</span><span class="p">,</span> <span class="s2">&quot;executable control order&quot;</span>
+            <span class="n">executable_ids</span><span class="p">,</span> <span class="n">executable_successors</span><span class="p">,</span> <span class="s2">"executable control order"</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
             <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">,</span>
@@ -1324,23 +1324,23 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">required_runtime_capabilities</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">RuntimeCapability</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the capabilities required by the compiled plan.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the capabilities required by the compiled plan."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">required_runtime_capabilities</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">accepts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">capabilities</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">RuntimeCapability</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether *capabilities* satisfy the plan&#39;s requirements.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether *capabilities* satisfy the plan's requirements."""</span>
         <span class="n">offered</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">capabilities</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">required_runtime_capabilities</span> <span class="o">&lt;=</span> <span class="n">offered</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RegionFrame</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Immutable cursor for one structured graph or active region body.</span>
+<span class="w">    </span><span class="sd">"""Immutable cursor for one structured graph or active region body.</span>
 
 <span class="sd">    ``operation_index`` is the next operation to visit.  A blocked or running</span>
 <span class="sd">    component leaves that index unchanged, so the next session resumes the</span>
 <span class="sd">    component rather than restarting its enclosing region.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">graph</span><span class="p">:</span> <span class="n">StructuredGraph</span>
     <span class="n">region_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1351,26 +1351,26 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RegionFrame graph must be a StructuredGraph&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RegionFrame graph must be a StructuredGraph"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">region_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">region_id</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RegionFrame region_id must be a string or None&quot;</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;operation_index&quot;</span><span class="p">,</span> <span class="s2">&quot;iteration&quot;</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RegionFrame region_id must be a string or None"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"operation_index"</span><span class="p">,</span> <span class="s2">"iteration"</span><span class="p">):</span>
             <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;RegionFrame </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be non-negative&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"RegionFrame </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be non-negative"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">count</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
             <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">count</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
             <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">count</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
             <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">count</span> <span class="o">&lt;</span> <span class="mi">0</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RegionFrame count must be non-negative or None&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">branch</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;then&quot;</span><span class="p">,</span> <span class="s2">&quot;else&quot;</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RegionFrame branch must be then, else, or None&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RegionFrame count must be non-negative or None"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">branch</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"then"</span><span class="p">,</span> <span class="s2">"else"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RegionFrame branch must be then, else, or None"</span><span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">StructuredPlan</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Executable structured view retaining its original compiled plan.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Executable structured view retaining its original compiled plan."""</span>
 
     <span class="n">plan</span><span class="p">:</span> <span class="n">ExecutablePlan</span>
     <span class="n">graph</span><span class="p">:</span> <span class="n">StructuredGraph</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
@@ -1380,10 +1380,10 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="n">ExecutablePlan</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;StructuredPlan plan must be an ExecutablePlan&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"StructuredPlan plan must be an ExecutablePlan"</span><span class="p">)</span>
         <span class="n">graph</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">graph</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;StructuredPlan requires a StructuredGraph&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"StructuredPlan requires a StructuredGraph"</span><span class="p">)</span>
         <span class="n">graph</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.graph_builder</span><span class="w"> </span><span class="kn">import</span> <span class="n">StageNodeAdapter</span>
 
@@ -1394,18 +1394,18 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">operation</span><span class="p">,</span> <span class="n">ComponentNode</span><span class="p">):</span>
                     <span class="k">if</span> <span class="p">(</span>
                         <span class="nb">isinstance</span><span class="p">(</span><span class="n">operation</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="n">StageNodeAdapter</span><span class="p">)</span>
-                        <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operation</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_execution_mode&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-                        <span class="o">==</span> <span class="s2">&quot;optimization_state&quot;</span>
+                        <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operation</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">"_execution_mode"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                        <span class="o">==</span> <span class="s2">"optimization_state"</span>
                     <span class="p">):</span>
                         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                            <span class="sa">f</span><span class="s2">&quot;StructuredPlan node </span><span class="si">{</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> cannot &quot;</span>
-                            <span class="s2">&quot;use the OptimizationState execution boundary&quot;</span>
+                            <span class="sa">f</span><span class="s2">"StructuredPlan node </span><span class="si">{</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> cannot "</span>
+                            <span class="s2">"use the OptimizationState execution boundary"</span>
                         <span class="p">)</span>
-                    <span class="n">execute</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operation</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;execute&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                    <span class="n">execute</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operation</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">"execute"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
                     <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">execute</span><span class="p">):</span>
                         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                            <span class="sa">f</span><span class="s2">&quot;StructuredPlan node </span><span class="si">{</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> must &quot;</span>
-                            <span class="s2">&quot;provide execute(StateView)&quot;</span>
+                            <span class="sa">f</span><span class="s2">"StructuredPlan node </span><span class="si">{</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> must "</span>
+                            <span class="s2">"provide execute(StateView)"</span>
                         <span class="p">)</span>
                     <span class="k">try</span><span class="p">:</span>
                         <span class="n">parameters</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
@@ -1413,58 +1413,58 @@ window.runMermaid = runMermaid;</script>
                         <span class="p">)</span>
                     <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
                         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                            <span class="sa">f</span><span class="s2">&quot;StructuredPlan node </span><span class="si">{</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> must &quot;</span>
-                            <span class="s2">&quot;provide inspectable execute(StateView)&quot;</span>
+                            <span class="sa">f</span><span class="s2">"StructuredPlan node </span><span class="si">{</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> must "</span>
+                            <span class="s2">"provide inspectable execute(StateView)"</span>
                         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
                     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parameters</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
                         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                            <span class="sa">f</span><span class="s2">&quot;StructuredPlan node </span><span class="si">{</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> must &quot;</span>
-                            <span class="s2">&quot;provide execute(StateView)&quot;</span>
+                            <span class="sa">f</span><span class="s2">"StructuredPlan node </span><span class="si">{</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> must "</span>
+                            <span class="s2">"provide execute(StateView)"</span>
                         <span class="p">)</span>
                     <span class="n">annotation</span> <span class="o">=</span> <span class="n">parameters</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">annotation</span>
                     <span class="k">if</span> <span class="n">annotation</span> <span class="ow">is</span> <span class="n">OptimizationState</span> <span class="ow">or</span> <span class="p">(</span>
                         <span class="nb">isinstance</span><span class="p">(</span><span class="n">annotation</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
-                        <span class="ow">and</span> <span class="n">annotation</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;OptimizationState&quot;</span>
+                        <span class="ow">and</span> <span class="n">annotation</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"OptimizationState"</span>
                     <span class="p">):</span>
                         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                            <span class="sa">f</span><span class="s2">&quot;StructuredPlan node </span><span class="si">{</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> &quot;</span>
-                            <span class="s2">&quot;cannot use execute(OptimizationState); structured &quot;</span>
-                            <span class="s2">&quot;runtime requires execute(StateView)&quot;</span>
+                            <span class="sa">f</span><span class="s2">"StructuredPlan node </span><span class="si">{</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="si">!r}</span><span class="s2"> "</span>
+                            <span class="s2">"cannot use execute(OptimizationState); structured "</span>
+                            <span class="s2">"runtime requires execute(StateView)"</span>
                         <span class="p">)</span>
                     <span class="k">if</span> <span class="n">operation</span><span class="o">.</span><span class="n">component_id</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">:</span>
                         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                            <span class="s2">&quot;StructuredPlan operation component ids must be unique&quot;</span>
+                            <span class="s2">"StructuredPlan operation component ids must be unique"</span>
                         <span class="p">)</span>
                     <span class="n">targets</span><span class="p">[</span><span class="n">operation</span><span class="o">.</span><span class="n">component_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">execute</span>
                 <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">operation</span><span class="p">,</span> <span class="n">RegionNode</span><span class="p">):</span>
                     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">operation</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">body</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">):</span>
                         <span class="n">visit</span><span class="p">(</span><span class="n">operation</span><span class="o">.</span><span class="n">region</span><span class="o">.</span><span class="n">body</span><span class="p">)</span>
-                    <span class="n">otherwise</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operation</span><span class="o">.</span><span class="n">region</span><span class="p">,</span> <span class="s2">&quot;otherwise&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                    <span class="n">otherwise</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operation</span><span class="o">.</span><span class="n">region</span><span class="p">,</span> <span class="s2">"otherwise"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
                     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">otherwise</span><span class="p">,</span> <span class="n">StructuredGraph</span><span class="p">):</span>
                         <span class="n">visit</span><span class="p">(</span><span class="n">otherwise</span><span class="p">)</span>
 
         <span class="n">visit</span><span class="p">(</span><span class="n">graph</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;graph&quot;</span><span class="p">,</span> <span class="n">graph</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_execute_targets&quot;</span><span class="p">,</span> <span class="n">targets</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"graph"</span><span class="p">,</span> <span class="n">graph</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_execute_targets"</span><span class="p">,</span> <span class="n">targets</span><span class="p">)</span>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_executable_plan</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">plan</span><span class="p">:</span> <span class="n">ExecutablePlan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StructuredPlan</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a structured runtime view from a compiled plan.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build a structured runtime view from a compiled plan."""</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">required_runtime_capabilities</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">RuntimeCapability</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return capabilities required by the original executable plan.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return capabilities required by the original executable plan."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">required_runtime_capabilities</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">accepts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">capabilities</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">RuntimeCapability</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether the offered capabilities satisfy this plan.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether the offered capabilities satisfy this plan."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">required_runtime_capabilities</span> <span class="o">&lt;=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">capabilities</span><span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RuntimeSession</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Immutable orchestration snapshot; ``OptimizationState`` is the state carrier.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Immutable orchestration snapshot; ``OptimizationState`` is the state carrier."""</span>
 
     <span class="n">plan</span><span class="p">:</span> <span class="n">ExecutablePlan</span> <span class="o">|</span> <span class="n">SequentialPlan</span> <span class="o">|</span> <span class="n">StructuredPlan</span>
     <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
@@ -1476,33 +1476,33 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="p">(</span><span class="n">ExecutablePlan</span><span class="p">,</span> <span class="n">SequentialPlan</span><span class="p">,</span> <span class="n">StructuredPlan</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RuntimeSession plan must be an executable plan&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RuntimeSession plan must be an executable plan"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">,</span> <span class="n">OptimizationState</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RuntimeSession state must be an OptimizationState&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RuntimeSession state must be an OptimizationState"</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">finished</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span>
             <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">observable</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;RuntimeSession finished and observable must be booleans&quot;</span>
+                <span class="s2">"RuntimeSession finished and observable must be booleans"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">step_index</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">step_index</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RuntimeSession step_index must be an integer&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RuntimeSession step_index must be an integer"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">step_index</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RuntimeSession step_index must not be negative&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RuntimeSession step_index must not be negative"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">generation_open</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RuntimeSession generation_open must be a boolean&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RuntimeSession generation_open must be a boolean"</span><span class="p">)</span>
         <span class="n">frames</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">frames</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">RegionFrame</span><span class="p">)</span> <span class="k">for</span> <span class="n">frame</span> <span class="ow">in</span> <span class="n">frames</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;RuntimeSession frames must contain RegionFrame values&quot;</span>
+                <span class="s2">"RuntimeSession frames must contain RegionFrame values"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;frames&quot;</span><span class="p">,</span> <span class="n">frames</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"frames"</span><span class="p">,</span> <span class="n">frames</span><span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RuntimeStep</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The outcome of exactly one ``ExecutionRuntime.advance`` call.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""The outcome of exactly one ``ExecutionRuntime.advance`` call."""</span>
 
     <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="n">node_results</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">NodeResult</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
@@ -1514,35 +1514,35 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">,</span> <span class="n">OptimizationState</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RuntimeStep state must be an OptimizationState&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RuntimeStep state must be an OptimizationState"</span><span class="p">)</span>
         <span class="n">results</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">node_results</span><span class="p">)</span>
         <span class="n">executed_node_ids</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">executed_node_ids</span><span class="p">)</span>
         <span class="n">refused</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">refused_commands</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">NodeResult</span><span class="p">)</span> <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">results</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;RuntimeStep node_results must contain NodeResult values&quot;</span>
+                <span class="s2">"RuntimeStep node_results must contain NodeResult values"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">RuntimeCommand</span><span class="p">)</span> <span class="k">for</span> <span class="n">command</span> <span class="ow">in</span> <span class="n">refused</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;RuntimeStep refused_commands must contain RuntimeCommand values&quot;</span>
+                <span class="s2">"RuntimeStep refused_commands must contain RuntimeCommand values"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node_id</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">node_id</span> <span class="ow">in</span> <span class="n">executed_node_ids</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;RuntimeStep executed_node_ids must contain strings&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"RuntimeStep executed_node_ids must contain strings"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">observable</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">finished</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;RuntimeStep observable and finished must be booleans&quot;</span>
+                <span class="s2">"RuntimeStep observable and finished must be booleans"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">session</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">session</span><span class="p">,</span> <span class="n">RuntimeSession</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;RuntimeStep session must be a RuntimeSession or None&quot;</span>
+                <span class="s2">"RuntimeStep session must be a RuntimeSession or None"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;node_results&quot;</span><span class="p">,</span> <span class="n">results</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;executed_node_ids&quot;</span><span class="p">,</span> <span class="n">executed_node_ids</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;refused_commands&quot;</span><span class="p">,</span> <span class="n">refused</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"node_results"</span><span class="p">,</span> <span class="n">results</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"executed_node_ids"</span><span class="p">,</span> <span class="n">executed_node_ids</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"refused_commands"</span><span class="p">,</span> <span class="n">refused</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">recompile_requested</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Whether this step contains a recompile request.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Whether this step contains a recompile request."""</span>
         <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
             <span class="nb">isinstance</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">RequestRecompile</span><span class="p">)</span>
             <span class="ow">and</span> <span class="n">command</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">refused_commands</span>
@@ -1554,7 +1554,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ExecutionRuntime">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ExecutionRuntime.html#saealib.core.ExecutionRuntime">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ExecutionRuntime</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Protocol consumed by a runner; concrete execution is a later unit.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Protocol consumed by a runner; concrete execution is a later unit."""</span>
 
     <span class="n">capabilities</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">RuntimeCapability</span><span class="p">]</span>
 
@@ -1563,27 +1563,27 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">plan</span><span class="p">:</span> <span class="n">ExecutablePlan</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RuntimeSession</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a session from a compiled plan and existing state.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Create a session from a compiled plan and existing state."""</span>
         <span class="o">...</span></div>
 
 
 <div class="viewcode-block" id="ExecutionRuntime.advance">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ExecutionRuntime.html#saealib.core.ExecutionRuntime.advance">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">advance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">RuntimeSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RuntimeStep</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Advance exactly one runtime step.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Advance exactly one runtime step."""</span>
         <span class="o">...</span></div>
 </div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">validate_plan_contracts</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">ExecutablePlan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read each compiled node contract once and reject a stale plan.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Read each compiled node contract once and reject a stale plan."""</span>
     <span class="n">snapshots</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">contract_snapshots</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">snapshots</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="n">stale_node</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">nodes</span><span class="p">:</span>
-        <span class="n">contract_method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;contract&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">contract_method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">"contract"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">contract_method</span><span class="p">):</span>
             <span class="n">stale_node</span> <span class="o">=</span> <span class="n">stale_node</span> <span class="ow">or</span> <span class="n">node</span><span class="o">.</span><span class="n">component_id</span>
             <span class="k">continue</span>
@@ -1592,7 +1592,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">current</span> <span class="o">!=</span> <span class="n">expected</span><span class="p">:</span>
             <span class="n">stale_node</span> <span class="o">=</span> <span class="n">stale_node</span> <span class="ow">or</span> <span class="n">node</span><span class="o">.</span><span class="n">component_id</span>
     <span class="k">if</span> <span class="n">stale_node</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">StalePlanError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;stale_plan: node </span><span class="si">{</span><span class="n">stale_node</span><span class="si">!r}</span><span class="s2"> contract changed&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">StalePlanError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"stale_plan: node </span><span class="si">{</span><span class="n">stale_node</span><span class="si">!r}</span><span class="s2"> contract changed"</span><span class="p">)</span>
 </pre></div>
 
                 </article>
@@ -1643,7 +1643,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

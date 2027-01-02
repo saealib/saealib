@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.problem.pymoo_problem のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Adapter exposing an already-constructed pymoo Problem as saealib&#39;s Problem.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Adapter exposing an already-constructed pymoo Problem as saealib's Problem."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -974,13 +974,13 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_EvalCache</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One-slot memo so F/G/H for a given x cost exactly one pymoo evaluation.</span>
+<span class="w">    </span><span class="sd">"""One-slot memo so F/G/H for a given x cost exactly one pymoo evaluation.</span>
 
-<span class="sd">    saealib&#39;s ``SerialEvaluator`` calls ``evaluate_constraints(x)`` and then</span>
+<span class="sd">    saealib's ``SerialEvaluator`` calls ``evaluate_constraints(x)`` and then</span>
 <span class="sd">    ``evaluate(x, g)`` back-to-back for the same ``x``. Without this cache, an</span>
 <span class="sd">    n-constraint problem would trigger ``n + 1`` pymoo evaluations per</span>
 <span class="sd">    candidate instead of one.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pymoo_problem</span><span class="p">:</span> <span class="n">PymooCoreProblem</span><span class="p">,</span> <span class="n">n_ieq</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_eq</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_problem</span> <span class="o">=</span> <span class="n">pymoo_problem</span>
@@ -992,20 +992,20 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return cached ``(F, G, H)`` for ``x``, recomputing on a cache miss.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return cached ``(F, G, H)`` for ``x``, recomputing on a cache miss."""</span>
         <span class="n">key</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">tobytes</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_key</span><span class="p">:</span>
             <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_problem</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
                 <span class="n">x</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:],</span> <span class="n">return_as_dictionary</span><span class="o">=</span><span class="kc">True</span>
             <span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">&quot;F&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"F"</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_g</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">&quot;G&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"G"</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_ieq</span> <span class="o">&gt;</span> <span class="mi">0</span>
                 <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
             <span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_h</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">&quot;H&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"H"</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_eq</span> <span class="o">&gt;</span> <span class="mi">0</span>
                 <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
             <span class="p">)</span>
@@ -1016,7 +1016,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="PymooProblem">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PymooProblem.html#saealib.PymooProblem">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">PymooProblem</span><span class="p">(</span><span class="n">Problem</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Adapter wrapping a pymoo Problem instance as a saealib ``Problem``.</span>
 
 <span class="sd">    Lets researchers who already have a pymoo ``Problem`` definition (test</span>
@@ -1028,7 +1028,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        An already-constructed pymoo problem instance with finite ``xl``/``xu``.</span>
 <span class="sd">    eq_tolerance : float, optional</span>
 <span class="sd">        Feasibility tolerance forwarded to each :class:`EqualityConstraint`</span>
-<span class="sd">        built from the pymoo problem&#39;s ``H`` (equality constraint) output.</span>
+<span class="sd">        built from the pymoo problem's ``H`` (equality constraint) output.</span>
 <span class="sd">        Default: 1e-6.</span>
 <span class="sd">    **problem_kwargs</span>
 <span class="sd">        Forwarded to :class:`~saealib.problem.problem.Problem` (e.g.</span>
@@ -1044,7 +1044,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Unlike opfunu (scalar, single-objective), pymoo problems are</span>
 <span class="sd">    batch-evaluated (``_evaluate(X, out)``) and may declare inequality</span>
 <span class="sd">    (``G``) and equality (``H``) constraints. :meth:`evaluate_batch` exploits</span>
-<span class="sd">    this by calling the wrapped pymoo problem&#39;s own vectorized ``evaluate``</span>
+<span class="sd">    this by calling the wrapped pymoo problem's own vectorized ``evaluate``</span>
 <span class="sd">    once for the whole batch; callers going through :meth:`evaluate` /</span>
 <span class="sd">    :meth:`evaluate_constraints` one row at a time instead fall back to the</span>
 <span class="sd">    one-slot ``_EvalCache``, which still collapses the per-row</span>
@@ -1055,9 +1055,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    problem itself already negates what you want to maximize.</span>
 
 <span class="sd">    ``G`` maps to :class:`InequalityConstraint` (``threshold=0.0``, no sign</span>
-<span class="sd">    flip — both conventions agree on &quot;feasible when &lt;= 0&quot;); ``H`` maps to</span>
+<span class="sd">    flip — both conventions agree on "feasible when &lt;= 0"); ``H`` maps to</span>
 <span class="sd">    :class:`EqualityConstraint` without modification.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="PymooProblem.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PymooProblem.html#saealib.PymooProblem.__init__">[ドキュメント]</a>
@@ -1070,9 +1070,9 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">pymoo_problem</span><span class="o">.</span><span class="n">xl</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">pymoo_problem</span><span class="o">.</span><span class="n">xu</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;PymooProblem requires the wrapped pymoo problem to define &quot;</span>
-                <span class="s2">&quot;finite xl/xu bounds; got xl=&quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">pymoo_problem</span><span class="o">.</span><span class="n">xl</span><span class="si">!r}</span><span class="s2">, xu=</span><span class="si">{</span><span class="n">pymoo_problem</span><span class="o">.</span><span class="n">xu</span><span class="si">!r}</span><span class="s2">.&quot;</span>
+                <span class="s2">"PymooProblem requires the wrapped pymoo problem to define "</span>
+                <span class="s2">"finite xl/xu bounds; got xl="</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">pymoo_problem</span><span class="o">.</span><span class="n">xl</span><span class="si">!r}</span><span class="s2">, xu=</span><span class="si">{</span><span class="n">pymoo_problem</span><span class="o">.</span><span class="n">xu</span><span class="si">!r}</span><span class="s2">."</span>
             <span class="p">)</span>
 
         <span class="n">n_ieq</span> <span class="o">=</span> <span class="n">pymoo_problem</span><span class="o">.</span><span class="n">n_ieq_constr</span>
@@ -1118,8 +1118,8 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="PymooProblem.evaluate_batch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PymooProblem.html#saealib.PymooProblem.evaluate_batch">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Evaluate a batch via the wrapped pymoo problem&#39;s own vectorized ``evaluate``.</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Evaluate a batch via the wrapped pymoo problem's own vectorized ``evaluate``.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1133,15 +1133,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            ``(n, n_constraints)``; column order matches ``self.constraints``</span>
 <span class="sd">            (inequality columns from ``G`` first, then equality columns from</span>
 <span class="sd">            ``H``).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pymoo_problem</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">return_as_dictionary</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">f_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">&quot;F&quot;</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">f_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"F"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">g_parts</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pymoo_problem</span><span class="o">.</span><span class="n">n_ieq_constr</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">g_parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">&quot;G&quot;</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
+            <span class="n">g_parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"G"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pymoo_problem</span><span class="o">.</span><span class="n">n_eq_constr</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">g_parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">&quot;H&quot;</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
+            <span class="n">g_parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"H"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
         <span class="n">g_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">(</span><span class="n">g_parts</span><span class="p">)</span> <span class="k">if</span> <span class="n">g_parts</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">f_batch</span><span class="p">,</span> <span class="n">g_batch</span></div>
 </div>
@@ -1196,7 +1196,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

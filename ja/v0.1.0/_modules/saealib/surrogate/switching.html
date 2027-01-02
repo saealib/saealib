@@ -42,8 +42,8 @@
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../../../_static/documentation_options.js?v=98e9f989"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -957,7 +957,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.surrogate.switching のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""</span>
 <span class="sd">Accuracy-based module and parameter switching helpers for the ``iterate()`` loop.</span>
 
 <span class="sd">All switchers inherit :class:`AccuracyBasedSurrogateSwitcher` and expose a</span>
@@ -969,7 +969,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        optimizer.set_surrogate_manager(</span>
 <span class="sd">            switcher.switch(optimizer.surrogate_manager.last_accuracy)</span>
 <span class="sd">        )</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -984,13 +984,13 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.accuracy</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogateAccuracy</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.manager</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogateManager</span>
 
-<span class="n">T</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">&quot;T&quot;</span><span class="p">)</span>
+<span class="n">T</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="AccuracyBasedSurrogateSwitcher">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AccuracyBasedSurrogateSwitcher.html#saealib.AccuracyBasedSurrogateSwitcher">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">AccuracyBasedSurrogateSwitcher</span><span class="p">(</span><span class="n">ABC</span><span class="p">,</span> <span class="n">Generic</span><span class="p">[</span><span class="n">T</span><span class="p">]):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Abstract base for accuracy-driven module and parameter switching.</span>
+<span class="w">    </span><span class="sd">"""Abstract base for accuracy-driven module and parameter switching.</span>
 
 <span class="sd">    Implementations return a replacement surrogate manager, optimization</span>
 <span class="sd">    strategy, or numeric parameter based on the most recent accuracy snapshot.</span>
@@ -1001,13 +1001,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            optimizer.set_strategy(</span>
 <span class="sd">                switcher.switch(optimizer.surrogate_manager.last_accuracy)</span>
 <span class="sd">        )</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="AccuracyBasedSurrogateSwitcher.switch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AccuracyBasedSurrogateSwitcher.html#saealib.AccuracyBasedSurrogateSwitcher.switch">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">switch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accuracy</span><span class="p">:</span> <span class="n">SurrogateAccuracy</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">T</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the replacement value for the next step.</span>
+<span class="w">        </span><span class="sd">"""Return the replacement value for the next step.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1020,7 +1020,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        T</span>
 <span class="sd">            Replacement module or parameter value.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1028,8 +1028,8 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="ManagerSwitcher">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ManagerSwitcher.html#saealib.ManagerSwitcher">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">ManagerSwitcher</span><span class="p">(</span><span class="n">AccuracyBasedSurrogateSwitcher</span><span class="p">[</span><span class="s2">&quot;SurrogateManager&quot;</span><span class="p">]):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Switch between two surrogate managers based on an accuracy threshold.</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ManagerSwitcher</span><span class="p">(</span><span class="n">AccuracyBasedSurrogateSwitcher</span><span class="p">[</span><span class="s2">"SurrogateManager"</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""Switch between two surrogate managers based on an accuracy threshold.</span>
 
 <span class="sd">    Returns ``primary`` when ``metric &gt;= threshold``, ``fallback`` otherwise,</span>
 <span class="sd">    including when accuracy is unavailable or the metric is non-finite.</span>
@@ -1042,10 +1042,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Manager used when accuracy is poor or not yet available.</span>
 <span class="sd">    metric : str</span>
 <span class="sd">        Metric key in :class:`~saealib.surrogate.accuracy.SurrogateAccuracy`.</span>
-<span class="sd">        Default: ``&quot;spearman&quot;``.</span>
+<span class="sd">        Default: ``"spearman"``.</span>
 <span class="sd">    threshold : float</span>
 <span class="sd">        Minimum acceptable metric value. Default: ``0.5``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="ManagerSwitcher.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ManagerSwitcher.html#saealib.ManagerSwitcher.__init__">[ドキュメント]</a>
@@ -1054,7 +1054,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">primary</span><span class="p">:</span> <span class="n">SurrogateManager</span><span class="p">,</span>
         <span class="n">fallback</span><span class="p">:</span> <span class="n">SurrogateManager</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;spearman&quot;</span><span class="p">,</span>
+        <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"spearman"</span><span class="p">,</span>
         <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">primary</span> <span class="o">=</span> <span class="n">primary</span>
@@ -1066,11 +1066,11 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ManagerSwitcher.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ManagerSwitcher.html#saealib.ManagerSwitcher.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the manager-switcher contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the manager-switcher contract."""</span>
         <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
             <span class="n">parts</span><span class="o">=</span><span class="p">(</span>
-                <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;primary&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">primary</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
-                <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;fallback&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">fallback</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
+                <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"primary"</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">primary</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
+                <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"fallback"</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">fallback</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
             <span class="p">),</span>
         <span class="p">)</span></div>
 
@@ -1078,7 +1078,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ManagerSwitcher.switch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ManagerSwitcher.html#saealib.ManagerSwitcher.switch">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">switch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accuracy</span><span class="p">:</span> <span class="n">SurrogateAccuracy</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateManager</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return primary or fallback based on the metric threshold.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return primary or fallback based on the metric threshold."""</span>
         <span class="k">if</span> <span class="n">accuracy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">fallback</span>
         <span class="n">v</span> <span class="o">=</span> <span class="n">accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metric</span><span class="p">)</span>
@@ -1091,8 +1091,8 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="StrategySwitcher">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.StrategySwitcher.html#saealib.StrategySwitcher">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">StrategySwitcher</span><span class="p">(</span><span class="n">AccuracyBasedSurrogateSwitcher</span><span class="p">[</span><span class="s2">&quot;OptimizationStrategy&quot;</span><span class="p">]):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Switch between optimization strategies based on an accuracy threshold.</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">StrategySwitcher</span><span class="p">(</span><span class="n">AccuracyBasedSurrogateSwitcher</span><span class="p">[</span><span class="s2">"OptimizationStrategy"</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""Switch between optimization strategies based on an accuracy threshold.</span>
 
 <span class="sd">    Generalizes a threshold-based switch between two strategies to an</span>
 <span class="sd">    arbitrary accuracy metric and pair of strategies: use ``primary``</span>
@@ -1101,7 +1101,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    strategy such as IB or GB).</span>
 
 <span class="sd">    Passing ``mid`` and ``mid_threshold`` opts into a three-way split</span>
-<span class="sd">    that mirrors Hanawa et al. (2025)&#39;s IB/GB/PS recommendation instead of</span>
+<span class="sd">    that mirrors Hanawa et al. (2025)'s IB/GB/PS recommendation instead of</span>
 <span class="sd">    a two-way one: ``fallback`` below ``threshold``, ``mid`` between</span>
 <span class="sd">    ``threshold`` and ``mid_threshold``, ``primary`` at or above</span>
 <span class="sd">    ``mid_threshold``. Both must be supplied together — see Parameters.</span>
@@ -1113,7 +1113,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    fallback : OptimizationStrategy</span>
 <span class="sd">        Strategy used when accuracy is poor (e.g. IB or GB).</span>
 <span class="sd">    metric : str</span>
-<span class="sd">        Metric key. Default: ``&quot;spearman&quot;``.</span>
+<span class="sd">        Metric key. Default: ``"spearman"``.</span>
 <span class="sd">    threshold : float</span>
 <span class="sd">        Minimum acceptable metric value to leave ``fallback``.</span>
 <span class="sd">        Default: ``0.56``.</span>
@@ -1126,7 +1126,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    mid_threshold : float or None</span>
 <span class="sd">        Minimum metric value to move from ``mid`` to ``primary`` in</span>
 <span class="sd">        three-way mode. Must be supplied together with ``mid`` — there is</span>
-<span class="sd">        no default, since the paper&#39;s PS-viable band is narrow and</span>
+<span class="sd">        no default, since the paper's PS-viable band is narrow and</span>
 <span class="sd">        accuracy-metric-dependent. Default: ``None``.</span>
 
 <span class="sd">    Raises</span>
@@ -1144,7 +1144,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    two-strategy approximation, so 0.56 is best used as an IB/GB boundary</span>
 <span class="sd">    rather than as a PS-switching threshold — callers pairing</span>
 <span class="sd">    ``primary=PS`` with the default two-way mode should be aware of the</span>
-<span class="sd">    mismatch. To reproduce the paper&#39;s three-way recommendation exactly,</span>
+<span class="sd">    mismatch. To reproduce the paper's three-way recommendation exactly,</span>
 <span class="sd">    pass ``mid`` (GB) and ``mid_threshold=1.0`` alongside</span>
 <span class="sd">    ``primary`` (PS), ``fallback`` (IB), and ``threshold=0.57``::</span>
 
@@ -1166,7 +1166,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    (2025). Impact of surrogate model accuracy on performance and model</span>
 <span class="sd">    management strategy in surrogate-assisted evolutionary algorithms.</span>
 <span class="sd">    *Array*, 27, 100461.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="StrategySwitcher.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.StrategySwitcher.html#saealib.StrategySwitcher.__init__">[ドキュメント]</a>
@@ -1175,13 +1175,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">primary</span><span class="p">:</span> <span class="n">OptimizationStrategy</span><span class="p">,</span>
         <span class="n">fallback</span><span class="p">:</span> <span class="n">OptimizationStrategy</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;spearman&quot;</span><span class="p">,</span>
+        <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"spearman"</span><span class="p">,</span>
         <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.56</span><span class="p">,</span>
         <span class="n">mid</span><span class="p">:</span> <span class="n">OptimizationStrategy</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">mid_threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="p">(</span><span class="n">mid</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span><span class="n">mid_threshold</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;mid and mid_threshold must be provided together&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"mid and mid_threshold must be provided together"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">primary</span> <span class="o">=</span> <span class="n">primary</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">fallback</span> <span class="o">=</span> <span class="n">fallback</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">metric</span> <span class="o">=</span> <span class="n">metric</span>
@@ -1193,14 +1193,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="StrategySwitcher.contract">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.StrategySwitcher.html#saealib.StrategySwitcher.contract">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the strategy-switcher contract.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the strategy-switcher contract."""</span>
         <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;primary&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">primary</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
-            <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;fallback&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">fallback</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
+            <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"primary"</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">primary</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
+            <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"fallback"</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">fallback</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
         <span class="p">]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">mid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;mid&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mid</span><span class="o">.</span><span class="n">contract</span><span class="p">(),</span> <span class="n">optional</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"mid"</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mid</span><span class="o">.</span><span class="n">contract</span><span class="p">(),</span> <span class="n">optional</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span><span class="n">parts</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">parts</span><span class="p">))</span></div>
 
@@ -1208,7 +1208,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="StrategySwitcher.switch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.StrategySwitcher.html#saealib.StrategySwitcher.switch">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">switch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accuracy</span><span class="p">:</span> <span class="n">SurrogateAccuracy</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OptimizationStrategy</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return primary, mid (if configured), or fallback based on the metric.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return primary, mid (if configured), or fallback based on the metric."""</span>
         <span class="k">if</span> <span class="n">accuracy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">fallback</span>
         <span class="n">v</span> <span class="o">=</span> <span class="n">accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metric</span><span class="p">)</span>
@@ -1229,7 +1229,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="GenCtrlSwitcher">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GenCtrlSwitcher.html#saealib.GenCtrlSwitcher">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">GenCtrlSwitcher</span><span class="p">(</span><span class="n">AccuracyBasedSurrogateSwitcher</span><span class="p">[</span><span class="nb">int</span><span class="p">]):</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Adjust gen_ctrl via exponential smoothing (Repický et al., 2017).</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""Adjust gen_ctrl via exponential smoothing (Repický et al., 2017).</span>
 
 <span class="sd">    The surrogate error is estimated from an accuracy metric, exponentially</span>
 <span class="sd">    smoothed, then linearly mapped to gen_ctrl:</span>
@@ -1254,7 +1254,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    update_rate : float</span>
 <span class="sd">        Smoothing rate ``r_u`` in (0, 1]. Default: ``0.5``.</span>
 <span class="sd">    metric : str</span>
-<span class="sd">        Metric key. Default: ``&quot;spearman&quot;``.</span>
+<span class="sd">        Metric key. Default: ``"spearman"``.</span>
 <span class="sd">    initial_error : float</span>
 <span class="sd">        Initial smoothed error before the first observation.</span>
 <span class="sd">        Default: ``0.5`` (neutral).</span>
@@ -1264,7 +1264,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    smoothed_error : float</span>
 <span class="sd">        Current exponentially smoothed error estimate. Inspect to monitor</span>
 <span class="sd">        the internal state during an ``iterate()`` run.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="GenCtrlSwitcher.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GenCtrlSwitcher.html#saealib.GenCtrlSwitcher.__init__">[ドキュメント]</a>
@@ -1274,15 +1274,15 @@ window.runMermaid = runMermaid;</script>
         <span class="n">gm_max</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span>
         <span class="n">gm_min</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">update_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
-        <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;spearman&quot;</span><span class="p">,</span>
+        <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"spearman"</span><span class="p">,</span>
         <span class="n">initial_error</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mi">0</span> <span class="o">&lt;</span> <span class="n">update_rate</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;update_rate must be in (0, 1]&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"update_rate must be in (0, 1]"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">gm_min</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;gm_min must be &gt;= 0&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"gm_min must be &gt;= 0"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">gm_max</span> <span class="o">&lt;</span> <span class="n">gm_min</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;gm_max must be &gt;= gm_min&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"gm_max must be &gt;= gm_min"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">gm_max</span> <span class="o">=</span> <span class="n">gm_max</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">gm_min</span> <span class="o">=</span> <span class="n">gm_min</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">update_rate</span> <span class="o">=</span> <span class="n">update_rate</span>
@@ -1293,7 +1293,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="GenCtrlSwitcher.switch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GenCtrlSwitcher.html#saealib.GenCtrlSwitcher.switch">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">switch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accuracy</span><span class="p">:</span> <span class="n">SurrogateAccuracy</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Update smoothed error and return new gen_ctrl.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Update smoothed error and return new gen_ctrl."""</span>
         <span class="k">if</span> <span class="n">accuracy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">v</span> <span class="o">=</span> <span class="n">accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metric</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">v</span><span class="p">):</span>
@@ -1306,7 +1306,7 @@ window.runMermaid = runMermaid;</script>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_to_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">metric</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;spearman&quot;</span><span class="p">,</span> <span class="s2">&quot;r2&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">metric</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"spearman"</span><span class="p">,</span> <span class="s2">"r2"</span><span class="p">):</span>
             <span class="k">return</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">value</span><span class="p">)))</span></div>
 
@@ -1360,7 +1360,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

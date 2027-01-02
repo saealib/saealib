@@ -47,7 +47,7 @@ Before implementing the component, inspect the methods on the base class and the
 
 Components subclass `Component`; the run binds the reserved `rng` and `problem` attributes and uses `pending` for changes held until a commit point.
 Pass through `Optimizer` constructor arguments, or replace a component at runtime with `ReplaceComponent`.
-When porting a 0.1.0 component, the 0.1.0 role signatures and their 0.2.0b1 replacements are listed under [Role method arguments](../migration.md#role-method-arguments). An initializer implements `initial_candidates(...)`; the former `initialize()` hook does not run and raises `NotImplementedError` naming the replacement.
+When porting a 0.1.0 component, the 0.1.0 role signatures and their 0.2.0b1 replacements are listed under {ref}`Role method arguments <role-method-arguments>`. An initializer implements `initial_candidates(...)`; an initializer that defines only the old 0.1.0 `initialize(self, provider, problem)` hook does not run and raises `NotImplementedError` naming the replacement.
 
 For a default that means "not given", use `None` or an `enum` member, not `object()`; see "Construction time and use time" in [Component](../framework/component.md).
 

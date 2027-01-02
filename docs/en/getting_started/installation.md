@@ -30,7 +30,7 @@ On a fresh install, `pip install saealib` without `--pre` installs the latest st
 See [here](#install-options) for the available options.
 
 :::{warning}
-Public names and APIs of this beta may change across beta releases. The Fidelity planners (`sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion`) are refused before a run, and saving or resuming a run is not supported; the `resume` subcommand shown by `saealib --help` is refused with the same message. `max_fe` is a soft limit that a started step can exceed; `Problem.hard_max_fe` is a strict limit that is never exceeded.
+Public names and APIs of this beta may change across beta releases. The Fidelity planners (`sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion`) are refused before a run, and saving or resuming a run is not supported; `saealib --help` lists only `run`, while `saealib resume --run ...` is still accepted and refused with the same message. `max_fe` is a soft limit that a started step can exceed; `Problem.hard_max_fe` is a strict limit that is never exceeded.
 :::
 
 ## Specifying a version

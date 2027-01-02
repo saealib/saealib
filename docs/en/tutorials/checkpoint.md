@@ -85,7 +85,7 @@ To preserve reproducibility, recreate the `sl.surrogate.manager.SurrogateManager
 
 The current runtime does not support saving or resuming a run.
 `CheckpointCallback` is exported for compatibility but constructing it raises `ConfigurationError`, and `OptimizationState` has no `save` or `load` method.
-`Optimizer` also has no `run_from` or `checkpoint_path` arguments. The `saealib` command-line help still lists a `resume` subcommand, but `saealib resume --run ...` exits with a configuration error because resume is not supported in this version.
+`Optimizer` also has no `run_from` or `checkpoint_path` arguments. The `saealib` command-line help lists only `run`, but the direct `saealib resume --run ...` command exits with a configuration error because resume is not supported in this version.
 
 To rerun an experiment with the same configuration, rebuild the `Optimizer` with the same component settings and create a new runtime with the same seed as shown above.
 `Result.history_series()` and the History tables recorded during a run remain available for analyzing a completed run; they are not a resume format.

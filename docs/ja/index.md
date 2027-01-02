@@ -39,7 +39,7 @@ pip install --upgrade "saealib==0.2.0b1"
 pip install --upgrade --pre saealib
 ```
 
-Fidelityプランナー（`sl.evaluation_planner.Fidelity`と`sl.evaluation_planner.FidelityPromotion`）は実行前に拒否され、実行の保存と再開には対応していません。`saealib --help`に表示される`resume`サブコマンドも同じメッセージで拒否されます。公開名とAPIはベータリリース間で変わる可能性があります。`max_fe`は開始したステップが超えることのある緩い上限で、`Problem.hard_max_fe`は決して超えない厳密な上限です。0.1.0からの変更は[移行ガイド](migration.md)を参照してください。
+Fidelityプランナー（`sl.evaluation_planner.Fidelity`と`sl.evaluation_planner.FidelityPromotion`）は実行前に拒否され、実行の保存と再開には対応していません。`saealib --help`に表示されるのは`run`だけで、`saealib resume --run ...`を直接実行した場合は同じメッセージで拒否されます。公開名とAPIはベータリリース間で変わる可能性があります。`max_fe`は開始したステップが超えることのある緩い上限で、`Problem.hard_max_fe`は決して超えない厳密な上限です。0.1.0からの変更は[移行ガイド](migration.md)を参照してください。
 
 ## ドキュメント
 

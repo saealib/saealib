@@ -189,7 +189,7 @@ For example, `from saealib.operators import CrossoverSBX, MutationPolynomial, Se
 | `GradientRepairHandler()` | `Optimizer(repair=sl.repair.Gradient(...))` |
 | `Problem(comparator=..., eps_cv=..., eps_obj=...)` | `Optimizer(comparator=...)`, `minimize(comparator=...)`, or `maximize(comparator=...)`; set `constraint_rule` and `eps_obj` on that comparator |
 
-- Stage, pipeline, and graph-extension APIs (`Stage`, `Pipeline`, `Branch`, `Loop`, `Repeat`, `Condition`, `stage_component`, and the stage classes) are removed. Subclass `sl.component.Component` and implement role methods: `Algorithm.ask()`/`tell()`, `OptimizationStrategy.propose()`/`apply_results()`, `Initializer.initial_candidates()`, `Surrogate.fit()`/`predict()`, `AcquisitionFunction.prepare()`/`evaluate()`, `FeedbackBuilder.build()`, `EvaluationPlanner.plan()`, and `Repair.repair()`. Use `sl.transition` types and `Runtime` requests for mid-run changes. A custom initializer that still defines the 0.1.0 `initialize()` hook does not run; defining only that hook raises `NotImplementedError` naming `initialize()` and the replacement `initial_candidates(population, archive, *, limit) -> Population`. Implement `initial_candidates()` instead.
+- Stage, pipeline, and graph-extension APIs (`Stage`, `Pipeline`, `Branch`, `Loop`, `Repeat`, `Condition`, `stage_component`, and the stage classes) are removed. Subclass `sl.component.Component` and implement role methods: `Algorithm.ask()`/`tell()`, `OptimizationStrategy.propose()`/`apply_results()`, `Initializer.initial_candidates()`, `Surrogate.fit()`/`predict()`, `AcquisitionFunction.prepare()`/`evaluate()`, `FeedbackBuilder.build()`, `EvaluationPlanner.plan()`, and `Repair.repair()`. Use `sl.transition` types and `Runtime` requests for mid-run changes. A custom initializer that still defines the old 0.1.0 `initialize(self, provider, problem)` hook does not run; defining only that hook raises `NotImplementedError` naming `initialize()` and the replacement `initial_candidates(population, archive, *, limit) -> Population`. Implement `initial_candidates()` instead.
 - `IslandModel` is renamed `sl.execution.Islands` (also `sl.Islands`). `ThreadPoolEvaluator` is removed; use `sl.evaluator.Async(sl.evaluator.Serial())` or `sl.evaluator.Joblib`. The other evaluator names move to `saealib.evaluator` as listed in the tables below.
 - Evaluators return raw `f` and `g`; `EvaluationResult` no longer has `cv`, and the run derives `cv` with `violation_aggregator`. `Problem.evaluate()` returns raw objective values and `Problem.evaluate_constraints()` returns raw `g`.
 - `Problem.direction` is the only direction. Comparators, acquisition functions, and `default_comparator` no longer take `direction` in their constructors. Pass `direction=` to `sort_population()`, `rank_population()`, `compare_population()`, `prepare()`, and `evaluate()` for direct calls outside a run. `weights` are importance values for objectives and remain non-negative; replace `weights=[-2.0, 1.0]` with `weights=[2.0, 1.0]` and put the direction on the `Problem`.
@@ -324,6 +324,66 @@ for k in (1, 3):
 
 - An objective or constraint function that returns `NaN` now fails the evaluation with `ValueError` and follows `on_failure` and `retry_limit` when configured. In 0.1.0 `DirectStrategy` ran to the end and could return `nan`. A `NaN` constraint value no longer counts as satisfied; infinite values remain valid.
 
+### Refused assignments on `Optimizer` and `Comparator`
+
+Assigning any of the removed `Optimizer` attributes `algorithm`, `evaluation_planner`, `feedback_builder`, `acquisition`, `surrogate_manager`, `evaluator`, `history_channels`, `async_evaluation_scheduler`, `cbmanager`, `instance_name`, or `surrogate` raises `ConfigurationError` (`unknown_declared_value`) naming the replacement. Assigning `eps_cv` on a `Comparator` also raises `ConfigurationError` (`unknown_declared_value`). The relocation table shows where each value belongs:
+
+| Refused assignment | Correct placement |
+|---|---|
+| `optimizer.algorithm = ...` | `Optimizer(problem, algorithm=...)`, or `algorithm=` on the strategy |
+| `optimizer.evaluation_planner = ...` | `Optimizer(problem, strategy=...(... evaluation_planner=...))`, or `evaluation_planner=` on the strategy constructor |
+| `optimizer.feedback_builder = ...` | `Optimizer(problem, strategy=...(... feedback=...))`, or `feedback=` on the strategy constructor |
+| `optimizer.acquisition = ...` | `Optimizer(problem, acquisition=...)`, or `acquisition=` on a strategy that has that child |
+| `optimizer.surrogate_manager = ...` | `Optimizer(problem, surrogate=...)`, or `surrogate_manager=` on a strategy that has that child |
+| `optimizer.evaluator = ...` | `optimizer.create_runtime(evaluator=...)`, or `minimize(..., evaluator=...)`/`maximize(..., evaluator=...)` |
+| `optimizer.history_channels = ...` | `optimizer.create_runtime(record=...)`, or `minimize(..., record=...)`/`maximize(..., record=...)` |
+| `optimizer.async_evaluation_scheduler = ...` | `optimizer.create_runtime(evaluator=sl.evaluator.Async(...))` with a refilling strategy such as `sl.strategy.SteadyState`; use `sl.strategy.Direct()` for an algorithm the refilling strategy refuses |
+| `optimizer.cbmanager = ...` | `runtime.callbacks` and `runtime.callbacks.register(...)` |
+| `optimizer.instance_name = ...` | removed; a run has no instance name and there is no replacement |
+| `optimizer.surrogate = ...` | `Optimizer(problem, surrogate=...)` |
+| `comparator.eps_cv = ...` | `Optimizer(problem, comparator=sl.comparator.SingleObjective(constraint_rule=sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)))`, or `sl.controller.EpsilonSchedule` / `runtime.request(sl.SetParameter("comparator.constraint_rule", "eps_cv", ...))` |
+
+`strategy`, `comparator`, `termination`, and `initializer` assignments on `Optimizer` remain allowed and take effect when a new runtime is created. During an active run, direct assignment on the optimizer or any bound component is refused by the unchanged active-run rule; use `runtime.optimizer.pending`, `runtime.request(...)`, or a controller. In particular, replace a running algorithm with `runtime.request(sl.ReplaceComponent("strategy.algorithm", ...))` and change the relaxation with `runtime.request(sl.SetParameter("comparator.constraint_rule", "eps_cv", ...))`. The `Problem` assignments refused by #491 (`problem.comparator`, `problem.eps_cv`, `problem.eps_obj`, and `problem.handler`) raise `ValidationError` as described above.
+
+For example, place the values at construction and runtime creation:
+
+```python
+import numpy as np
+import saealib as sl
+
+problem = sl.Problem(
+    lambda x: float(np.sum(x**2)),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+optimizer = sl.Optimizer(
+    problem,
+    strategy=sl.strategy.IndividualBased(
+        evaluation_ratio=0.2,
+        algorithm=sl.algorithm.PSO(),
+        acquisition=sl.acquisition.MeanPrediction(),
+        evaluation_planner=sl.evaluation_planner.EvaluateAll(),
+        feedback=sl.feedback.TrueOnly(),
+    ),
+    surrogate=sl.surrogate.manager.Local(
+        sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+    ),
+    comparator=sl.comparator.SingleObjective(
+        constraint_rule=sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=1e-3)
+    ),
+    initializer=sl.initializer.LHS(4, 2),
+    termination=sl.max_fe(8),
+)
+with optimizer.create_runtime(
+    seed=0, evaluator=sl.evaluator.Serial(), record=["summary"]
+) as runtime:
+    runtime.callbacks.register(sl.callback.RunStartEvent, lambda event: None)
+    runtime.run()
+```
+
 ## Replaced access paths
 
 These common 0.1.0 expressions now raise an error. Use the replacement path instead.
@@ -333,15 +393,54 @@ These common 0.1.0 expressions now raise an error. Use the replacement path inst
 | `optimizer.cbmanager.register(...)` | `'Optimizer' object has no attribute 'cbmanager'` | `runtime.callbacks.register(...)` |
 | `optimizer.surrogate_manager.last_accuracy` | `'Optimizer' object has no attribute 'surrogate_manager'` | `runtime.optimizer.strategy.surrogate_manager.last_accuracy` on a strategy that has that child, such as `sl.strategy.IndividualBased` |
 | A custom `Mutation` or `Crossover` that calls the `rng` argument directly | `'NoneType' object has no attribute 'random'` | Inside a run the operator role method receives `rng=None`; use `self.rng`, or `rng if rng is not None else self.rng` |
-| `IslandModel(...).run()` | `module 'saealib' has no attribute 'IslandModel'`; `'Islands' object has no attribute 'run'` | `islands = sl.Islands([...], problem=problem)`; run it with `with islands.create_runtime(seed=0) as runtime: runtime.run()` |
-| Reading `problem.eps_cv` | `'Problem' object has no attribute 'eps_cv'` | Report feasibility with `result.feasible` or per-constraint `violation_from_value()` as in the [constraints tutorial](tutorials/constraints.md); the search-side relaxation is `comparator.constraint_rule.eps_cv` |
+| `IslandModel(...).run()` | `module 'saealib' has no attribute 'IslandModel'`; `'Islands' object has no attribute 'run'` | `islands = sl.Islands([...], problem=problem)` with a separate `problem.derive()` for each island that has its own budget; run it with `with islands.create_runtime(seed=0) as runtime: runtime.run()` |
+| Reading `problem.eps_cv` | `Problem has no attribute 'eps_cv'; use comparator.constraint_rule.FeasibilityFirst(eps_cv=...) in the comparator rule of Optimizer(problem, comparator=...), or register controller.EpsilonSchedule with Runtime.add_controller()` | Report feasibility with `result.feasible` or per-constraint `violation_from_value()` as in the [constraints tutorial](tutorials/constraints.md); the search-side relaxation is `comparator.constraint_rule.eps_cv` |
 | Reading `ctx.lb`, `ctx.ub`, `ctx.dim`, `ctx.rng`, or `ctx.history` in a callback or component | `'OptimizationState' object has no attribute 'lb'` (and `ub`, `dim`, `rng`, `history`) | Use `state.problem.lb`, `state.problem.ub`, and `state.problem.dim`; in a component use `self.rng`; for history use `result.history`. Callback `event.ctx` is the same `OptimizationState` observation, and role methods no longer receive a `ctx` parameter |
 | `event.archive.delete(...)` in a callback | `a published collection view has no attribute 'delete'` | No replacement: observations and published collections are read-only. Change working collections through components, strategies, transitions, `runtime.request(...)`, or `pending` before publication |
+
+Each island that carries its own `max_fe` needs a problem copy from `problem.derive()`; passing the same `problem` to every island raises `ConfigurationError`.
+
+```python
+import numpy as np
+import saealib as sl
+
+p = sl.Problem(
+    lambda x: float(np.sum(x**2)),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+
+
+def island(q, i):
+    return sl.Optimizer(
+        q,
+        strategy=sl.strategy.Direct(
+            n_offspring=2, algorithm=sl.algorithm.PSO()
+        ),
+        initializer=sl.initializer.LHS(4, 4, i),
+        termination=sl.max_fe(12),
+    )
+
+
+try:
+    sl.Islands([island(p, i) for i in (0, 1)], problem=p).create_runtime(seed=0)
+except sl.ConfigurationError:
+    print("same problem refused")
+
+with sl.Islands(
+    [island(p.derive(), i) for i in (0, 1)], problem=p
+).create_runtime(seed=0) as runtime:
+    runtime.run()
+    print(runtime.result().fe)
+```
 
 (role-method-arguments)=
 ## Role method arguments
 
-A class that keeps a 0.1.0 role signature is refused at class definition with `ConfigurationError` (`role_signature_mismatch`). `ctx` was removed from role methods; use `self.problem`, `self.rng`, `self.progress`, `self.shared`, and `self.archives` instead. The table compares the 0.1.0 base-class signatures with the 0.2.0b1 ones; optional trailing parameters may be omitted or absorbed by `**kwargs` as described in [Custom components](tutorials/custom_components.md).
+Many of the mismatched signatures in the table are refused at class definition with `ConfigurationError` (`role_signature_mismatch`). Others are not refused there and fail or are ignored at run time: an initializer that defines only the old 0.1.0 `initialize(self, provider, problem)` hook raises `NotImplementedError` naming `initial_candidates(population, archive, *, limit)` when a run requests its initial candidates; a custom `OptimizationStrategy` that implements only `step(self, ctx, provider)` raises an empty `NotImplementedError`, and a subclass of a bundled strategy that overrides `build_graph(provider)` is silently ignored; a `Mutation` or `Crossover` that calls the `rng` argument directly fails with `'NoneType' object has no attribute ...` (see above); a `Surrogate.post_fit` hook that reads `ctx.fe` keeps working, while one that reads `ctx.archive` raises `'Progress' object has no attribute 'archive'`; and a `TerminationCondition.__call__(self, ctx)` that reads `ctx.fe` keeps working. `ctx` was removed from role methods; use `self.problem`, `self.rng`, `self.progress`, `self.shared`, and `self.archives` instead. The table compares the 0.1.0 base-class signatures with the 0.2.0b1 ones; optional trailing parameters may be omitted or absorbed by `**kwargs` as described in [Custom components](tutorials/custom_components.md).
 
 | Role or method | 0.1.0 | 0.2.0b1 |
 |---|---|---|
@@ -377,7 +476,7 @@ Built-in log messages use the public module loggers `saealib.surrogate` (surroga
 ## Limits in 0.2.0b1
 
 - `sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion` (renamed from the 0.1.0 root names `saealib.FidelityEvaluation` and `saealib.FidelityPromotion`) are exported, but any configuration containing them is refused before a run with `ConfigurationError` (`fidelity_planner_unavailable`). Use a custom `sl.evaluation_planner.EvaluationPlanner` until they are replaced.
-- Saving and resuming runs is not supported. `CheckpointCallback`, `experiment.latest_checkpoint()`, `experiment.resume_trial()`, and the `checkpoint_interval` option on `ExperimentConfig` and `run_trial()` raise `ConfigurationError`. The removed `OptimizationState.save()`/`load()` and `Optimizer.save_pickle()`/`load_pickle()` methods are absent and raise `AttributeError`. Checkpoint files from 0.1.0 are not migrated. `saealib --help` still lists a `resume` subcommand, but `saealib resume --run ...` exits with a configuration error saying that saving and resuming are not supported by the runtime in this version.
+- Saving and resuming runs is not supported. `CheckpointCallback`, `experiment.latest_checkpoint()`, `experiment.resume_trial()`, and the `checkpoint_interval` option on `ExperimentConfig` and `run_trial()` raise `ConfigurationError`. The removed `OptimizationState.save()`/`load()` and `Optimizer.save_pickle()`/`load_pickle()` methods are absent and raise `AttributeError`. Checkpoint files from 0.1.0 are not migrated. `saealib --help` lists only `run`, while the direct `saealib resume --run ...` command is still accepted and exits with a configuration error saying that saving and resuming are not supported by the runtime in this version.
 - Public names and APIs may change across 0.2.0 beta releases.
 - `max_fe` is a soft limit checked between steps and can be exceeded by a started step; `Problem.hard_max_fe` is a strict limit that is never exceeded.
 - Runtime overhead: in an observed benchmark of a 5-variable sphere with `max_fe=100` (101 actual true evaluations in each version), the median CPU time across five runs was about 1.3–1.4 s compared with about 0.8 s in 0.1.0, about 1.7 times as long. The relative overhead is most visible with cheap objective functions; timing varies by machine and Python environment.

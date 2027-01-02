@@ -189,7 +189,7 @@ print(result.fe, result.x, result.f)
 | `GradientRepairHandler()` | `Optimizer(repair=sl.repair.Gradient(...))` |
 | `Problem(comparator=..., eps_cv=..., eps_obj=...)` | `Optimizer(comparator=...)`、`minimize(comparator=...)`、または`maximize(comparator=...)`。そのコンパレーターに`constraint_rule`と`eps_obj`を設定します |
 
-- ステージ、パイプライン、グラフ拡張のAPI（`Stage`、`Pipeline`、`Branch`、`Loop`、`Repeat`、`Condition`、`stage_component`、各ステージクラス）は削除されました。`sl.component.Component`を継承し、役割のメソッドを実装します：`Algorithm.ask()`/`tell()`、`OptimizationStrategy.propose()`/`apply_results()`、`Initializer.initial_candidates()`、`Surrogate.fit()`/`predict()`、`AcquisitionFunction.prepare()`/`evaluate()`、`FeedbackBuilder.build()`、`EvaluationPlanner.plan()`、`Repair.repair()`。実行中の変更には`sl.transition`の型と`Runtime`へのリクエストを使います。0.1.0の`initialize()`フックだけを定義した独自の初期化器は動作しません。そのフックだけを定義している場合、`initialize()`と置き換え先`initial_candidates(population, archive, *, limit) -> Population`を示す`NotImplementedError`になります。`initial_candidates()`を実装してください。
+- ステージ、パイプライン、グラフ拡張のAPI（`Stage`、`Pipeline`、`Branch`、`Loop`、`Repeat`、`Condition`、`stage_component`、各ステージクラス）は削除されました。`sl.component.Component`を継承し、役割のメソッドを実装します：`Algorithm.ask()`/`tell()`、`OptimizationStrategy.propose()`/`apply_results()`、`Initializer.initial_candidates()`、`Surrogate.fit()`/`predict()`、`AcquisitionFunction.prepare()`/`evaluate()`、`FeedbackBuilder.build()`、`EvaluationPlanner.plan()`、`Repair.repair()`。実行中の変更には`sl.transition`の型と`Runtime`へのリクエストを使います。0.1.0の古い`initialize(self, provider, problem)`フックだけを定義した独自の初期化器は動作しません。そのフックだけを定義している場合、`initialize()`と置き換え先`initial_candidates(population, archive, *, limit) -> Population`を示す`NotImplementedError`になります。`initial_candidates()`を実装してください。
 - `IslandModel`は`sl.execution.Islands`（`sl.Islands`もあります）に改名されました。`ThreadPoolEvaluator`は削除されました。`sl.evaluator.Async(sl.evaluator.Serial())`か`sl.evaluator.Joblib`を使います。その他の評価器の名前は、後半の表のとおり`saealib.evaluator`に移ります。
 - 評価器は生の`f`と`g`を返します。`EvaluationResult`は`cv`を持たなくなり、実行が`violation_aggregator`で`cv`を導出します。`Problem.evaluate()`は生の目的値を返し、`Problem.evaluate_constraints()`は生の`g`を返します。
 - 方向は`Problem.direction`だけです。コンパレーター、獲得関数、`default_comparator`はコンストラクターで`direction`を受け取らなくなりました。実行外の直接呼び出しでは、`sort_population()`、`rank_population()`、`compare_population()`、`prepare()`、`evaluate()`に`direction=`を渡します。`weights`は目的の重要度で、非負です。`weights=[-2.0, 1.0]`は`weights=[2.0, 1.0]`に置き換え、方向は`Problem`に設定します。
@@ -324,6 +324,66 @@ for k in (1, 3):
 
 - 目的関数または制約関数が`NaN`を返すと、評価が`ValueError`で失敗し、設定されていれば`on_failure`と`retry_limit`に従います。0.1.0の`DirectStrategy`は最後まで進み、`nan`を返すことがありました。`NaN`の制約値は満たされたことにならなくなりました。無限大は有効なままです。
 
+### 拒否される`Optimizer`と`Comparator`の代入
+
+削除された`Optimizer`の属性`algorithm`、`evaluation_planner`、`feedback_builder`、`acquisition`、`surrogate_manager`、`evaluator`、`history_channels`、`async_evaluation_scheduler`、`cbmanager`、`instance_name`、`surrogate`へ代入すると、置き換え先を示す`ConfigurationError`（`unknown_declared_value`）になります。`Comparator`の`eps_cv`への代入も`ConfigurationError`（`unknown_declared_value`）になります。値を移す場所は次の表のとおりです。
+
+| 拒否される代入 | 正しい設定場所 |
+|---|---|
+| `optimizer.algorithm = ...` | `Optimizer(problem, algorithm=...)`、または戦略の`algorithm=` |
+| `optimizer.evaluation_planner = ...` | `Optimizer(problem, strategy=...(... evaluation_planner=...))`、または戦略のコンストラクターの`evaluation_planner=` |
+| `optimizer.feedback_builder = ...` | `Optimizer(problem, strategy=...(... feedback=...))`、または戦略のコンストラクターの`feedback=` |
+| `optimizer.acquisition = ...` | `Optimizer(problem, acquisition=...)`、またはその子を持つ戦略の`acquisition=` |
+| `optimizer.surrogate_manager = ...` | `Optimizer(problem, surrogate=...)`、またはその子を持つ戦略の`surrogate_manager=` |
+| `optimizer.evaluator = ...` | `optimizer.create_runtime(evaluator=...)`、または`minimize(..., evaluator=...)`/`maximize(..., evaluator=...)` |
+| `optimizer.history_channels = ...` | `optimizer.create_runtime(record=...)`、または`minimize(..., record=...)`/`maximize(..., record=...)` |
+| `optimizer.async_evaluation_scheduler = ...` | 補充対応の戦略と`optimizer.create_runtime(evaluator=sl.evaluator.Async(...))`（`sl.strategy.SteadyState`など）。補充対応の戦略が拒否するアルゴリズムには`sl.strategy.Direct()`を使います |
+| `optimizer.cbmanager = ...` | `runtime.callbacks`と`runtime.callbacks.register(...)` |
+| `optimizer.instance_name = ...` | 削除。実行にインスタンス名はなく、置き換えはありません |
+| `optimizer.surrogate = ...` | `Optimizer(problem, surrogate=...)` |
+| `comparator.eps_cv = ...` | `Optimizer(problem, comparator=sl.comparator.SingleObjective(constraint_rule=sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)))`、または`sl.controller.EpsilonSchedule` / 実行中の`runtime.request(sl.SetParameter("comparator.constraint_rule", "eps_cv", ...))` |
+
+`Optimizer`への`strategy`、`comparator`、`termination`、`initializer`の代入は引き続き許可され、新しいRuntimeを作るときに反映されます。実行中は、オプティマイザーや束縛済みコンポーネントへの直接代入が変わりない実行中の規則で拒否されます。`runtime.optimizer.pending`、`runtime.request(...)`、またはコントローラーを使います。特に、実行中のアルゴリズムは`runtime.request(sl.ReplaceComponent("strategy.algorithm", ...))`で置き換え、緩和は`runtime.request(sl.SetParameter("comparator.constraint_rule", "eps_cv", ...))`で変更します。#491が`Problem`で拒否する代入（`problem.comparator`、`problem.eps_cv`、`problem.eps_obj`、`problem.handler`）は上で説明したとおり`ValidationError`になります。
+
+たとえば、次のように構築時とRuntime作成時に渡します：
+
+```python
+import numpy as np
+import saealib as sl
+
+problem = sl.Problem(
+    lambda x: float(np.sum(x**2)),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+optimizer = sl.Optimizer(
+    problem,
+    strategy=sl.strategy.IndividualBased(
+        evaluation_ratio=0.2,
+        algorithm=sl.algorithm.PSO(),
+        acquisition=sl.acquisition.MeanPrediction(),
+        evaluation_planner=sl.evaluation_planner.EvaluateAll(),
+        feedback=sl.feedback.TrueOnly(),
+    ),
+    surrogate=sl.surrogate.manager.Local(
+        sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+    ),
+    comparator=sl.comparator.SingleObjective(
+        constraint_rule=sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=1e-3)
+    ),
+    initializer=sl.initializer.LHS(4, 2),
+    termination=sl.max_fe(8),
+)
+with optimizer.create_runtime(
+    seed=0, evaluator=sl.evaluator.Serial(), record=["summary"]
+) as runtime:
+    runtime.callbacks.register(sl.callback.RunStartEvent, lambda event: None)
+    runtime.run()
+```
+
 ## 置き換えが必要なアクセス経路
 
 次の一般的な0.1.0の書き方はエラーになります。代わりに置き換え先の経路を使います。
@@ -333,15 +393,54 @@ for k in (1, 3):
 | `optimizer.cbmanager.register(...)` | `'Optimizer' object has no attribute 'cbmanager'` | `runtime.callbacks.register(...)` |
 | `optimizer.surrogate_manager.last_accuracy` | `'Optimizer' object has no attribute 'surrogate_manager'` | `sl.strategy.IndividualBased`などその子を持つ戦略では`runtime.optimizer.strategy.surrogate_manager.last_accuracy` |
 | `rng`引数を直接使う独自の`Mutation`または`Crossover` | `'NoneType' object has no attribute 'random'` | 実行内では演算子のロールメソッドに`rng=None`が渡ります。`self.rng`、または`rng if rng is not None else self.rng`を使います |
-| `IslandModel(...).run()` | `module 'saealib' has no attribute 'IslandModel'`、`'Islands' object has no attribute 'run'` | `islands = sl.Islands([...], problem=problem)`とし、`with islands.create_runtime(seed=0) as runtime: runtime.run()`で実行します |
-| `problem.eps_cv`を読む | `'Problem' object has no attribute 'eps_cv'` | [制約のチュートリアル](tutorials/constraints.md)のように`result.feasible`または制約ごとの`violation_from_value()`で実行可能性を判定します。探索側の緩和は`comparator.constraint_rule.eps_cv`です |
+| `IslandModel(...).run()` | `module 'saealib' has no attribute 'IslandModel'`、`'Islands' object has no attribute 'run'` | `islands = sl.Islands([...], problem=problem)`とし、各自が予算を持つ島ごとに`problem.derive()`を使います。`with islands.create_runtime(seed=0) as runtime: runtime.run()`で実行します |
+| `problem.eps_cv`を読む | `Problem has no attribute 'eps_cv'; use comparator.constraint_rule.FeasibilityFirst(eps_cv=...) in the comparator rule of Optimizer(problem, comparator=...), or register controller.EpsilonSchedule with Runtime.add_controller()` | [制約のチュートリアル](tutorials/constraints.md)のように`result.feasible`または制約ごとの`violation_from_value()`で実行可能性を判定します。探索側の緩和は`comparator.constraint_rule.eps_cv`です |
 | コールバックやコンポーネントで`ctx.lb`、`ctx.ub`、`ctx.dim`、`ctx.rng`、`ctx.history`を読む | `'OptimizationState' object has no attribute 'lb'`（および`ub`、`dim`、`rng`、`history`） | `state.problem.lb`、`state.problem.ub`、`state.problem.dim`、コンポーネントでは`self.rng`、履歴は`result.history`を使います。コールバックの`event.ctx`は同じ`OptimizationState`の観測で、ロールメソッドは`ctx`引数を受け取らなくなりました |
 | コールバックで`event.archive.delete(...)` | `a published collection view has no attribute 'delete'` | 置き換えはありません。観測と公開されたコレクションは読み取り専用です。作業中のコレクションは公開前にコンポーネント、戦略、トランジション、`runtime.request(...)`、または`pending`で変更します |
+
+各自が`max_fe`を持つ島には`problem.derive()`で作った問題のコピーが必要です。すべての島に同じ`problem`を渡すと`ConfigurationError`になります。
+
+```python
+import numpy as np
+import saealib as sl
+
+p = sl.Problem(
+    lambda x: float(np.sum(x**2)),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+
+
+def island(q, i):
+    return sl.Optimizer(
+        q,
+        strategy=sl.strategy.Direct(
+            n_offspring=2, algorithm=sl.algorithm.PSO()
+        ),
+        initializer=sl.initializer.LHS(4, 4, i),
+        termination=sl.max_fe(12),
+    )
+
+
+try:
+    sl.Islands([island(p, i) for i in (0, 1)], problem=p).create_runtime(seed=0)
+except sl.ConfigurationError:
+    print("same problem refused")
+
+with sl.Islands(
+    [island(p.derive(), i) for i in (0, 1)], problem=p
+).create_runtime(seed=0) as runtime:
+    runtime.run()
+    print(runtime.result().fe)
+```
 
 (role-method-arguments)=
 ## ロールメソッドの引数
 
-0.1.0のロールのシグネチャを残したクラスは、クラス定義時に`ConfigurationError`（`role_signature_mismatch`）で拒否されます。`ctx`はロールメソッドから削除されました。代わりに`self.problem`、`self.rng`、`self.progress`、`self.shared`、`self.archives`を使います。次の表は0.1.0の基底クラスのシグネチャと0.2.0b1のシグネチャを比べます。末尾の任意引数は、[独自コンポーネント](tutorials/custom_components.md)に書くとおり省略するか`**kwargs`で受け取れます。
+表のシグネチャの多くは、クラス定義時に`ConfigurationError`（`role_signature_mismatch`）で拒否されます。一方、次のものは定義時には拒否されず、実行時に失敗するか無視されます：0.1.0の古い`initialize(self, provider, problem)`フックだけを定義した初期化器は、実行が初期候補を求めるときに`initial_candidates(population, archive, *, limit)`を案内する`NotImplementedError`を送出します。`step(self, ctx, provider)`だけを実装した独自の`OptimizationStrategy`は空の`NotImplementedError`になり、組み込みの戦略の派生クラスで`build_graph(provider)`を書き換えたものは黙って無視されます。`rng`引数を直接呼ぶ`Mutation`または`Crossover`は`'NoneType' object has no attribute ...`で失敗します（上記参照）。`Surrogate.post_fit`フックは`ctx.fe`を読むものはそのまま動き、`ctx.archive`を読むものは`'Progress' object has no attribute 'archive'`になります。`ctx.fe`を読む`TerminationCondition.__call__(self, ctx)`もそのまま動きます。`ctx`はロールメソッドから削除されました。代わりに`self.problem`、`self.rng`、`self.progress`、`self.shared`、`self.archives`を使います。次の表は0.1.0の基底クラスのシグネチャと0.2.0b1のシグネチャを比べます。末尾の任意引数は、[独自コンポーネント](tutorials/custom_components.md)に書くとおり省略するか`**kwargs`で受け取れます。
 
 | ロールまたはメソッド | 0.1.0 | 0.2.0b1 |
 |---|---|---|
@@ -377,7 +476,7 @@ for k in (1, 3):
 ## 0.2.0b1の制限
 
 - `sl.evaluation_planner.Fidelity`と`sl.evaluation_planner.FidelityPromotion`（0.1.0のルート名`saealib.FidelityEvaluation`と`saealib.FidelityPromotion`から改名）は公開されていますが、それらを含む構成は実行前に`ConfigurationError`（`fidelity_planner_unavailable`）で拒否されます。置き換えまでは独自の`sl.evaluation_planner.EvaluationPlanner`を使います。
-- 実行の保存と再開には対応していません。`CheckpointCallback`、`experiment.latest_checkpoint()`、`experiment.resume_trial()`、`ExperimentConfig`と`run_trial()`の`checkpoint_interval`オプションは`ConfigurationError`になります。削除された`OptimizationState.save()`/`load()`と`Optimizer.save_pickle()`/`load_pickle()`は存在せず、`AttributeError`になります。0.1.0のチェックポイントファイルは移行されません。`saealib --help`には`resume`サブコマンドがまだ表示されますが、`saealib resume --run ...`はこのバージョンのランタイムが保存と再開に対応していないという設定エラーで終了します。
+- 実行の保存と再開には対応していません。`CheckpointCallback`、`experiment.latest_checkpoint()`、`experiment.resume_trial()`、`ExperimentConfig`と`run_trial()`の`checkpoint_interval`オプションは`ConfigurationError`になります。削除された`OptimizationState.save()`/`load()`と`Optimizer.save_pickle()`/`load_pickle()`は存在せず、`AttributeError`になります。0.1.0のチェックポイントファイルは移行されません。`saealib --help`に表示されるのは`run`だけで、`saealib resume --run ...`を直接実行した場合は受理されたうえで、このバージョンのランタイムが保存と再開に対応していないという設定エラーで終了します。
 - 公開名とAPIは0.2.0のベータリリース間で変わる可能性があります。
 - `max_fe`はステップの合間に確認する緩い上限で、始まったステップが超えることがあります。`Problem.hard_max_fe`は決して超えない厳密な上限です。
 - 実行時の追加コスト：5変数の球関数を`max_fe=100`（実際の真の評価回数は両バージョンとも101回）で計測した5回の中央値は、CPU時間が約1.3〜1.4秒で、0.1.0の約0.8秒に対して約1.7倍でした。目的関数が軽いほど相対的な追加コストは目立ちます。時間はマシンとPython環境によって変わります。

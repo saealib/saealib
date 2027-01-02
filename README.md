@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/_static/logo-dark.svg">
-  <img alt="saealib" src="docs/_static/logo-light.svg" height="60">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/saealib/saealib/main/docs/_static/logo-dark.svg">
+  <img alt="saealib" src="https://raw.githubusercontent.com/saealib/saealib/main/docs/_static/logo-light.svg" height="60">
 </picture>
 
 ![Status: Beta](https://img.shields.io/badge/Status-Beta-orange)
@@ -10,7 +10,7 @@
 [![codecov](https://codecov.io/gh/saealib/saealib/branch/main/graph/badge.svg)](https://codecov.io/gh/saealib/saealib)
 ![pypi-saealib-v](https://img.shields.io/pypi/v/saealib)
 ![pypi-python-v](https://img.shields.io/pypi/pyversions/saealib)
-[![Apache-2.0](https://custom-icon-badges.herokuapp.com/badge/license-Apache%202.0-8BB80A.svg?logo=law&logoColor=white)](LICENSE)
+[![Apache-2.0](https://custom-icon-badges.herokuapp.com/badge/license-Apache%202.0-8BB80A.svg?logo=law&logoColor=white)](https://github.com/saealib/saealib/blob/main/LICENSE)
 [![Downloads](https://static.pepy.tech/badge/saealib)](https://pepy.tech/project/saealib)
 
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -81,7 +81,7 @@ The current beta is `0.2.0b1` and is published as a pre-release. In a fresh envi
 ```bash
 pip install "saealib==0.2.0b1"
 # or with uv
-uv add --prerelease allow "saealib==0.2.0b1"
+uv add "saealib==0.2.0b1"
 ```
 
 `pip install --pre saealib` installs the latest pre-release when the version is not pinned, but `--pre` also allows pre-releases of dependencies: at the time of writing it selected `scipy 2.0.0rc1` instead of the stable `scipy 1.18.1`.
@@ -97,8 +97,9 @@ pip install --upgrade --pre saealib
 
 `saealib` is still pre-1.0. Public names and APIs may change across beta releases. The
 Fidelity planners (`sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion`)
-are refused before a run, and saving or resuming a run is not supported; the `resume`
-subcommand shown by `saealib --help` is refused with the same message. `max_fe` is a soft
+are refused before a run, and saving or resuming a run is not supported; `saealib --help`
+lists only `run`, while the direct `saealib resume --run ...` command is still accepted
+and refused with the same message. `max_fe` is a soft
 limit that a started step can exceed, while `Problem.hard_max_fe` is a strict limit that is
 never exceeded. See the [migration guide](https://saealib.github.io/saealib/dev/migration.html) for changes from 0.1.0.
 
@@ -141,7 +142,7 @@ separately in that environment.
 
 ### Install from source
 
-For contributing or a development setup, see [CONTRIBUTING.md](CONTRIBUTING.md).
+For contributing or a development setup, see [CONTRIBUTING.md](https://github.com/saealib/saealib/blob/main/CONTRIBUTING.md).
 
 ## Quick Start
 
@@ -179,8 +180,8 @@ reference.
 
 ## Contributing
 
-Contributions are welcome! Please refer to [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on how to contribute to this project.
+Contributions are welcome! Please refer to [CONTRIBUTING.md](https://github.com/saealib/saealib/blob/main/CONTRIBUTING.md) for guidelines on how to contribute to this project.
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](https://github.com/saealib/saealib/blob/main/LICENSE)

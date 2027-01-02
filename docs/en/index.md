@@ -40,8 +40,9 @@ pip install --upgrade --pre saealib
 ```
 
 The Fidelity planners (`sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion`)
-are refused before a run, and saving or resuming a run is not supported; the `resume`
-subcommand shown by `saealib --help` is refused with the same message. Public names and APIs
+are refused before a run, and saving or resuming a run is not supported; `saealib --help`
+lists only `run`, while `saealib resume --run ...` is still accepted and refused with the
+same message. Public names and APIs
 may change across beta releases. `max_fe` is a soft limit that a started step can exceed, while
 `Problem.hard_max_fe` is a strict limit that is never exceeded. See the [migration guide](migration.md)
 for changes from 0.1.0.

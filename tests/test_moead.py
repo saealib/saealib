@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 from _support.component_fixtures import FixedRows
 
+import saealib as sl
 from saealib import (
     CategoricalVariable,
     ConfigurationError,
@@ -40,9 +41,10 @@ from saealib.algorithm.moead import (
 )
 from saealib.crossover import SBX, Crossover
 from saealib.decomposition import PBI, Tchebycheff, WeightedSum
-from saealib.feedback import TrueOnly
+from saealib.feedback import FeedbackResult, TrueOnly
 from saealib.initializer import LHS
 from saealib.mutation import Mutation, Polynomial, Uniform
+from saealib.population import Population, PopulationAttribute
 from saealib.registry import build, get, to_spec
 from saealib.strategy import Direct, IndividualBased, PreSelection, SteadyState
 from saealib.surrogate import RBF
@@ -60,23 +62,6 @@ def _variation() -> GeneticVariation:
     return GeneticVariation(
         SBX(prob=0.9, eta=15.0),
         Polynomial(eta=20.0, prob_var=0.3),
-    )
-
-
-def _zdt1(dim: int = 5) -> Problem:
-    def objective(x: Any) -> np.ndarray:
-        row = np.asarray(x, dtype=float)
-        f1 = row[0]
-        g = 1.0 + 9.0 * float(np.sum(row[1:])) / (dim - 1)
-        return np.asarray([f1, g * (1.0 - np.sqrt(max(f1, 0.0) / g))])
-
-    return Problem(
-        objective,
-        dim=dim,
-        n_obj=2,
-        direction=np.asarray([-1.0, -1.0]),
-        lb=[0.0] * dim,
-        ub=[1.0] * dim,
     )
 
 
@@ -138,6 +123,55 @@ def _optimizer(
     )
 
 
+def _moead_population(
+    x: Any,
+    f: Any,
+    ids: Any,
+    *,
+    subproblem: Any = None,
+) -> Population:
+    x_array = np.asarray(x, dtype=float)
+    f_array = np.asarray(f, dtype=float)
+    count = len(x_array)
+    attrs = [
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("x", np.float64, (x_array.shape[1],)),
+        PopulationAttribute("f", np.float64, (f_array.shape[1],)),
+        PopulationAttribute("g", np.float64, (0,)),
+        PopulationAttribute("cv", np.float64, (), default=0.0),
+        PopulationAttribute("subproblem", np.int64, (), default=-1),
+    ]
+    population = Population(attrs, init_capacity=count + 4)
+    data: dict[str, Any] = {
+        "id": np.asarray(ids, dtype=np.int64),
+        "x": x_array,
+        "f": f_array,
+        "g": np.empty((count, 0), dtype=float),
+        "cv": np.zeros(count, dtype=float),
+    }
+    if subproblem is not None:
+        data["subproblem"] = np.asarray(subproblem, dtype=np.int64)
+    population._extend_internal(data, preserve_ids=True)
+    return population
+
+
+def _feedback_result(ids: Any, f: Any) -> FeedbackResult:
+    id_array = np.asarray(ids, dtype=np.int64)
+    return FeedbackResult(
+        candidate_ids=id_array,
+        f=np.asarray(f, dtype=float),
+        g=None,
+        cv=None,
+        evaluated_mask=np.ones(len(id_array), dtype=bool),
+        source=np.zeros(len(id_array), dtype=np.uint8),
+    )
+
+
+def _front_gap(rows: Any) -> float:
+    f = np.asarray(rows, dtype=float)
+    return float(np.mean(f[:, 1] - (1.0 - np.sqrt(np.clip(f[:, 0], 0.0, 1.0)))))
+
+
 def _reject_step(runtime: Any, mode: str) -> None:
     if mode == "stop":
         with pytest.raises(ReplacementRejectedError):
@@ -152,22 +186,36 @@ class _FakeRNG:
         self,
         picks: list[list[int]],
         *,
+        pools: list[list[int]] | None = None,
         random_values: Any = 0.0,
         forced: int = 0,
     ) -> None:
         self._picks = [list(item) for item in picks]
+        self._pools = [list(item) for item in pools] if pools is not None else None
         self._random_values = random_values
         self._forced = forced
+        self.seen_pools: list[np.ndarray] = []
 
     def choice(
         self, pool: Any, size: int | None = None, replace: bool = True
     ) -> np.ndarray:
-        del pool, size, replace
-        return np.asarray(self._picks.pop(0), dtype=np.intp)
+        assert size == 2
+        assert replace is False
+        requested = np.asarray(pool, dtype=np.intp).copy()
+        self.seen_pools.append(requested)
+        if self._pools is not None:
+            np.testing.assert_array_equal(requested, self._pools.pop(0))
+        picked = np.asarray(self._picks.pop(0), dtype=np.intp)
+        assert picked.shape == (2,)
+        assert len(np.unique(picked)) == 2
+        assert set(picked.tolist()) <= set(requested.tolist())
+        return picked
 
     def random(self, size: Any = None) -> np.ndarray:
         if np.ndim(self._random_values) == 0:
             return np.full(size, float(self._random_values), dtype=float)
+        if size is None:
+            return np.asarray(self._random_values, dtype=float).copy()
         return np.broadcast_to(
             np.asarray(self._random_values, dtype=float), size
         ).copy()
@@ -184,7 +232,9 @@ class _RecordingCrossover(Crossover):
     n_parents = 2
     n_children = 2
 
-    def __init__(self) -> None:
+    def __init__(self, *, blend: float = 0.0, prob: float = 1.0) -> None:
+        self.blend = float(blend)
+        self.prob = float(prob)
         self.parent_groups: list[np.ndarray] = []
 
     def crossover_batch(
@@ -197,9 +247,26 @@ class _RecordingCrossover(Crossover):
         groups = np.asarray(parents_batch, dtype=float)
         self.parent_groups.append(groups.copy())
         result = np.empty_like(groups)
-        result[:, 0, :] = groups[:, 0, :]
+        result[:, 0, :] = (1.0 - self.blend) * groups[:, 0, :] + (
+            self.blend * groups[:, 1, :]
+        )
         result[:, 1, :] = groups[:, 1, :]
         return result
+
+
+class _TernaryCrossover(Crossover):
+    n_parents = 3
+    n_children = 2
+
+    def crossover_batch(
+        self,
+        parents_batch: np.ndarray,
+        bounds: tuple[np.ndarray, np.ndarray] | None = None,
+        rng: np.random.Generator | None = None,
+    ) -> np.ndarray:
+        del bounds, rng
+        groups = np.asarray(parents_batch, dtype=float)
+        raise AssertionError(f"binary variation must not cross {len(groups)} groups")
 
 
 class _RecordingMutation(Mutation):
@@ -241,6 +308,70 @@ class _FixedVariation(Variation):
 class _RecordingSubproblems(Variation):
     def __init__(self) -> None:
         self.seen: list[list[int]] = []
+        self.pools: list[list[np.ndarray]] = []
+
+    def make(
+        self,
+        x: np.ndarray,
+        subproblems: np.ndarray,
+        pools: Any,
+        bounds: tuple[np.ndarray, np.ndarray] | None,
+        rng: np.random.Generator | None = None,
+    ) -> np.ndarray:
+        del bounds, rng
+        selected = np.asarray(subproblems, dtype=np.intp)
+        self.seen.append(selected.tolist())
+        self.pools.append(
+            [np.asarray(pool, dtype=np.int64).copy() for pool in list(pools)]
+        )
+        return np.asarray(x, dtype=float)[selected].copy()
+
+
+class _ShufflingVariation(Variation):
+    def __init__(self, dimension: int) -> None:
+        self.dimension = dimension
+        self.seen: list[list[int]] = []
+
+    def make(
+        self,
+        x: np.ndarray,
+        subproblems: np.ndarray,
+        pools: Any,
+        bounds: tuple[np.ndarray, np.ndarray] | None,
+        rng: np.random.Generator | None = None,
+    ) -> np.ndarray:
+        del bounds, rng
+        self.seen.append(np.asarray(subproblems)[::-1].tolist())
+        for pool in pools:
+            pool[:] = np.asarray(pool)[::-1]
+        subproblems[:] = np.asarray(subproblems)[::-1]
+        return np.zeros((len(subproblems), self.dimension), dtype=float)
+
+
+class _ZeroVariation(Variation):
+    def __init__(self, dimension: int) -> None:
+        self.dimension = dimension
+        self.counts: list[int] = []
+
+    def make(
+        self,
+        x: np.ndarray,
+        subproblems: np.ndarray,
+        pools: Any,
+        bounds: tuple[np.ndarray, np.ndarray] | None,
+        rng: np.random.Generator | None = None,
+    ) -> np.ndarray:
+        del x, pools, bounds, rng
+        count = len(subproblems)
+        self.counts.append(count)
+        return np.zeros((count, self.dimension), dtype=float)
+
+
+class _BadShapeVariation(Variation):
+    def __init__(self, dimension: int) -> None:
+        self.dimension = dimension
+        self.fail = True
+        self.calls = 0
 
     def make(
         self,
@@ -251,8 +382,10 @@ class _RecordingSubproblems(Variation):
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         del pools, bounds, rng
+        self.calls += 1
         selected = np.asarray(subproblems, dtype=np.intp)
-        self.seen.append(selected.tolist())
+        if self.fail:
+            return np.zeros((len(selected) + 1, self.dimension), dtype=float)
         return np.asarray(x, dtype=float)[selected].copy()
 
 
@@ -335,9 +468,9 @@ def test_variation_contract_and_moead_argument_validation() -> None:
     assert algorithm.max_replaced == 2
 
 
-def test_check_problem_refuses_mismatched_weights_categories_and_population_size() -> (
-    None
-):
+def test_check_problem_refuses_mismatched_weights_categories_and_population_size(
+    checked_runtime: Any,
+) -> None:
     variation = _variation()
     weights = _weights(2)
 
@@ -370,12 +503,12 @@ def test_check_problem_refuses_mismatched_weights_categories_and_population_size
     assert "1" in str(raised.value)
 
     mismatch = _optimizer(
-        _zdt1(3),
+        sl.benchmarks.zdt1(n_var=3),
         MOEAD(_weights(3), variation, neighbours=2),
         initializer=LHS(2, 2),
     )
     with (
-        mismatch.create_runtime(seed=0) as runtime,
+        checked_runtime(mismatch, seed=0) as runtime,
         pytest.raises(ConfigurationError) as raised,
     ):
         runtime.run()
@@ -409,7 +542,7 @@ def test_variation_formulas_and_runtime_parameters() -> None:
         subproblems,
         [np.asarray([0, 1]), np.asarray([2, 1])],
         (np.asarray([0.0, 0.0]), np.asarray([10.0, 10.0])),
-        rng=_FakeRNG([[0, 1], [2, 1]]),  # type: ignore[arg-type]
+        rng=_FakeRNG([[0, 1], [2, 1]], pools=[[0, 1], [1, 2]]),  # type: ignore[arg-type]
     )
     np.testing.assert_allclose(result, [[1.0, 1.0], [5.0, 5.0]])
     assert len(crossover.parent_groups) == 1
@@ -418,6 +551,42 @@ def test_variation_formulas_and_runtime_parameters() -> None:
         [[[0.0, 0.0], [2.0, 2.0]], [[4.0, 4.0], [2.0, 2.0]]],
     )
     np.testing.assert_allclose(mutation.seen[0], [[0.0, 0.0], [4.0, 4.0]])
+
+    zero_crossover = _RecordingCrossover(blend=1.0, prob=0.0)
+    zero_mutation = _RecordingMutation(amount=1.0)
+    zero_genetic = GeneticVariation(zero_crossover, zero_mutation)
+    zero_result = zero_genetic.make(
+        x,
+        subproblems,
+        [np.asarray([0, 1]), np.asarray([2, 1])],
+        None,
+        rng=_FakeRNG([[0, 1], [2, 1]], pools=[[0, 1], [1, 2]], random_values=0.0),  # type: ignore[arg-type]
+    )
+    np.testing.assert_allclose(zero_result, [[1.0, 1.0], [5.0, 5.0]])
+    assert zero_crossover.parent_groups == []
+    np.testing.assert_allclose(zero_mutation.seen[0], [[0.0, 0.0], [4.0, 4.0]])
+
+    partial_crossover = _RecordingCrossover(blend=1.0)
+    partial_crossover.prob = 0.5
+    partial_mutation = _RecordingMutation(amount=1.0)
+    partial_genetic = GeneticVariation(partial_crossover, partial_mutation)
+    partial_result = partial_genetic.make(
+        x,
+        subproblems,
+        [np.asarray([0, 1]), np.asarray([2, 1])],
+        None,
+        rng=_FakeRNG(
+            [[0, 1], [2, 1]],
+            pools=[[0, 1], [1, 2]],
+            random_values=[0.1, 0.9],
+        ),  # type: ignore[arg-type]
+    )
+    np.testing.assert_allclose(partial_result, [[3.0, 3.0], [5.0, 5.0]])
+    assert len(partial_crossover.parent_groups) == 1
+    np.testing.assert_allclose(
+        partial_crossover.parent_groups[0], [[[0.0, 0.0], [2.0, 2.0]]]
+    )
+    np.testing.assert_allclose(partial_mutation.seen[0], [[2.0, 2.0], [4.0, 4.0]])
 
     with pytest.raises(ValidationError, match="2 distinct"):
         genetic.make(
@@ -429,6 +598,8 @@ def test_variation_formulas_and_runtime_parameters() -> None:
         )
     with pytest.raises(ConfigurationError):
         GeneticVariation(Uniform(), Polynomial(eta=20.0))
+    with pytest.raises(ConfigurationError, match="n_parents"):
+        GeneticVariation(_TernaryCrossover(), Polynomial(eta=20.0))
 
     differential = DifferentialVariation(F=0.5, CR=0.0)
     bounds = (np.asarray([0.0, 0.0]), np.asarray([1.5, 1.5]))
@@ -437,7 +608,12 @@ def test_variation_formulas_and_runtime_parameters() -> None:
         np.asarray([0, 1]),
         [np.asarray([0, 2]), np.asarray([0, 1])],
         bounds,
-        rng=_FakeRNG([[2, 0], [0, 1]], random_values=1.0, forced=1),  # type: ignore[arg-type]
+        rng=_FakeRNG(
+            [[2, 0], [0, 1]],
+            pools=[[0, 2], [0, 1]],
+            random_values=1.0,
+            forced=1,
+        ),  # type: ignore[arg-type]
     )
     np.testing.assert_allclose(cr_zero, [[0.0, 1.5], [1.5, 1.0]])
 
@@ -448,7 +624,12 @@ def test_variation_formulas_and_runtime_parameters() -> None:
         np.asarray([0, 1]),
         [np.asarray([0, 2]), np.asarray([0, 1])],
         bounds,
-        rng=_FakeRNG([[2, 0], [0, 1]], random_values=0.0, forced=1),  # type: ignore[arg-type]
+        rng=_FakeRNG(
+            [[2, 0], [0, 1]],
+            pools=[[0, 2], [0, 1]],
+            random_values=0.0,
+            forced=1,
+        ),  # type: ignore[arg-type]
     )
     np.testing.assert_allclose(cr_one, [[1.5, 1.5], [1.0, 1.0]])
     np.testing.assert_allclose(mutation.seen[0], [[1.5, 1.5], [1.0, 1.0]])
@@ -469,7 +650,7 @@ def test_variation_formulas_and_runtime_parameters() -> None:
 def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
     tmp_path: Path, checked_runtime: Any
 ) -> None:
-    problem = _zdt1(4)
+    problem = sl.benchmarks.zdt1(n_var=4)
     weights = _weights(6)
     algorithm = MOEAD(
         weights,
@@ -563,11 +744,14 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
     )
     configured.set_params(mating_nearby=0.75, max_replaced=1)
     preset_optimizer = _optimizer(
-        _zdt1(4), configured, initializer=LHS(6, 6), termination=max_gen(1)
+        sl.benchmarks.zdt1(n_var=4),
+        configured,
+        initializer=LHS(6, 6),
+        termination=max_gen(1),
     )
     path = save_preset(preset_optimizer, tmp_path / "moead.yaml")
     loaded = load_preset(path)
-    loaded_optimizer = Optimizer(_zdt1(4), **loaded)
+    loaded_optimizer = Optimizer(sl.benchmarks.zdt1(n_var=4), **loaded)
     loaded_algorithm = loaded_optimizer.strategy.algorithm
     assert type(loaded_algorithm) is MOEAD
     assert loaded_algorithm.weights.flags.writeable is False
@@ -579,12 +763,12 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
     assert isinstance(loaded_algorithm.variation, GeneticVariation)
     assert "type: decomposition.PBI" in path.read_text(encoding="utf-8")
 
-    legacy_spec = {
+    dotted_spec = {
         "type": "saealib.decomposition.PBI",
         "params": {"theta": 3.5},
     }
-    assert build(legacy_spec).theta == pytest.approx(3.5)
-    legacy_document = {
+    assert build(dotted_spec).theta == pytest.approx(3.5)
+    dotted_document = {
         "schema_version": 4,
         "strategy": {
             "type": "strategy.Direct",
@@ -594,23 +778,23 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
                     "params": {
                         "weights": weights.tolist(),
                         "variation": to_spec(_variation()),
-                        "decomposition": legacy_spec,
+                        "decomposition": dotted_spec,
                         "neighbours": 2,
                     },
                 }
             },
         },
     }
-    legacy_loaded = load_preset(legacy_document)
-    legacy_algorithm = legacy_loaded["strategy"].algorithm
-    assert isinstance(legacy_algorithm.decomposition, PBI)
-    assert legacy_algorithm.decomposition.theta == pytest.approx(3.5)
+    dotted_loaded = load_preset(dotted_document)
+    dotted_algorithm = dotted_loaded["strategy"].algorithm
+    assert isinstance(dotted_algorithm.decomposition, PBI)
+    assert dotted_algorithm.decomposition.theta == pytest.approx(3.5)
 
 
 def test_moead_transition_carries_ideal_and_subproblem_state(
     checked_runtime: Any,
 ) -> None:
-    problem = _zdt1(4)
+    problem = sl.benchmarks.zdt1(n_var=4)
     weights = _weights(4)
     optimizer = _optimizer(
         problem,
@@ -655,7 +839,7 @@ def test_moead_transition_carries_ideal_and_subproblem_state(
 def test_moead_refused_parameter_and_component_changes_are_atomic(
     mode: str, checked_runtime: Any
 ) -> None:
-    problem = _zdt1(4)
+    problem = sl.benchmarks.zdt1(n_var=4)
     weights = _weights(4)
     algorithm = MOEAD(weights, _variation(), neighbours=2)
     optimizer = _optimizer(
@@ -691,6 +875,13 @@ def test_moead_refused_parameter_and_component_changes_are_atomic(
         )
         _reject_step(runtime, mode)
         assert runtime.optimizer.strategy.algorithm.variation.crossover is old_crossover
+        runtime.request(
+            ReplaceComponent(
+                "strategy.algorithm.variation.crossover", _TernaryCrossover()
+            )
+        )
+        _reject_step(runtime, mode)
+        assert runtime.optimizer.strategy.algorithm.variation.crossover is old_crossover
 
         runtime.request(
             SetParameter("strategy.algorithm", "decomposition", "not a decomposition")
@@ -722,7 +913,7 @@ def test_moead_refused_parameter_and_component_changes_are_atomic(
 
 
 def test_moead_rollback_on_failed_tell_and_clean_retry(checked_runtime: Any) -> None:
-    problem = _zdt1(4)
+    problem = sl.benchmarks.zdt1(n_var=4)
     weights = _weights(4)
     calls = {"count": 0}
     fail = {"enabled": True}
@@ -740,6 +931,7 @@ def test_moead_rollback_on_failed_tell_and_clean_retry(checked_runtime: Any) -> 
             if calls["count"] == 2 and fail["enabled"]:
                 self._ideal = np.full_like(self._ideal, -999.0)
                 self._subproblem_ids = np.zeros_like(self._subproblem_ids)
+                self._mating_local = {999: False}
                 self.decomposition = PBI(theta=99.0)
                 raise RuntimeError("deliberate tell failure")
             return super().tell(population, offspring, feedback, comparator=comparator)
@@ -751,7 +943,7 @@ def test_moead_rollback_on_failed_tell_and_clean_retry(checked_runtime: Any) -> 
         termination=max_gen(5),
     )
     baseline_optimizer = _optimizer(
-        _zdt1(4),
+        sl.benchmarks.zdt1(n_var=4),
         MOEAD(weights, _variation(), neighbours=2),
         initializer=LHS(4, 4),
         termination=max_gen(5),
@@ -769,12 +961,15 @@ def test_moead_rollback_on_failed_tell_and_clean_retry(checked_runtime: Any) -> 
         assert isinstance(placed.decomposition, Tchebycheff)
         before_ideal = np.asarray(placed._ideal, dtype=float).copy()
         before_mapping = np.asarray(placed._subproblem_ids, dtype=np.int64).copy()
+        before_mating = dict(placed._mating_local)
+        assert before_mating
         with pytest.raises(RuntimeError, match="deliberate tell failure"):
             runtime.step()
         after_ideal = np.asarray(placed._ideal, dtype=float)
         after_mapping = np.asarray(placed._subproblem_ids, dtype=np.int64)
         np.testing.assert_allclose(after_ideal, before_ideal)
         np.testing.assert_array_equal(after_mapping, before_mapping)
+        assert placed._mating_local == before_mating
         assert isinstance(placed.decomposition, Tchebycheff)
         fail["enabled"] = False
         runtime.run()
@@ -785,7 +980,7 @@ def test_moead_rollback_on_failed_tell_and_clean_retry(checked_runtime: Any) -> 
 
 
 def test_moead_islands_run_without_warnings(checked_runtime: Any) -> None:
-    problem = _zdt1(4)
+    problem = sl.benchmarks.zdt1(n_var=4)
     weights = _weights(4)
     islands = [
         Optimizer(
@@ -816,7 +1011,7 @@ def test_moead_islands_run_without_warnings(checked_runtime: Any) -> None:
 
 
 def test_moead_refuses_steady_state_and_partial_completion() -> None:
-    problem = _zdt1(4)
+    problem = sl.benchmarks.zdt1(n_var=4)
     algorithm = MOEAD(_weights(4), _variation(), neighbours=2)
     assert algorithm._allows_concurrent_asks is False
     assert algorithm._requires_complete_batch is True
@@ -836,48 +1031,138 @@ def test_moead_refuses_steady_state_and_partial_completion() -> None:
         optimizer.create_runtime(seed=0)
 
 
+@pytest.mark.parametrize("strategy_name", ["individual_based", "preselection"])
 def test_moead_supports_partial_feedback_from_surrogate_strategies(
-    checked_runtime: Any,
+    strategy_name: str, checked_runtime: Any
 ) -> None:
-    for strategy_factory in (
-        lambda algorithm: IndividualBased(
+    problem = sl.benchmarks.zdt1(n_var=4)
+    algorithm = MOEAD(_weights(4), _variation(), neighbours=2)
+    if strategy_name == "individual_based":
+        strategy: Any = IndividualBased(
             0.4,
             algorithm=algorithm,
             surrogate_manager=Global(RBF(kernel=Gaussian())),
             acquisition=MeanPrediction(),
             feedback=TrueOnly(),
-        ),
-        lambda algorithm: PreSelection(
+        )
+    else:
+        strategy = PreSelection(
             4,
             1,
             algorithm=algorithm,
             surrogate_manager=Global(RBF(kernel=Gaussian())),
             acquisition=MeanPrediction(),
-        ),
-    ):
-        problem = _zdt1(4)
-        algorithm = MOEAD(_weights(4), _variation(), neighbours=2)
-        strategy = strategy_factory(algorithm)
-        optimizer = _optimizer(
-            problem,
-            algorithm,
-            initializer=LHS(4, 4),
-            termination=max_gen(3),
-            strategy=strategy,
         )
-        with checked_runtime(optimizer, seed=9) as runtime:
-            runtime.run()
-            observation = runtime.optimizer.observation
-            placed = runtime.optimizer.strategy.algorithm
-            ids = set(observation.population.get_array("id").tolist())
-            assert set(placed._subproblem_ids.tolist()) <= ids
-            assert observation.fe >= 4
+    optimizer = _optimizer(
+        problem,
+        algorithm,
+        initializer=LHS(4, 4),
+        termination=max_gen(3),
+        strategy=strategy,
+    )
+    with checked_runtime(optimizer, seed=9) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+        placed = runtime.optimizer.strategy.algorithm
+        ids = set(observation.population.get_array("id").tolist())
+        assert placed._subproblem_ids is not None
+        assert placed._subproblem_ids.shape == (4,)
+        assert set(placed._subproblem_ids.tolist()) <= ids
+        assert observation.fe >= 4
 
 
-def test_moead_rotates_subproblem_subsets_when_requesting_fewer_children(
+def test_moead_partial_feedback_maps_delivered_values_deterministically() -> None:
+    problem = Problem(
+        lambda x: np.asarray(x, dtype=float),
+        dim=2,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[0.0, 0.0],
+        ub=[5.0, 5.0],
+    )
+    weights = _weights(4)
+    initial_x = np.asarray([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [4.0, 4.0]])
+    initial_ids = np.asarray([10, 11, 12, 13], dtype=np.int64)
+
+    def run_partial(
+        subproblems: list[int], child_ids: list[int], child_x: list[list[float]]
+    ) -> tuple[list[int], np.ndarray]:
+        algorithm = MOEAD(
+            weights,
+            _variation(),
+            decomposition=WeightedSum(),
+            neighbours=2,
+            max_replaced=1,
+        )
+        algorithm._mating_local = {0: True, 2: True}
+        population = _moead_population(initial_x, initial_x, initial_ids)
+        offspring = _moead_population(
+            child_x,
+            child_x,
+            child_ids,
+            subproblem=subproblems,
+        )
+        with sl.standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            algorithm.tell(
+                population,
+                offspring,
+                _feedback_result(child_ids, child_x),
+                comparator=None,
+            )
+        assert algorithm._ideal is not None
+        assert algorithm._subproblem_ids is not None
+        return algorithm._subproblem_ids.tolist(), np.asarray(
+            algorithm._ideal, dtype=float
+        ).copy()
+
+    first_mapping, first_ideal = run_partial([2, 0], [20, 21], [[0.5, 0.5], [0.1, 0.3]])
+    second_mapping, second_ideal = run_partial(
+        [0, 2], [21, 20], [[0.1, 0.3], [0.5, 0.5]]
+    )
+    assert first_mapping == [21, 11, 20, 13]
+    assert second_mapping == first_mapping
+    np.testing.assert_allclose(first_ideal, [0.1, 0.3])
+    np.testing.assert_allclose(second_ideal, first_ideal)
+
+    far_f = np.asarray([[3.0, 2.1]])
+    outcomes: list[list[int]] = []
+    for local in (True, False):
+        algorithm = MOEAD(
+            weights,
+            _variation(),
+            decomposition=WeightedSum(),
+            neighbours=2,
+            max_replaced=1,
+        )
+        algorithm._mating_local = {0: local}
+        population = _moead_population(initial_x, initial_x, initial_ids)
+        offspring = _moead_population(far_f, far_f, [30], subproblem=[0])
+        with sl.standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            algorithm.tell(
+                population,
+                offspring,
+                _feedback_result([30], far_f),
+                comparator=None,
+            )
+        assert algorithm._subproblem_ids is not None
+        outcomes.append(algorithm._subproblem_ids.tolist())
+    assert outcomes[0] == [10, 11, 12, 13]
+    changed = [
+        index
+        for index, (old, new) in enumerate(
+            zip(initial_ids.tolist(), outcomes[1], strict=True)
+        )
+        if old != new
+    ]
+    assert len(changed) == 1
+    assert changed[0] in {2, 3}
+    assert outcomes[1][changed[0]] == 30
+
+
+def test_moead_asks_all_subproblems_even_when_fewer_children_requested(
     checked_runtime: Any,
 ) -> None:
-    problem = _zdt1(3)
+    problem = sl.benchmarks.zdt1(n_var=3)
     weights = _weights(3)
     variation = _RecordingSubproblems()
     algorithm = MOEAD(weights, variation, neighbours=2)
@@ -892,8 +1177,64 @@ def test_moead_rotates_subproblem_subsets_when_requesting_fewer_children(
     with checked_runtime(optimizer, seed=13) as runtime:
         runtime.run()
         placed = runtime.optimizer.strategy.algorithm
-        assert placed.variation.seen == [[0], [1], [2], [0], [1]]
-        assert placed._rotation == 2
+        assert placed.variation.seen == [[0, 1, 2]] * 5
+        assert not hasattr(placed, "_rotation")
+        assert placed._fixed_candidate_count() == 3
+
+
+@pytest.mark.parametrize("strategy_name", ["direct", "individual_based"])
+def test_moead_asks_every_subproblem_after_tell_compacts_population(
+    strategy_name: str, checked_runtime: Any
+) -> None:
+    n_weights = 4
+    steps = 3
+
+    def objective(x: Any) -> np.ndarray:
+        value = float(np.sum(np.asarray(x, dtype=float) ** 2))
+        return np.asarray([value, value])
+
+    problem = Problem(
+        objective,
+        dim=3,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[-1.0, -1.0, -1.0],
+        ub=[1.0, 1.0, 1.0],
+    )
+    variation = _ZeroVariation(3)
+    algorithm = MOEAD(_weights(n_weights), variation, neighbours=n_weights)
+    if strategy_name == "direct":
+        strategy: Any = Direct(algorithm=algorithm)
+    else:
+        strategy = IndividualBased(
+            1.0,
+            algorithm=algorithm,
+            surrogate_manager=Global(RBF(kernel=Gaussian())),
+            acquisition=MeanPrediction(),
+            feedback=TrueOnly(),
+        )
+    optimizer = _optimizer(
+        problem,
+        algorithm,
+        initializer=FixedRows(
+            [
+                [0.5, 0.5, 0.5],
+                [0.6, 0.6, 0.6],
+                [0.7, 0.7, 0.7],
+                [0.8, 0.8, 0.8],
+            ]
+        ),
+        termination=max_fe(n_weights * (1 + steps)),
+        strategy=strategy,
+    )
+    with checked_runtime(optimizer, seed=17, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.step()
+        assert len(runtime.optimizer.observation.population) < n_weights
+        runtime.run()
+        assert runtime.optimizer.observation.fe == n_weights * (1 + steps)
+        placed = runtime.optimizer.strategy.algorithm
+        assert placed.variation.counts == [n_weights] * steps
 
 
 @pytest.mark.parametrize(
@@ -902,10 +1243,10 @@ def test_moead_rotates_subproblem_subsets_when_requesting_fewer_children(
     ids=["tchebycheff", "weighted_sum", "pbi"],
 )
 def test_moead_converges_on_zdt1_with_each_decomposition(
-    make_decomposition: Any,
+    make_decomposition: Any, checked_runtime: Any
 ) -> None:
     weights = _weights(20)
-    problem = _zdt1(5)
+    problem = sl.benchmarks.zdt1(n_var=5)
     algorithm = MOEAD(
         weights,
         _variation(),
@@ -918,21 +1259,20 @@ def test_moead_converges_on_zdt1_with_each_decomposition(
         initializer=LHS(20, 20),
         termination=max_fe(1200),
     )
-    with optimizer.create_runtime(seed=1) as runtime:
+    with checked_runtime(optimizer, seed=1) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
     rows = observation.population.get_array("f")
     assert np.all(np.isfinite(rows))
-    gap = float(np.mean(rows[:, 1] - (1.0 - np.sqrt(np.clip(rows[:, 0], 0.0, 1.0)))))
-    assert gap < 0.1
+    assert _front_gap(rows) < 0.1
 
 
-def test_moead_original_and_de_variation_converge_on_zdt1() -> None:
-    weights = _weights(20)
-    cases = (
+@pytest.mark.parametrize(
+    ("label", "make_variation", "options", "threshold"),
+    [
         (
             "original",
-            GeneticVariation(
+            lambda: GeneticVariation(
                 SBX(prob=0.9, eta=15.0),
                 Polynomial(eta=20.0, prob_var=0.3),
             ),
@@ -941,32 +1281,40 @@ def test_moead_original_and_de_variation_converge_on_zdt1() -> None:
         ),
         (
             "de",
-            DifferentialVariation(Polynomial(eta=20.0, prob_var=0.3), F=0.5, CR=1.0),
+            lambda: DifferentialVariation(
+                Polynomial(eta=20.0, prob_var=0.3), F=0.5, CR=1.0
+            ),
             {"mating_nearby": 0.9, "max_replaced": 2},
             0.05,
         ),
+    ],
+    ids=["original", "de"],
+)
+def test_moead_original_and_de_variation_converge_on_zdt1(
+    label: str,
+    make_variation: Any,
+    options: dict[str, Any],
+    threshold: float,
+    checked_runtime: Any,
+) -> None:
+    weights = _weights(20)
+    algorithm = MOEAD(
+        weights,
+        make_variation(),
+        neighbours=20,
+        **options,
     )
-    for label, variation, options, threshold in cases:
-        algorithm = MOEAD(
-            weights,
-            variation,
-            neighbours=20,
-            **options,
-        )
-        optimizer = _optimizer(
-            _zdt1(5),
-            algorithm,
-            initializer=LHS(20, 20),
-            termination=max_fe(1500),
-        )
-        with optimizer.create_runtime(seed=2) as runtime:
-            runtime.run()
-            observation = runtime.optimizer.observation
-        rows = observation.population.get_array("f")
-        gap = float(
-            np.mean(rows[:, 1] - (1.0 - np.sqrt(np.clip(rows[:, 0], 0.0, 1.0))))
-        )
-        assert gap < threshold, label
+    optimizer = _optimizer(
+        sl.benchmarks.zdt1(n_var=5),
+        algorithm,
+        initializer=LHS(20, 20),
+        termination=max_fe(1500),
+    )
+    with checked_runtime(optimizer, seed=2) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+    rows = observation.population.get_array("f")
+    assert _front_gap(rows) < threshold, label
 
 
 def test_moead_maximization_tracks_min_frame_ideal(checked_runtime: Any) -> None:
@@ -1050,9 +1398,8 @@ def test_moead_infeasible_smaller_cv_replaces_and_max_replaced_limits(
         rows = runtime.optimizer.observation.population.get_array("x")
         assert np.any(np.all(np.isclose(rows, [0.22, 0.22]), axis=1))
         assert len(rows) == 2
-        assert (
-            sum(int(np.any(np.all(np.isclose(rows, row), axis=1))) for row in originals)
-            == 1
+        assert not any(
+            np.any(np.all(np.isclose(rows, row), axis=1)) for row in originals
         )
 
 

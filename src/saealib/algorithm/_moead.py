@@ -205,6 +205,23 @@ class MOEAD(Algorithm):
     _child_roles: ClassVar[Mapping[str, str]] = {"variation": "moead_variation"}
     _allows_concurrent_asks = False
     _requires_complete_batch = True
+    _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
+        "decomposition": (
+            'change the decomposition with SetParameter("strategy.algorithm", '
+            '"decomposition", value); the neighbourhood, ideal point, and '
+            "subproblem map are retained"
+        ),
+        "mating_nearby": (
+            'change mating_nearby with SetParameter("strategy.algorithm", '
+            '"mating_nearby", value); the neighbourhood, ideal point, and '
+            "subproblem map are retained"
+        ),
+        "max_replaced": (
+            'change max_replaced with SetParameter("strategy.algorithm", '
+            '"max_replaced", value); the neighbourhood, ideal point, and '
+            "subproblem map are retained"
+        ),
+    }
 
     def __init__(
         self,
@@ -242,7 +259,6 @@ class MOEAD(Algorithm):
         )
         self._subproblem_ids: np.ndarray | None = None
         self._ideal: np.ndarray | None = None
-        self._rotation = 0
         self._mating_local: dict[int, bool] = {}
 
     def __getstate__(self) -> dict[str, Any]:
@@ -270,8 +286,13 @@ class MOEAD(Algorithm):
     @staticmethod
     def _build_neighbourhood(weights: np.ndarray, neighbours: int) -> np.ndarray:
         distances = ((weights[:, None, :] - weights[None, :, :]) ** 2).sum(axis=2)
-        order = np.argsort(distances, axis=1, kind="stable")
+        np.fill_diagonal(distances, -1.0)
+        order = np.argsort(distances, axis=1, kind="mergesort")
         return np.asarray(order[:, :neighbours], dtype=np.int64)
+
+    def _fixed_candidate_count(self) -> int:
+        """Return the fixed number of children MOEA/D proposes per generation."""
+        return int(self.weights.shape[0])
 
     @updates("decomposition")
     def _change_decomposition(self, decomposition: Decomposition) -> None:
@@ -502,7 +523,12 @@ class MOEAD(Algorithm):
         n_offspring: int | None,
         comparator: Comparator,
     ) -> Population:
-        """Return one candidate per active subproblem.
+        """Return one candidate per subproblem.
+
+        MOEA/D always varies every one of the ``n_weights`` subproblems and
+        returns one child per weight row, like the fixed subproblem count of
+        the weight table.  ``n_offspring`` is accepted for the algorithm
+        protocol and ignored because ``weights`` fixes the batch size.
 
         Parameters
         ----------
@@ -512,46 +538,28 @@ class MOEAD(Algorithm):
         archive : Archive
             Working archive; unused.
         n_offspring : int or None
-            Requested candidate count.  ``None`` or a value at least
-            ``n_weights`` varies all subproblems; a smaller positive value
-            varies a rotating subset of that size.
+            Requested candidate count, ignored.
         comparator : Comparator
             Comparator; unused by MOEA/D.
 
         Returns
         -------
         Population
-            Candidate rows carrying their ``subproblem`` index.
+            One candidate row per subproblem carrying its ``subproblem`` index.
         """
-        del archive, comparator
+        del archive, comparator, n_offspring
         n_weights = int(self.weights.shape[0])
-        if n_offspring is None:
-            target = n_weights
-        else:
-            target = min(n_weights, _positive_int("n_offspring", n_offspring))
         mating_nearby = _checked_mating_nearby(self.mating_nearby)
         mapping = self._mapping_for(population)
-
-        if target == n_weights:
-            selected = np.arange(n_weights, dtype=np.int64)
-            next_rotation = self._rotation
-        else:
-            offset = int(self._rotation) % n_weights
-            selected = (offset + np.arange(target, dtype=np.int64)) % n_weights
-            next_rotation = (offset + target) % n_weights
-
-        if target == 0:
-            candidates = population.empty_like(capacity=0)
-            if "subproblem" not in candidates.schema:
-                candidates.add_columns([_SUBPROBLEM_ATTRIBUTE])
-            return candidates
-
-        local = np.asarray(self.rng.random(target) < mating_nearby, dtype=bool)
+        selected = np.arange(n_weights, dtype=np.int64)
+        local = np.asarray(self.rng.random(n_weights) < mating_nearby, dtype=bool)
         all_indices = np.arange(n_weights, dtype=np.int64)
         pools: list[np.ndarray] = []
         for index, subproblem in enumerate(selected.tolist()):
             if local[index]:
-                pool = np.asarray(self._neighbourhood[int(subproblem)], dtype=np.int64)
+                pool = np.asarray(
+                    self._neighbourhood[int(subproblem)], dtype=np.int64
+                ).copy()
                 if len(np.unique(pool)) < 2:
                     extras = [
                         item
@@ -577,7 +585,7 @@ class MOEAD(Algorithm):
         children = np.asarray(
             self.variation.make(
                 parent_x,
-                selected,
+                selected.copy(),
                 pools,
                 (lower, upper),
                 rng=None,
@@ -585,19 +593,18 @@ class MOEAD(Algorithm):
             dtype=float,
         )
         dimension = int(parent_x.shape[1])
-        if children.shape != (target, dimension):
+        if children.shape != (n_weights, dimension):
             raise ValidationError(
                 f"{_component_name(self.variation)}.make() returned shape "
-                f"{children.shape}; expected {(target, dimension)}"
+                f"{children.shape}; expected {(n_weights, dimension)}"
             )
-        candidates = population.empty_like(capacity=target)
+        candidates = population.empty_like(capacity=n_weights)
         if "subproblem" not in candidates.schema:
             candidates.add_columns([_SUBPROBLEM_ATTRIBUTE])
         candidates.extend(
             {"x": children, "subproblem": selected.astype(np.int64, copy=True)}
         )
         self._subproblem_ids = mapping
-        self._rotation = next_rotation
         self._mating_local = {
             int(subproblem): bool(flag)
             for subproblem, flag in zip(selected.tolist(), local.tolist(), strict=True)
@@ -760,14 +767,9 @@ class MOEAD(Algorithm):
             return child_score <= incumbent_score
 
         max_replaced = _checked_max_replaced(self.max_replaced)
-        offspring_base = len(population)
         for child_position in range(len(offspring)):
             subproblem = int(off_subproblems[child_position])
             child_row = id_to_row[int(off_ids[child_position])]
-            if child_row < offspring_base:
-                raise ValidationError(
-                    "algorithm.MOEAD offspring ids must not repeat population ids"
-                )
             if not finite[child_row]:
                 continue
             local = self._mating_local.get(subproblem, True)

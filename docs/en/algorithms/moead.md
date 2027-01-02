@@ -41,14 +41,14 @@ MOEA/D's diversity comes from the fixed spread of weight vectors and the neighbo
 
 ```{mermaid}
 flowchart TD
-    INIT["Initializer and MOEAD construction<br/>weights, neighbourhoods B(i),<br/>initial population, ideal point tracking<br/>(L1)"] --> GEN
-    subgraph GEN["One generation (sl.strategy.Direct.step)"]
+    INIT["Initializer and MOEAD construction<br/>weights, neighbourhoods B(i),<br/>initial population, ideal point tracking"] --> GEN
+    subgraph GEN["One generation (Runtime.step with Direct)"]
         direction TB
-        ASK["MOEAD.ask()<br/>mating_nearby selects local or global pool →<br/>Variation.make draws two distinct parents →<br/>one child per active subproblem<br/>(L2)"] --> EVAL["True evaluation<br/>(or configured feedback strategy)"]
-        EVAL --> TELL["MOEAD.tell()<br/>minimization frame -f * direction →<br/>update ideal from finite feasible rows →<br/>feasibility-first replacement with max_replaced cap →<br/>update subproblem-to-solution map<br/>(L3, L4, L5)"]
+        ASK["MOEAD.ask()<br/>mating_nearby selects local or global pool →<br/>Variation.make draws two distinct parents →<br/>one child per active subproblem"] --> EVAL["True evaluation<br/>(or configured feedback strategy)"]
+        EVAL --> TELL["MOEAD.tell()<br/>minimization frame -f * direction →<br/>update ideal from finite feasible rows →<br/>feasibility-first replacement with max_replaced cap →<br/>update subproblem-to-solution map"]
     end
     GEN --> TERM{"Termination condition<br/>reached?"}
-    TERM -- "Not yet (L6)" --> GEN
+    TERM -- "Not yet" --> GEN
     TERM -- "Reached" --> RESULT(["Unique surviving rows in result.population<br/>and cumulative result.pareto_archive"])
 ```
 
@@ -56,12 +56,12 @@ flowchart TD
 
 | Role | saealib implementation | Corresponding step |
 |---|---|---|
-| Weight table and neighbourhood | `weights` passed to `sl.algorithm.MOEAD`; `neighbours` sets $T$; squared Euclidean distances with stable order build $B(i)$ | L1 |
-| Initialization | `sl.initializer.LHS(n_init_archive=n_weights, n_init_population=n_weights)` (one initial row per weight) | L1 |
-| Search algorithm | `sl.algorithm.MOEAD` (`ask()` builds one child per active subproblem; `tell()` updates the ideal point, subproblem mapping, and replacements) | L2-L5 |
-| Variation | `sl.algorithm.moead.GeneticVariation(crossover, mutation)` or `sl.algorithm.moead.DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` | L2 |
-| Decomposition | `sl.decomposition.Tchebycheff()` (default), `sl.decomposition.WeightedSum()`, or `sl.decomposition.PBI(theta=5.0)` | L3-L4 |
-| Evaluation strategy | `sl.strategy.Direct(algorithm=algorithm)`; surrogate strategies such as `sl.strategy.IndividualBased` and `sl.strategy.PreSelection` also pass partial feedback to `tell()` | L2-L3 |
+| Weight table and neighbourhood | `weights` passed to `sl.algorithm.MOEAD`; `neighbours` sets $T$; squared Euclidean distances with self-priority and stable order build $B(i)$ | Setup: weight table and neighbourhood |
+| Initialization | `sl.initializer.LHS(n_init_archive=n_weights, n_init_population=n_weights)` (one initial row per weight) | Setup: initial population and ideal point |
+| Search algorithm | `sl.algorithm.MOEAD` (`ask()` builds one child per active subproblem; `tell()` updates the ideal point, subproblem mapping, and replacements) | Ask, evaluation, and tell |
+| Variation | `sl.algorithm.moead.GeneticVariation(crossover, mutation)` or `sl.algorithm.moead.DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` | Ask: child generation |
+| Decomposition | `sl.decomposition.Tchebycheff()` (default), `sl.decomposition.WeightedSum()`, or `sl.decomposition.PBI(theta=5.0)` | Tell: ideal update and replacement |
+| Evaluation strategy | `sl.strategy.Direct(algorithm=algorithm)`; surrogate strategies such as `sl.strategy.IndividualBased` and `sl.strategy.PreSelection` also pass partial feedback to `tell()` | Ask and evaluation |
 
 The original MOEA/D recipe uses genetic variation with no replacement cap:
 
@@ -153,8 +153,14 @@ import numpy as np
 
 
 def simplex_weights(n_partitions, n_obj):
-    if n_obj == 1:
-        return np.ones((1, 1), dtype=float)
+    if not isinstance(n_obj, int) or isinstance(n_obj, bool) or n_obj < 2:
+        raise ValueError("n_obj must be an integer >= 2")
+    if (
+        not isinstance(n_partitions, int)
+        or isinstance(n_partitions, bool)
+        or n_partitions < 1
+    ):
+        raise ValueError("n_partitions must be an integer >= 1")
     rows = []
 
     def visit(prefix, remaining, slots):
@@ -247,7 +253,7 @@ def save_custom_decomposition(path):
 
 `weights` has shape `(n_weights, n_obj)` with `n_weights >= 2`, `n_obj >= 2`, finite non-negative entries and positive row norms; `weights.shape[1]` must equal the problem's objective count. `neighbours` is an integer in `[1, n_weights]` (default `20`), so small weight tables need an explicit smaller value. `mating_nearby` is in `(0, 1]` (default `1.0`). `max_replaced` is `None` (unlimited, default) or a positive integer; the MOEA/D-DE recipe uses `2`.
 
-`GeneticVariation(crossover, mutation)` checks that both children carry the `crossover` and `mutation` roles. `DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` draws two distinct parents `a`, `b` from the pool, forms `x_subproblem + F * (x_a - x_b)`, applies binomial crossover with forced coordinate `j_rand`, clips to bounds, then optionally applies `mutation`; `F` and `CR` are validated runtime parameters (`F >= 0` finite, `CR` in `[0, 1]`).
+`GeneticVariation(crossover, mutation)` checks that both children carry the `crossover` and `mutation` roles and requires a binary crossover (`n_parents == 2`). For each subproblem it draws one uniform gate compared with `crossover.prob`: gated rows are crossed in one batch and keep child 0, ungated rows copy parent 0 without calling the crossover operator, then mutation applies to all children. `DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` draws two distinct parents `a`, `b` from the pool, forms `x_subproblem + F * (x_a - x_b)`, applies binomial crossover with forced coordinate `j_rand`, clips to bounds, then optionally applies `mutation`; `F` and `CR` are validated runtime parameters (`F >= 0` finite, `CR` in `[0, 1]`).
 
 Testing with a small objective matrix exercises the decomposition and replacement rules quickly; use a larger weight table and budget for a converged Pareto front on ZDT1. The default `neighbours=20` exceeds the number of subproblems when fewer than 20 weights are supplied, so pass `neighbours=min(20, n_weights)` or a smaller value.
 

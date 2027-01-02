@@ -17,6 +17,7 @@ import numpy as np
 
 from saealib._argument_checks import _probability
 from saealib._bounds import _clip_finite
+from saealib._component_names import _component_name
 from saealib._rng import _operator_rng
 from saealib.component.base import Component
 from saealib.component.parameters import updates
@@ -225,6 +226,20 @@ register_role(
 )
 
 
+def _checked_binary_crossover(value: Any) -> Crossover:
+    from saealib.algorithm.base import _require_role
+
+    owner = "algorithm.moead.GeneticVariation"
+    crossover = cast(Crossover, _require_role(value, "crossover", owner=owner))
+    if getattr(crossover, "n_parents", None) != 2:
+        raise ConfigurationError(
+            f"{owner} requires a binary crossover with n_parents=2, got "
+            f"{_component_name(crossover)} with "
+            f"n_parents={getattr(crossover, 'n_parents', None)!r}"
+        )
+    return crossover
+
+
 @register("algorithm.moead.GeneticVariation")
 class GeneticVariation(Variation):
     """MOEA/D variation using a GA crossover followed by a GA mutation.
@@ -232,11 +247,13 @@ class GeneticVariation(Variation):
     Parameters
     ----------
     crossover : saealib.crossover.Crossover
-        Crossover operator.  For every subproblem two distinct parents are
-        drawn from its pool, crossed in one batch, and child 0 of each group is
-        kept.
+        Binary crossover operator with ``n_parents == 2``.  For every
+        subproblem two distinct parents are drawn from its pool.  One uniform
+        gate per subproblem is compared with ``crossover.prob``: gated rows are
+        crossed in one batch and keep child 0 of their group, while ungated
+        rows copy parent 0 without calling the crossover operator.
     mutation : saealib.mutation.Mutation
-        Mutation operator applied to the crossed children.
+        Mutation operator applied to all children after crossover.
     """
 
     _child_roles: ClassVar[dict[str, str]] = {
@@ -247,12 +264,7 @@ class GeneticVariation(Variation):
     def __init__(self, crossover: Any, mutation: Any) -> None:
         from saealib.algorithm.base import _require_role
 
-        self.crossover: Crossover = cast(
-            Crossover,
-            _require_role(
-                crossover, "crossover", owner="algorithm.moead.GeneticVariation"
-            ),
-        )
+        self.crossover: Crossover = _checked_binary_crossover(crossover)
         self.mutation: Mutation = cast(
             Mutation,
             _require_role(
@@ -275,7 +287,8 @@ class GeneticVariation(Variation):
         Returns
         -------
         tuple of Diagnostic
-            One error diagnostic when a child carries the wrong role.
+            One error diagnostic per invalid child, including a crossover that
+            is not binary (``n_parents != 2``).
         """
         del problem, population_size
         from saealib.algorithm.base import _require_role
@@ -286,11 +299,18 @@ class GeneticVariation(Variation):
             ("mutation", "mutation"),
         ):
             try:
-                _require_role(
+                child = _require_role(
                     getattr(self, name, None),
                     role,
                     owner="algorithm.moead.GeneticVariation",
                 )
+                if name == "crossover" and getattr(child, "n_parents", None) != 2:
+                    raise ConfigurationError(
+                        "algorithm.moead.GeneticVariation requires a binary "
+                        "crossover with n_parents=2, got "
+                        f"{_component_name(child)} with "
+                        f"n_parents={getattr(child, 'n_parents', None)!r}"
+                    )
             except ConfigurationError as error:
                 diagnostics.append(_error_diagnostic(str(error)))
         return tuple(diagnostics)
@@ -316,8 +336,8 @@ class GeneticVariation(Variation):
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Lower and upper bounds forwarded to the operators.
         rng : numpy.random.Generator or None, optional
-            Random generator used for parent selection and, when given,
-            forwarded to the operators.
+            Random generator used for parent selection, the per-subproblem
+            crossover gate draw, and, when given, forwarded to the operators.
 
         Returns
         -------
@@ -333,34 +353,35 @@ class GeneticVariation(Variation):
             return np.empty((0, dimension), dtype=float)
         selection_rng = _operator_rng(self, rng)
         picks = _parent_pairs(parents, selected_pools, selection_rng)
-        parent_groups = parents[picks]
         operator_rng = rng if explicit else None
         from saealib.algorithm.base import _require_role
 
-        _require_role(
-            self.crossover, "crossover", owner="algorithm.moead.GeneticVariation"
-        )
+        crossover = _checked_binary_crossover(self.crossover)
         _require_role(
             self.mutation, "mutation", owner="algorithm.moead.GeneticVariation"
         )
-        crossover = self.crossover
         mutation_operator = self.mutation
         mutation_bounds = cast(tuple[np.ndarray, np.ndarray], bounds)
-        crossed = np.asarray(
-            crossover.crossover_batch(parent_groups, bounds, rng=operator_rng)
-        )
-        if (
-            crossed.ndim != 3
-            or crossed.shape[0] != len(indices)
-            or crossed.shape[1] < 1
-            or crossed.shape[2] != dimension
-        ):
-            raise ValidationError(
-                "algorithm.moead.GeneticVariation crossover returned shape "
-                f"{crossed.shape}; expected ({len(indices)}, n_children, {dimension}) "
-                "with at least one child"
+        children = np.asarray(parents[picks[:, 0]], dtype=float).copy()
+        gate = selection_rng.random(len(indices)) < crossover.prob
+        if gate.any():
+            parent_groups = parents[picks[gate]]
+            crossed = np.asarray(
+                crossover.crossover_batch(parent_groups, bounds, rng=operator_rng)
             )
-        children = crossed[:, 0, :]
+            gated = int(gate.sum())
+            if (
+                crossed.ndim != 3
+                or crossed.shape[0] != gated
+                or crossed.shape[1] < 1
+                or crossed.shape[2] != dimension
+            ):
+                raise ValidationError(
+                    "algorithm.moead.GeneticVariation crossover returned shape "
+                    f"{crossed.shape}; expected ({gated}, n_children, {dimension}) "
+                    "with at least one child"
+                )
+            children[gate] = crossed[:, 0, :]
         mutated = np.asarray(
             mutation_operator.mutate_batch(children, mutation_bounds, rng=operator_rng)
         )

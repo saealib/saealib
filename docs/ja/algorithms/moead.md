@@ -41,27 +41,27 @@ MOEA/Dの多様性は、支配ランクによる多様性維持ではなく、�
 
 ```{mermaid}
 flowchart TD
-    INIT["Initializer and MOEAD construction<br/>weights, neighbourhoods B(i),<br/>initial population, ideal point tracking<br/>(L1)"] --> GEN
-    subgraph GEN["One generation (sl.strategy.Direct.step)"]
+    INIT["InitializerとMOEADの構築<br/>重み、近傍B(i)、<br/>初期個体群、ideal pointの追跡"] --> GEN
+    subgraph GEN["1世代（Runtime.stepとDirect）"]
         direction TB
-        ASK["MOEAD.ask()<br/>mating_nearby selects local or global pool →<br/>Variation.make draws two distinct parents →<br/>one child per active subproblem<br/>(L2)"] --> EVAL["True evaluation<br/>(or configured feedback strategy)"]
-        EVAL --> TELL["MOEAD.tell()<br/>minimization frame -f * direction →<br/>update ideal from finite feasible rows →<br/>feasibility-first replacement with max_replaced cap →<br/>update subproblem-to-solution map<br/>(L3, L4, L5)"]
+        ASK["MOEAD.ask()<br/>mating_nearbyが局所または全体プールを選択 →<br/>Variation.makeが異なる2親を抽出 →<br/>有効なsubproblemごとに子を1つ生成"] --> EVAL["真の評価<br/>（または設定したfeedback戦略）"]
+        EVAL --> TELL["MOEAD.tell()<br/>最小化フレーム -f * direction →<br/>有限な実行可能行からideal pointを更新 →<br/>max_replaced上限付きの実行可能性優先置換 →<br/>subproblemから解への対応を更新"]
     end
-    GEN --> TERM{"Termination condition<br/>reached?"}
-    TERM -- "Not yet (L6)" --> GEN
-    TERM -- "Reached" --> RESULT(["Unique surviving rows in result.population<br/>and cumulative result.pareto_archive"])
+    GEN --> TERM{"終了条件に<br/>到達したか？"}
+    TERM -- "未到達" --> GEN
+    TERM -- "到達" --> RESULT(["result.populationの重複しない残存行<br/>と累積result.pareto_archive"])
 ```
 
 ## saealibでの構成
 
 | 役割 | saealibでの実装 | 対応ステップ |
 |---|---|---|
-| 重み表と近傍 | `sl.algorithm.MOEAD`に渡す`weights`、$T$を決める`neighbours`。二乗ユークリッド距離と安定順序で$B(i)$を作る | L1 |
-| 初期化 | `sl.initializer.LHS(n_init_archive=n_weights, n_init_population=n_weights)`（重み1行につき初期行1行） | L1 |
-| 探索アルゴリズム本体 | `sl.algorithm.MOEAD`（`ask()`が有効なsubproblemごとに子を作り、`tell()`がideal point、subproblem対応、置換を更新する） | L2-L5 |
-| Variation | `sl.algorithm.moead.GeneticVariation(crossover, mutation)`または`sl.algorithm.moead.DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` | L2 |
-| 分解 | `sl.decomposition.Tchebycheff()`（既定）、`sl.decomposition.WeightedSum()`、`sl.decomposition.PBI(theta=5.0)` | L3-L4 |
-| 評価戦略 | `sl.strategy.Direct(algorithm=algorithm)`。`sl.strategy.IndividualBased`や`sl.strategy.PreSelection`のようなサロゲート戦略も部分評価フィードバックを`tell()`へ渡せる | L2-L3 |
+| 重み表と近傍 | `sl.algorithm.MOEAD`に渡す`weights`、$T$を決める`neighbours`。自分自身を優先した二乗ユークリッド距離と安定順序で$B(i)$を作る | 準備: 重み表と近傍 |
+| 初期化 | `sl.initializer.LHS(n_init_archive=n_weights, n_init_population=n_weights)`（重み1行につき初期行1行） | 準備: 初期個体群とideal point |
+| 探索アルゴリズム本体 | `sl.algorithm.MOEAD`（`ask()`が有効なsubproblemごとに子を作り、`tell()`がideal point、subproblem対応、置換を更新する） | 生成・評価・更新 |
+| Variation | `sl.algorithm.moead.GeneticVariation(crossover, mutation)`または`sl.algorithm.moead.DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` | 生成: 子のvariation |
+| 分解 | `sl.decomposition.Tchebycheff()`（既定）、`sl.decomposition.WeightedSum()`、`sl.decomposition.PBI(theta=5.0)` | 更新: ideal pointと置換 |
+| 評価戦略 | `sl.strategy.Direct(algorithm=algorithm)`。`sl.strategy.IndividualBased`や`sl.strategy.PreSelection`のようなサロゲート戦略も部分評価フィードバックを`tell()`へ渡せる | 生成と評価 |
 
 元のMOEA/Dの構成は、遺伝的variationと置換数上限なしを使います。
 
@@ -153,8 +153,14 @@ import numpy as np
 
 
 def simplex_weights(n_partitions, n_obj):
-    if n_obj == 1:
-        return np.ones((1, 1), dtype=float)
+    if not isinstance(n_obj, int) or isinstance(n_obj, bool) or n_obj < 2:
+        raise ValueError("n_obj must be an integer >= 2")
+    if (
+        not isinstance(n_partitions, int)
+        or isinstance(n_partitions, bool)
+        or n_partitions < 1
+    ):
+        raise ValueError("n_partitions must be an integer >= 1")
     rows = []
 
     def visit(prefix, remaining, slots):
@@ -247,7 +253,7 @@ def save_custom_decomposition(path):
 
 `weights`は形状`(n_weights, n_obj)`で、`n_weights >= 2`、`n_obj >= 2`、有限な非負要素、正の行ノルムを持ちます。`weights.shape[1]`は問題の目的数と一致しなければなりません。`neighbours`は`[1, n_weights]`の整数（既定`20`）なので、重みが20未満のときは明示的に小さい値を渡します。`mating_nearby`は`(0, 1]`（既定`1.0`）です。`max_replaced`は`None`（無制限、既定）または正の整数で、MOEA/D-DEレシピは`2`を使います。
 
-`GeneticVariation(crossover, mutation)`は2つの子が`crossover`ロールと`mutation`ロールを持つことを検査します。`DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)`はプールから異なる2親`a`、`b`を引き、`x_subproblem + F * (x_a - x_b)`を作り、強制座標`j_rand`付きの二項交叉を適用し、範囲で切り詰めてから必要なら`mutation`を適用します。`F`と`CR`は検証される実行中パラメータです（`F >= 0`の有限値、`CR`は`[0, 1]`）。
+`GeneticVariation(crossover, mutation)`は2つの子が`crossover`ロールと`mutation`ロールを持つことを検査し、二親交叉（`n_parents == 2`）を要求します。subproblemごとに`crossover.prob`と比較する一様ゲートを1つ引き、ゲートされた行だけをバッチで交叉して子0を採用し、ゲートされなかった行は交叉演算子を呼ばずに親0を複製します。その後に全子へ突然変異を適用します。`DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)`はプールから異なる2親`a`、`b`を引き、`x_subproblem + F * (x_a - x_b)`を作り、強制座標`j_rand`付きの二項交叉を適用し、範囲で切り詰めてから必要なら`mutation`を適用します。`F`と`CR`は検証される実行中パラメータです（`F >= 0`の有限値、`CR`は`[0, 1]`）。
 
 小さな目的行列で試すと分解と置換ルールを素早く確認できます。ZDT1で収束したパレートフロントを得るには、より大きな重み表と評価予算を使ってください。既定の`neighbours=20`は重みが20個未満だとsubproblem数を超えるため、`neighbours=min(20, n_weights)`かそれより小さい値を渡します。
 

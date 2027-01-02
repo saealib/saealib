@@ -74,7 +74,7 @@ Steady-state multi-objective evolutionary algorithm that incorporates dominated 
 :link: moead
 :link-type: doc
 
-Multi-objective evolutionary algorithm based on decomposition, combining scalar subproblems, neighbourhood-based mating, and differential variation.
+Multi-objective evolutionary algorithm based on decomposition, combining scalar subproblems, neighbourhood-based mating, and genetic or differential variation.
 :::
 
 ::::

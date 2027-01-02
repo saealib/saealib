@@ -4,7 +4,8 @@ Short factor ids in case ids:
 - strategy: direct=Direct, steady=SteadyState,
   ib=IndividualBased, gb=GenerationBased,
   ps=PreSelection.
-- algorithm: ga_*=GA with the named operators, pso=PSO,
+- algorithm: ga_*=GA with the named operators, moead_ga=MOEAD with
+  GeneticVariation, moead_de=MOEAD with DifferentialVariation, pso=PSO,
   pymoo_engine=Pymoo, deap_strategy=DeapGenerateUpdate.
 - surrogate: global_rbf/local_rbf are Global/Local with RBF,
   rfr is SklearnRFR, pairwise is Pairwise.

@@ -362,8 +362,8 @@ class GeneticVariation(Variation):
         )
         mutation_operator = self.mutation
         mutation_bounds = cast(tuple[np.ndarray, np.ndarray], bounds)
-        crossed_full = np.asarray(parents[picks[:, 0]], dtype=float)[:, np.newaxis, :]
-        crossed_full = np.repeat(crossed_full, crossover.n_children, axis=1)
+        child_slots = np.arange(crossover.n_children) % 2
+        crossed_full = np.asarray(parents[picks[:, child_slots]], dtype=float)
         gate = selection_rng.random(len(indices)) < crossover.prob
         if gate.any():
             parent_groups = parents[picks[gate]]
@@ -374,13 +374,13 @@ class GeneticVariation(Variation):
             if (
                 crossed.ndim != 3
                 or crossed.shape[0] != gated
-                or crossed.shape[1] < 1
+                or crossed.shape[1] not in (1, crossover.n_children)
                 or crossed.shape[2] != dimension
             ):
                 raise ValidationError(
                     "algorithm.moead.GeneticVariation crossover returned shape "
-                    f"{crossed.shape}; expected ({gated}, n_children, {dimension}) "
-                    "with at least one child"
+                    f"{crossed.shape}; expected ({gated}, {crossover.n_children}, "
+                    f"{dimension}) or ({gated}, 1, {dimension})"
                 )
             crossed_full[gate] = crossed
         post_crossover = np.asarray(

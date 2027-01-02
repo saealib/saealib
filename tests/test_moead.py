@@ -39,17 +39,20 @@ from saealib.algorithm.moead import (
     GeneticVariation,
     Variation,
 )
+from saealib.comparator import NSGA2
 from saealib.crossover import SBX, Crossover
 from saealib.decomposition import PBI, Decomposition, Tchebycheff, WeightedSum
 from saealib.feedback import FeedbackResult, TrueOnly
 from saealib.initializer import LHS
 from saealib.mutation import Mutation, Polynomial, Uniform
+from saealib.parent_selection import ParentSelection
 from saealib.population import Population, PopulationAttribute
 from saealib.registry import build, get, to_spec
 from saealib.strategy import Direct, IndividualBased, PreSelection, SteadyState
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global
 from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.survivor_selection import Truncation
 from saealib.transition import Transition
 
 
@@ -500,6 +503,17 @@ def test_moead_population_change_keeps_ideal_after_migration() -> None:
     np.testing.assert_allclose(algorithm._ideal, retained)
 
 
+def test_moead_initial_population_change_maps_ids_in_creation_order() -> None:
+    algorithm = MOEAD(_weights(3), _variation(), neighbours=2)
+    population = _moead_population([[0, 0], [1, 1], [2, 2]], [[1, 1]] * 3, [30, 10, 20])
+
+    algorithm.on_population_change(
+        population, np.array([], dtype=np.int64), np.array([], dtype=np.int64)
+    )
+
+    np.testing.assert_array_equal(algorithm._subproblem_ids, [10, 20, 30])
+
+
 def _feedback_result(ids: Any, f: Any, *, cv: Any = None) -> FeedbackResult:
     id_array = np.asarray(ids, dtype=np.int64)
     return FeedbackResult(
@@ -597,6 +611,123 @@ class _RecordingCrossover(Crossover):
         )
         result[:, 1, :] = groups[:, 1, :]
         return result
+
+
+@pytest.mark.parametrize("prob", [0.0, 1.0])
+def test_moead_genetic_post_hook_matches_ga_child_slots_and_applies_everywhere(
+    prob: float,
+) -> None:
+    class PostHookCrossover(Crossover):
+        n_parents = 2
+        n_children = 2
+
+        def __init__(self) -> None:
+            self.prob = prob
+            self.seen: np.ndarray | None = None
+
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            del bounds, rng
+            return np.asarray(parents_batch, dtype=float).copy()
+
+        def post_crossover_batch(self, offspring_batch, parents_batch, rng, ctx=None):
+            del parents_batch, rng, ctx
+            self.seen = np.asarray(offspring_batch, dtype=float).copy()
+            return offspring_batch[:, ::-1, :]
+
+    class FixedParentSelection(ParentSelection):
+        def select(self, population, n_pair, n_parents, rng=None, *, comparator):
+            del population, rng, comparator
+            assert n_parents == 2
+            assert n_pair == len(picks)
+            return picks.copy()
+
+    crossover = PostHookCrossover()
+    variation = GeneticVariation(crossover, Polynomial(prob_var=0.0, eta=20.0))
+    parents = np.asarray([[0.1, 0.2], [0.3, 0.4], [0.6, 0.7], [0.8, 0.9]])
+    seed = 902
+    selection_rng = np.random.default_rng(seed)
+    picks = np.asarray(
+        [
+            selection_rng.choice(np.arange(len(parents)), size=2, replace=False)
+            for _ in parents
+        ]
+    )
+    expected = parents[picks]
+    children = variation.make(
+        parents,
+        np.arange(len(parents)),
+        [np.arange(len(parents))] * len(parents),
+        (np.zeros(2), np.ones(2)),
+        rng=np.random.default_rng(seed),
+    )
+
+    assert crossover.seen is not None
+    # GA gives its crossover post-hook both selected parent slots in this order.
+    np.testing.assert_array_equal(crossover.seen, expected)
+    np.testing.assert_array_equal(children, expected[:, 1])
+
+    ga_crossover = PostHookCrossover()
+    ga = sl.algorithm.GA(
+        crossover=ga_crossover,
+        mutation=Polynomial(prob_var=0.0, eta=20.0),
+        parent_selection=FixedParentSelection(),
+        survivor_selection=Truncation(),
+    )
+    population = _moead_population(
+        parents, np.ones((len(parents), 2)), np.arange(10, 14)
+    )
+    with sl.standalone(
+        ga,
+        problem=_maximization_problem(dim=2),
+        rng=np.random.default_rng(seed),
+    ):
+        ga._raw_offspring(population, NSGA2(), target=len(parents) * 2)
+
+    assert ga_crossover.seen is not None
+    np.testing.assert_array_equal(crossover.seen, ga_crossover.seen)
+
+
+@pytest.mark.parametrize(
+    ("n_children", "returned_children", "raises"),
+    [(2, 3, True), (1, 2, True), (2, 1, False)],
+)
+def test_moead_genetic_validates_crossover_child_count(
+    n_children: int, returned_children: int, raises: bool
+) -> None:
+    class WrongCount(Crossover):
+        n_parents = 2
+
+        def __init__(self) -> None:
+            self.n_children = n_children
+            self.prob = 1.0
+
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            del bounds, rng
+            groups = np.asarray(parents_batch, dtype=float)
+            return np.repeat(groups[:, :1, :], returned_children, axis=1)
+
+    variation = GeneticVariation(WrongCount(), Polynomial(prob_var=0.0, eta=20.0))
+    parents = np.asarray([[0.1, 0.2], [0.3, 0.4], [0.6, 0.7]])
+    if raises:
+        with pytest.raises(
+            ValidationError, match=r"crossover returned shape.*expected"
+        ):
+            variation.make(
+                parents,
+                np.arange(len(parents)),
+                [np.arange(len(parents))] * len(parents),
+                (np.zeros(2), np.ones(2)),
+                rng=np.random.default_rng(903),
+            )
+    else:
+        children = variation.make(
+            parents,
+            np.arange(len(parents)),
+            [np.arange(len(parents))] * len(parents),
+            (np.zeros(2), np.ones(2)),
+            rng=np.random.default_rng(903),
+        )
+        assert children.shape == (len(parents), parents.shape[1])
 
 
 class _TernaryCrossover(Crossover):

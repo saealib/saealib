@@ -9,7 +9,14 @@ from typing import Any
 import numpy as np
 import pytest
 
-from saealib import Optimizer, Problem, max_fe, standalone
+from saealib import (
+    ConfigurationError,
+    Optimizer,
+    Problem,
+    max_fe,
+    max_gen,
+    standalone,
+)
 from saealib.algorithm import GA
 from saealib.comparator import Pareto
 from saealib.crossover import SBX
@@ -76,6 +83,21 @@ def test_rvea_is_registered_survivor_selection_with_progress_read() -> None:
 )
 def test_rvea_rejects_invalid_reference_points(reference_points) -> None:
     with pytest.raises(ValidationError):
+        RVEA(reference_points)
+
+
+@pytest.mark.parametrize(
+    "reference_points",
+    [
+        [[1.0, 1.0], [1.0, 1.0]],
+        [[1.0, 1.0], [2.0, 2.0]],
+        [[1.0, 2.0], [3.0, 6.0]],
+    ],
+)
+def test_rvea_rejects_proportional_non_axis_reference_directions(
+    reference_points,
+) -> None:
+    with pytest.raises(ValidationError, match="duplicate"):
         RVEA(reference_points)
 
 
@@ -202,6 +224,63 @@ def test_rvea_copy_pickle_and_spec_roundtrip_preserve_selection() -> None:
         np.testing.assert_allclose(
             duplicate.reference_points, selection.reference_points
         )
+        assert duplicate.reference_points.flags.writeable is False
+        with pytest.raises(ValueError):
+            duplicate.reference_points[0, 0] = 5.0
+        public = duplicate.reference_points
+        public.setflags(write=True)
+        public[0, 0] = 5.0
+        assert (
+            duplicate.select(pool, 2, comparator=Pareto()).tolist() == expected.tolist()
+        )
+        np.testing.assert_allclose(public, [[5.0, 1.0], [0.7, 0.7], [1.0, 0.0]])
+        np.testing.assert_allclose(
+            duplicate.reference_points, [[0.0, 1.0], [0.7, 0.7], [1.0, 0.0]]
+        )
+
+
+def test_rvea_deepcopy_and_pickle_keep_reference_points_read_only() -> None:
+    selection = RVEA([[1.0, 0.0], [0.0, 1.0]], alpha=2.0)
+    pool = _population([[1.0, 0.0], [0.0, 1.0], [0.5, 0.5]])
+    expected = selection.select(pool, 2, comparator=Pareto())
+    for duplicate in (
+        copy.deepcopy(selection),
+        pickle.loads(pickle.dumps(selection)),
+    ):
+        assert duplicate._reference_points.flags.writeable is False
+        assert duplicate.reference_points.flags.writeable is False
+        assert duplicate._directions.flags.writeable is False
+        with pytest.raises(ValueError):
+            duplicate.reference_points[0, 0] = 9.0
+        assert (
+            duplicate.select(pool, 2, comparator=Pareto()).tolist() == expected.tolist()
+        )
+
+
+def test_rvea_bound_run_requires_known_max_fe() -> None:
+    problem = Problem(
+        func=lambda x: np.asarray(x, dtype=float) ** 2,
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    algorithm = GA(
+        crossover=SBX(prob=0.9, eta=10.0),
+        mutation=Polynomial(prob_var=0.5, eta=10.0),
+        parent_selection=Random(),
+        survivor_selection=RVEA([[1.0, 0.0], [0.0, 1.0]]),
+        population_size=4,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=algorithm),
+        initializer=LHS(4, 4),
+        termination=max_gen(3),
+    )
+    with pytest.raises(ConfigurationError, match="max_fe"):
+        optimizer.create_runtime(seed=0)
 
 
 def test_ga_with_rvea_runs_through_checked_runtime(checked_runtime) -> None:

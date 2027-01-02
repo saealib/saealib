@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy as _copy
 import numbers
 from abc import abstractmethod
 from typing import TYPE_CHECKING, Any
@@ -216,12 +217,17 @@ def _reference_geometry(
 ) -> tuple[np.ndarray, np.ndarray]:
     norms = np.linalg.norm(reference_points, axis=1)
     directions = reference_points / norms[:, None]
-    dot_products = directions @ directions.T
-    angles = np.arccos(np.clip(dot_products, -1.0, 1.0))
+    distances = np.linalg.norm(directions[:, None, :] - directions[None, :, :], axis=-1)
+    np.fill_diagonal(distances, np.inf)
+    if np.any(distances <= 1e-12):
+        raise ValidationError("reference_points must not contain duplicate directions")
+    angles = 2.0 * np.arcsin(np.clip(distances / 2.0, 0.0, 1.0))
     np.fill_diagonal(angles, np.inf)
     minimum_angles = angles.min(axis=1)
     if np.any(minimum_angles <= 1e-12):
         raise ValidationError("reference_points must not contain duplicate directions")
+    directions.setflags(write=False)
+    minimum_angles.setflags(write=False)
     return directions, minimum_angles
 
 
@@ -234,11 +240,12 @@ class RVEA(SurvivorSelection):
     associates every row with the reference vector of smallest acute angle,
     computes the angle-penalized distance
 
-    ``d = (1 + M * (t / t_max)^alpha * theta / gamma) * ||f'||``,
+    ``d = (1 + M * r^alpha * theta / gamma) * ||f'||``,
 
     where ``M`` is the number of objectives, ``theta`` is the angle to the
-    associated reference vector, and ``gamma`` is that reference vector's
-    smallest angle to another reference vector. One elitist with minimum APD is
+    associated reference vector, ``gamma`` is that reference vector's smallest
+    angle to another reference vector, and ``r`` is ``self.progress.ratio``
+    (``fe / max_fe`` clipped to ``[0, 1]``). One elitist with minimum APD is
     selected for each non-empty niche. When ``n_survivors`` differs from the
     number of non-empty niches, the best niches are kept or the best remaining
     rows by APD fill the requested count, so exactly ``n_survivors`` indices are
@@ -249,12 +256,15 @@ class RVEA(SurvivorSelection):
     translation respects the comparator's direction (maximization is negated
     before taking minima). Constraint violations are not used by this selection.
 
-    The progress ratio comes from ``progress.ratio`` when the component is bound
-    to a run or standalone block with a known evaluation bound. Otherwise, such
-    as in an unbound direct call, it defaults to ``1.0`` so the angle penalty is
-    active and the result stays deterministic. ``first_child`` is accepted for
-    the common survivor-selection interface and ignored because RVEA ranks the
-    whole pool.
+    The progress ratio comes from ``progress.ratio``, the evaluated-FE fraction
+    ``fe / max_fe`` clipped to ``[0, 1]``, not the paper's generation ratio
+    ``t / t_max``. A bound run using ``RVEA`` therefore requires a known
+    ``max_fe``: preparation refuses with ``ConfigurationError`` when the
+    optimization's evaluation bound is unknown. The ``1.0`` fallback applies
+    only to unbound direct calls or a ``standalone`` block without ``max_fe``,
+    so the angle penalty stays active and the result deterministic.
+    ``first_child`` is accepted for the common survivor-selection interface and
+    ignored because RVEA ranks the whole pool.
 
     References
     ----------
@@ -275,8 +285,39 @@ class RVEA(SurvivorSelection):
 
     @property
     def reference_points(self) -> np.ndarray:
-        """Return the configured reference points as a read-only array."""
-        return self._reference_points
+        """Return a read-only copy of the configured reference points."""
+        result = self._reference_points.copy()
+        result.setflags(write=False)
+        return result
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Return the state carried by copy and pickle."""
+        return dict(self.__dict__)
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        """Restore configuration, frozen reference arrays, and cached geometry."""
+        self.__dict__.update(state)
+        self.alpha = _validate_alpha(self.alpha)
+        self._reference_points = _validate_reference_points(self._reference_points)
+        self._directions, self._minimum_angles = _reference_geometry(
+            self._reference_points
+        )
+
+    def __copy__(self) -> RVEA:
+        """Return a shallow copy with isolated read-only reference arrays."""
+        clone = type(self).__new__(type(self))
+        clone.__setstate__(self.__getstate__())
+        return clone
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> RVEA:
+        """Return a deep copy with isolated read-only reference arrays."""
+        existing = memo.get(id(self))
+        if existing is not None:
+            return existing
+        clone = type(self).__new__(type(self))
+        memo[id(self)] = clone
+        clone.__setstate__(_copy.deepcopy(self.__getstate__(), memo))
+        return clone
 
     def _progress_ratio(self) -> float:
         try:

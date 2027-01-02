@@ -5,7 +5,14 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from saealib import Optimizer, Problem, max_fe, standalone
+from saealib import (
+    InequalityConstraint,
+    Optimizer,
+    Problem,
+    ValidationError,
+    max_fe,
+    standalone,
+)
 from saealib.algorithm import GA
 from saealib.crossover import SBX
 from saealib.initializer import LHS
@@ -14,7 +21,7 @@ from saealib.parent_selection import Random, Roulette
 from saealib.population import Archive, PopulationAttribute
 from saealib.strategy import Direct, IndividualBased, PreSelection
 from saealib.surrogate import Kriging, Quadratic
-from saealib.surrogate.manager import Single
+from saealib.surrogate.manager import Global, Local, Single
 from saealib.surrogate.rows import AllRows
 from saealib.survivor_selection import Truncation
 
@@ -92,8 +99,13 @@ def test_multi_objective_surrogate_manager_prediction_shapes(
     for _ in range(5):
         point = rng.uniform(-1.0, 1.0, size=2)
         archive.add(x=point, f=two_objectives(point))
+    model = (
+        surrogate_factory(joint_covariance=True)
+        if surrogate_factory is Kriging
+        else surrogate_factory()
+    )
     manager = Single(
-        surrogate_factory(),
+        model,
         targets=["f"],
         rows=AllRows(),
         fit_scope="shared",
@@ -111,6 +123,146 @@ def test_multi_objective_surrogate_manager_prediction_shapes(
     else:
         assert prediction.std is None
         assert prediction.quantities["objective"].covariance is None
+
+
+def _constrained_problem() -> Problem:
+    return Problem(
+        func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(
+                lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2) - 1.0)
+            )
+        ],
+    )
+
+
+def _multi_objective_problem() -> Problem:
+    def two_objectives(x):
+        values = np.asarray(x, dtype=float)
+        return np.array([float(np.sum(values**2)), float(np.sum((values - 1.0) ** 2))])
+
+    return Problem(
+        func=two_objectives,
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+
+
+def _kriging_manager_optimizer(problem: Problem, manager_kind: str, *, joint=False):
+    if manager_kind == "bare":
+        return Optimizer(
+            problem,
+            strategy=IndividualBased(0.5),
+            surrogate=Kriging(joint_covariance=joint),
+            initializer=LHS(6, 6),
+            termination=max_fe(14),
+        )
+    targets = ["f", "g"] if len(problem.constraints) else ["f"]
+    model = Kriging(length_scale=1.0, nugget=0.01, joint_covariance=joint)
+    if manager_kind == "single":
+        manager = Single(
+            model,
+            targets=targets,
+            rows=AllRows(),
+            fit_scope="shared",
+        )
+    elif manager_kind == "global":
+        manager = Global(model, targets=targets)
+    elif manager_kind == "local":
+        manager = Local(model, targets=targets)
+    else:
+        raise AssertionError(manager_kind)
+    return Optimizer(
+        problem,
+        strategy=IndividualBased(0.5, surrogate_manager=manager),
+        initializer=LHS(6, 6),
+        termination=max_fe(14),
+    )
+
+
+@pytest.mark.parametrize(
+    "problem_factory",
+    [
+        pytest.param(_constrained_problem, id="constrained"),
+        pytest.param(_multi_objective_problem, id="multi-objective"),
+    ],
+)
+@pytest.mark.parametrize("manager_kind", ["bare", "single", "global", "local"])
+def test_default_kriging_runs_with_manager_shapes_and_problem_kinds(
+    checked_runtime, problem_factory, manager_kind
+) -> None:
+    optimizer = _kriging_manager_optimizer(problem_factory(), manager_kind)
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+        result = runtime.result()
+    assert result.fe > 0
+    assert result.f is not None and np.isfinite(result.f).all()
+
+
+def test_kriging_joint_covariance_refuses_mixed_objective_and_constraint_fit() -> None:
+    optimizer = _kriging_manager_optimizer(_constrained_problem(), "single", joint=True)
+    with (
+        pytest.raises(ValidationError, match="more than one prediction quantity"),
+        optimizer.create_runtime(seed=0) as runtime,
+    ):
+        runtime.run()
+
+
+def test_kriging_joint_covariance_works_with_objective_only_manager() -> None:
+    manager = Single(
+        Kriging(length_scale=1.0, nugget=0.01, joint_covariance=True),
+        targets=["f"],
+        rows=AllRows(),
+        fit_scope="shared",
+    )
+    optimizer = Optimizer(
+        _constrained_problem(),
+        strategy=IndividualBased(0.5, surrogate_manager=manager),
+        initializer=LHS(6, 6),
+        termination=max_fe(14),
+    )
+    with pytest.warns(RuntimeWarning, match="constraints_not_learned"):
+        runtime = optimizer.create_runtime(seed=0)
+    with runtime:
+        runtime.run()
+        result = runtime.result()
+    assert result.fe > 0
+    assert result.f is not None and np.isfinite(result.f).all()
+
+
+def test_kriging_joint_covariance_setting_does_not_change_unused_archive() -> None:
+    archives = []
+    for joint in (False, True):
+        manager = Single(
+            Kriging(length_scale=1.0, nugget=0.01, joint_covariance=joint),
+            targets=["f"],
+            rows=AllRows(),
+            fit_scope="shared",
+        )
+        optimizer = Optimizer(
+            _sphere_problem(),
+            strategy=IndividualBased(0.5, surrogate_manager=manager),
+            initializer=LHS(6, 6),
+            termination=max_fe(12),
+        )
+        with optimizer.create_runtime(seed=0) as runtime:
+            runtime.run()
+            result = runtime.result()
+        archives.append(result.archive)
+    np.testing.assert_array_equal(
+        archives[0].get_array("x"), archives[1].get_array("x")
+    )
+    np.testing.assert_array_equal(
+        archives[0].get_array("f"), archives[1].get_array("f")
+    )
 
 
 def _ga_optimizer(parent_selection):

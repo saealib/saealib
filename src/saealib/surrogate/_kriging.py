@@ -22,6 +22,7 @@ _LENGTH_SCALE_ERROR = (
     "one-dimensional sequence of positive finite real numbers"
 )
 _NUGGET_ERROR = "nugget must be a finite real number >= 0"
+_JOINT_COVARIANCE_ERROR = "joint_covariance must be a bool"
 
 
 def _validate_length_scale(value: Any) -> float | tuple[float, ...]:
@@ -60,6 +61,12 @@ def _validate_nugget(value: Any) -> float:
     if not np.isfinite(number) or number < 0.0:
         raise ValidationError(_NUGGET_ERROR)
     return number
+
+
+def _validate_joint_covariance(value: Any) -> bool:
+    if not isinstance(value, (bool, np.bool_)):
+        raise ValidationError(_JOINT_COVARIANCE_ERROR)
+    return bool(value)
 
 
 def _matern52(
@@ -132,9 +139,18 @@ class Kriging(RegressionSurrogate):
 
     Each objective is fitted as an independent Gaussian process with the same
     kernel. ``predict`` returns posterior means and standard deviations of shape
-    ``(n_test, n_obj)``. The posterior covariance across test points has shape
+    ``(n_test, n_obj)``. By default ``joint_covariance`` is ``False`` and the
+    prediction's ``covariance`` is ``None``: the standard deviation is enough
+    for the uncertainty-based acquisition functions and avoids carrying an
+    unused test-by-test covariance matrix. With ``joint_covariance=True`` the
+    posterior covariance across test points is returned with shape
     ``(n_test, n_test)`` for one objective and ``(n_test, n_test, n_obj)`` for
-    several objectives.
+    several objectives, repeating the same covariance for each independent
+    objective. A single manager fit that covers both objectives and constraints
+    cannot return covariance, because the manager refuses a covariance that
+    spans several prediction quantities; with ``joint_covariance=True`` use a
+    separate manager for objectives and constraints, or limit the manager to
+    objective targets such as ``targets=["f"]``.
 
     Attributes
     ----------
@@ -142,6 +158,9 @@ class Kriging(RegressionSurrogate):
         Configured length scale (scalar or per-feature).
     nugget : float
         Configured observation noise added to the training covariance diagonal.
+    joint_covariance : bool
+        Whether ``predict`` returns the pairwise posterior covariance across
+        test points. Defaults to ``False``.
     length_scales : numpy.ndarray or None
         Per-feature length scales of the most recent successful fit, shape
         ``(n_features,)``; ``None`` before fitting or after a failed fit.
@@ -167,9 +186,12 @@ class Kriging(RegressionSurrogate):
         self,
         length_scale: float | tuple[float, ...] = 1.0,
         nugget: float = 1e-10,
+        *,
+        joint_covariance: bool = False,
     ) -> None:
         self._length_scale = _validate_length_scale(length_scale)
         self._nugget = _validate_nugget(nugget)
+        self._joint_covariance = _validate_joint_covariance(joint_covariance)
         self._invalidate_fit()
 
     def _invalidate_fit(self) -> None:
@@ -199,6 +221,11 @@ class Kriging(RegressionSurrogate):
     def nugget(self, value: float) -> None:
         self._nugget = _validate_nugget(value)
         self._invalidate_fit()
+
+    @property
+    def joint_covariance(self) -> bool:
+        """Return whether predictions include the pairwise covariance."""
+        return self._joint_covariance
 
     @property
     def length_scales(self) -> np.ndarray | None:
@@ -261,9 +288,14 @@ class Kriging(RegressionSurrogate):
             hyperparameters are invalid for the feature dimension.
         """
         try:
-            x = _validated_train_x(train_x)
+            x = np.array(_validated_train_x(train_x), dtype=np.float64, copy=True)
             y = _validated_train_y(train_y, x.shape[0])
             length_scales = self._resolved_length_scales(x.shape[1])
+            if self._nugget == 0.0 and len(np.unique(x, axis=0)) != len(x):
+                raise ValidationError(
+                    "training inputs must not contain duplicate rows when nugget "
+                    "is 0; increase nugget"
+                )
             covariance = _matern52(x, x, length_scales)
             covariance = covariance + self._nugget * np.eye(len(x))
             try:
@@ -296,7 +328,8 @@ class Kriging(RegressionSurrogate):
         -------
         SurrogatePrediction
             The ``"objective"`` quantity holds ``value`` and ``std`` of shape
-            ``(n_test, n_obj)`` and ``covariance`` of shape ``(n_test, n_test)``
+            ``(n_test, n_obj)``. Its ``covariance`` is ``None`` unless
+            ``joint_covariance=True``; then it has shape ``(n_test, n_test)``
             for one objective or ``(n_test, n_test, n_obj)`` otherwise.
 
         Raises
@@ -335,25 +368,32 @@ class Kriging(RegressionSurrogate):
         if test.shape[0] == 0:
             value = np.empty((0, self._n_obj), dtype=float)
             std = np.empty((0, self._n_obj), dtype=float)
-            covariance = (
-                np.empty((0, 0), dtype=float)
-                if self._n_obj == 1
-                else np.empty((0, 0, self._n_obj), dtype=float)
-            )
+            covariance = None
+            if self._joint_covariance:
+                covariance = (
+                    np.empty((0, 0), dtype=float)
+                    if self._n_obj == 1
+                    else np.empty((0, 0, self._n_obj), dtype=float)
+                )
             quantity = PredictedQuantity(value=value, std=std, covariance=covariance)
             return SurrogatePrediction(quantities={"objective": quantity}, x=test)
         cross = _matern52(test, self._train_x, self._length_scales)
-        test_covariance = _matern52(test, test, self._length_scales)
         value = cross @ self._coefficients
         solved = np.linalg.solve(self._cholesky, cross.T)
-        covariance = test_covariance - solved.T @ solved
-        covariance = 0.5 * (covariance + covariance.T)
-        std_single = np.sqrt(np.maximum(0.0, np.diag(covariance)))
+        output_covariance: np.ndarray | None = None
+        if self._joint_covariance:
+            test_covariance = _matern52(test, test, self._length_scales)
+            covariance = test_covariance - solved.T @ solved
+            covariance = 0.5 * (covariance + covariance.T)
+            std_single = np.sqrt(np.maximum(0.0, np.diag(covariance)))
+            output_covariance = (
+                covariance
+                if self._n_obj == 1
+                else np.repeat(covariance[:, :, None], self._n_obj, axis=2)
+            )
+        else:
+            variance = 1.0 - np.sum(solved * solved, axis=0)
+            std_single = np.sqrt(np.maximum(0.0, variance))
         std = np.repeat(std_single[:, None], self._n_obj, axis=1)
-        output_covariance = (
-            covariance
-            if self._n_obj == 1
-            else np.repeat(covariance[:, :, None], self._n_obj, axis=2)
-        )
         quantity = PredictedQuantity(value=value, std=std, covariance=output_covariance)
         return SurrogatePrediction(quantities={"objective": quantity}, x=test)

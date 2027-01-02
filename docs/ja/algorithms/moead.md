@@ -30,7 +30,7 @@ MOEA/Dの多様性は、支配ランクによる多様性維持ではなく、�
 **Output** 各subproblemの現行解と累積非劣解アーカイブ
 
 1. subproblemの重み表を作り、各subproblem $i$について近い$T$個の重みベクトルからなる近傍$B(i)$を計算する。初期個体群$x^1, \ldots, x^N$を用意し、有限な実行可能行からideal point $z$を追跡する
-2. 各subproblem $i$について親プールを選ぶ（確率`mating_nearby`で近傍$B(i)$、それ以外は全subproblem）。プールから異なる2親を引き、設定したvariation部品で子$y$を1つ生成する
+2. 各subproblem $i$について親プールを選ぶ（確率`neighbor_mating_prob`で近傍$B(i)$、それ以外は全subproblem）。プールから異なる2親を引き、設定したvariation部品で子$y$を1つ生成する
 3. 目的値を最小化フレーム$-f \cdot \text{direction}$へ変換し、有限な行でideal pointを更新する。制約付き問題では実行可能な行だけが寄与し、最初の実行可能行が現れるまでideal pointは未設定のままにする
 4. 子ごとにその近傍（全体交配時は全subproblemのランダム順）を走査し、実行可能性優先ルールで優れていれば現行解を置き換える。置換数は子あたり`max_replaced`個まで（`max_replaced=None`なら無制限）で、同値なら現行解を置き換える
 5. subproblemから解への対応と、累積非劣解履歴を保持する実行側アーカイブを更新する
@@ -44,7 +44,7 @@ flowchart TD
     INIT["InitializerとMOEADの構築<br/>重み、近傍B(i)、<br/>初期個体群、ideal pointの追跡"] --> GEN
     subgraph GEN["1世代（Runtime.stepとDirect）"]
         direction TB
-        ASK["MOEAD.ask()<br/>mating_nearbyが局所または全体プールを選択 →<br/>Variation.makeが異なる2親を抽出 →<br/>subproblemごとに子を1つ生成"] --> EVAL["真の評価<br/>（または設定したfeedback戦略）"]
+        ASK["MOEAD.ask()<br/>neighbor_mating_probが局所または全体プールを選択 →<br/>Variation.makeが異なる2親を抽出 →<br/>subproblemごとに子を1つ生成"] --> EVAL["真の評価<br/>（または設定したfeedback戦略）"]
         EVAL --> TELL["MOEAD.tell()<br/>最小化フレーム -f * direction →<br/>有限な実行可能行からideal pointを更新 →<br/>max_replaced上限付きの実行可能性優先置換 →<br/>subproblemから解への対応を更新"]
     end
     GEN --> TERM{"終了条件に<br/>到達したか？"}
@@ -56,7 +56,7 @@ flowchart TD
 
 | 役割 | saealibでの実装 | 対応ステップ |
 |---|---|---|
-| 重み表と近傍 | `sl.algorithm.MOEAD`に渡す`weights`、$T$を決める`neighbours`。自分自身を優先した二乗ユークリッド距離と安定順序で$B(i)$を作る（浮動小数点の丸めにより、距離が完全に等しい場合の判定が変わることがあります） | 準備: 重み表と近傍 |
+| 重み表と近傍 | `sl.algorithm.MOEAD`に渡す`weights`、$T$を決める`n_neighbors`。自分自身を優先した二乗ユークリッド距離と安定順序で$B(i)$を作る（浮動小数点の丸めにより、距離が完全に等しい場合の判定が変わることがあります） | 準備: 重み表と近傍 |
 | 初期化 | `sl.initializer.LHS(n_init_archive=n_weights, n_init_population=n_weights)`（重み1行につき初期行1行） | 準備: 初期個体群とideal point |
 | 探索アルゴリズム本体 | `sl.algorithm.MOEAD`（`ask()`が選ばれたsubproblemごとに子を作り — `batch_size=None`なら全subproblem、整数なら無作為順のスイープから`batch_size`個ずつ — `tell()`がideal point、subproblem対応、置換を更新する） | 生成・評価・更新 |
 | Variation | `sl.algorithm.moead.GeneticVariation(crossover, mutation)`または`sl.algorithm.moead.DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` | 生成: 子のvariation |
@@ -84,8 +84,8 @@ def build_optimizer():
         weights,
         variation,
         decomposition=sl.decomposition.Tchebycheff(),
-        neighbours=min(20, n_weights),
-        mating_nearby=1.0,
+        n_neighbors=min(20, n_weights),
+        neighbor_mating_prob=1.0,
         max_replaced=None,
     )
     return sl.Optimizer(
@@ -106,7 +106,7 @@ if __name__ == "__main__":
     print(result.fe, len(pareto_f))
 ```
 
-MOEA/D-DEと呼ばれる差分進化の構成は、`DifferentialVariation`に`neighbours=20`、`mating_nearby=0.9`、`max_replaced=2`を組み合わせます。
+MOEA/D-DEと呼ばれる差分進化の構成は、`DifferentialVariation`に`n_neighbors=20`、`neighbor_mating_prob=0.9`、`max_replaced=2`を組み合わせます。
 
 ```python
 import numpy as np
@@ -128,8 +128,8 @@ def build_differential_optimizer():
         weights,
         variation,
         decomposition=sl.decomposition.Tchebycheff(),
-        neighbours=20,
-        mating_nearby=0.9,
+        n_neighbors=20,
+        neighbor_mating_prob=0.9,
         max_replaced=2,
     )
     return sl.Optimizer(
@@ -211,7 +211,7 @@ def save_custom_decomposition(path):
             sl.mutation.Polynomial(eta=20.0, prob_var=0.3),
         ),
         decomposition=SquaredDeviation(),
-        neighbours=3,
+        n_neighbors=3,
     )
     optimizer = sl.Optimizer(
         problem,
@@ -228,17 +228,17 @@ def save_custom_decomposition(path):
 - **参照点と実行可能性**：原論文は参照点を問題固有の方法で初期化し、Step 2.3で新しい解からだけ更新します。saealibは置換前に親子を合わせたプールの有限な実行可能行からideal pointを更新し、単調に保ちます。制約付き問題では実行不可能行を除外します。実行可能性優先の置換は制約向けのsaealib拡張です。
 - **修復と改善**：原論文のStep 2.2は問題固有の修復・改善ヒューリスティックを適用します。saealibは問題固有の修復を`Optimizer(repair=...)`に任せ、ask出口で切り詰めと丸めを行い、`DifferentialVariation`に省略可能なmutation部品を用意します。`GeneticVariation`は交叉の子0を採用してから突然変異を適用します。
 - **外部集団**：原論文はStep 2.5で外部集団`EP`を維持します。`MOEAD`は`EP`を持たず、実行側のアーカイブと`result.pareto_archive`が累積非劣解履歴を提供します。
-- **交配と置換の制御**：`mating_nearby`と`max_replaced`はStep 2.1/2.4を一般化します。`mating_nearby=1.0`かつ`max_replaced=None`では交配が近傍内に留まり、改善する近傍の現行解をすべて置き換えられるため、元のMOEA/Dの構成に沿います。ただし、論文とは異なり世代ごとにバッチ更新します。`neighbours=20`、`mating_nearby=0.9`、`max_replaced=2`の構成は文書化された差分レシピであり、ここで差分レシピについて原典との等価性は主張しません。`max_replaced`を使う場合、近傍は無作為順ではなく近い順に走査されます。共有行により`len(population) < len(weights)`になった後は、別の`MOEAD`への置換や`neighbours`の変更は実行時に拒否されます。
+- **交配と置換の制御**：`neighbor_mating_prob`と`max_replaced`はStep 2.1/2.4を一般化します。`neighbor_mating_prob=1.0`かつ`max_replaced=None`では交配が近傍内に留まり、改善する近傍の現行解をすべて置き換えられるため、元のMOEA/Dの構成に沿います。ただし、論文とは異なり世代ごとにバッチ更新します。`n_neighbors=20`、`neighbor_mating_prob=0.9`、`max_replaced=2`の構成は文書化された差分レシピであり、ここで差分レシピについて原典との等価性は主張しません。`max_replaced`を使う場合、近傍は無作為順ではなく近い順に走査されます。共有行により`len(population) < len(weights)`になった後は、別の`MOEAD`への置換や`n_neighbors`の変更は実行時に拒否されます。
 - **近傍の境界条件**：近傍に異なるsubproblemが1つしかない場合、`ask()`は2親を引けるまで異なるsubproblemを親プールへ追加します。小さな近傍サイズでも二親variationを動かすための実装です。
 - **目的の正規化**：組み込みの分解は呼び出し側の問題directionと目的スケールを前提とし、`MOEAD`自身は適応的正規化を実装しません。
 
 ## パラメータと変種
 
-`weights`は形状`(n_weights, n_obj)`で、`n_weights >= 2`、`n_obj >= 2`、有限な非負要素、正の行ノルムを持ちます。`weights.shape[1]`は問題の目的数と一致しなければなりません。`neighbours`は`[1, n_weights]`の整数（既定`20`）なので、重みが20未満のときは明示的に小さい値を渡します。`mating_nearby`は`(0, 1]`（既定`1.0`）です。`max_replaced`は`None`（無制限、既定）または正の整数で、MOEA/D-DEレシピは`2`を使います。`batch_size`は`None`（1回の`ask()`で全subproblem、既定）または`[1, n_weights]`の整数で、全subproblemを無作為順に1周するスイープを進め、実行中に`SetParameter`で変更できます。小さいバッチにすると新しい解が早く親になれる一方、トレードオフがあります。`max_gen`の1世代が短くなり、サロゲート戦略はより頻繁に学習をやり直し、また`batch_size`は1ステップで並列に評価できる解の上限にもなります。
+`weights`は形状`(n_weights, n_obj)`で、`n_weights >= 2`、`n_obj >= 2`、有限な非負要素、正の行ノルムを持ちます。`weights.shape[1]`は問題の目的数と一致しなければなりません。`n_neighbors`は`[1, n_weights]`の整数（既定`20`）なので、重みが20未満のときは明示的に小さい値を渡します。`neighbor_mating_prob`は`(0, 1]`（既定`1.0`）です。`max_replaced`は`None`（無制限、既定）または正の整数で、MOEA/D-DEレシピは`2`を使います。`batch_size`は`None`（1回の`ask()`で全subproblem、既定）または`[1, n_weights]`の整数で、全subproblemを無作為順に1周するスイープを進め、実行中に`SetParameter`で変更できます。小さいバッチにすると新しい解が早く親になれる一方、トレードオフがあります。`max_gen`の1世代が短くなり、サロゲート戦略はより頻繁に学習をやり直し、また`batch_size`は1ステップで並列に評価できる解の上限にもなります。
 
 `GeneticVariation(crossover, mutation)`は2つの子が`crossover`ロールと`mutation`ロールを持つことを検査し、二親交叉（`n_parents == 2`）を要求します。subproblemごとに`crossover.prob`と比較する一様ゲートを1つ引き、ゲートされた行だけをバッチで交叉して子0を採用し、ゲートされなかった行は交叉演算子を呼ばずに親0を複製します。その後に全子へ突然変異を適用します。`DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)`はプールから異なる2親`a`、`b`を引き、`x_subproblem + F * (x_a - x_b)`を作り、強制座標`j_rand`付きの二項交叉を適用し、範囲で切り詰めてから必要なら`mutation`を適用します。`F`と`CR`は検証される実行中パラメータです（`F >= 0`の有限値、`CR`は`[0, 1]`）。
 
-小さな目的行列で試すと分解と置換ルールを素早く確認できます。ZDT1で収束したパレートフロントを得るには、より大きな重み表と評価予算を使ってください。既定の`neighbours=20`は重みが20個未満だとsubproblem数を超えるため、`neighbours=min(20, n_weights)`かそれより小さい値を渡します。
+小さな目的行列で試すと分解と置換ルールを素早く確認できます。ZDT1で収束したパレートフロントを得るには、より大きな重み表と評価予算を使ってください。既定の`n_neighbors=20`は重みが20個未満だとsubproblem数を超えるため、`n_neighbors=min(20, n_weights)`かそれより小さい値を渡します。
 
 ## 関連
 

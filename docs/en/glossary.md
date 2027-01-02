@@ -55,7 +55,7 @@ weight vector
     A non-negative row of the weight table that supplies the coefficients of one subproblem. `sl.algorithm.MOEAD` stores `weights` as a read-only array of shape `(n_subproblems, n_obj)`.
 
 neighbourhood
-    The `neighbours` closest weight rows to one weight vector, including itself. In `sl.algorithm.MOEAD`, the neighbourhood bounds local mating and replacement while `mating_nearby` controls local versus global parent selection.
+    The `n_neighbors` closest weight rows to one weight vector, including itself. In `sl.algorithm.MOEAD`, the neighbourhood bounds local mating and replacement while `neighbor_mating_prob` controls local versus global parent selection.
 
 fidelity
     The accuracy level of an evaluation request, such as a low or high fidelity evaluation. Evaluation requests carry `fidelity`, and `sl.evaluation_planner.Fidelity` is refused in this beta.

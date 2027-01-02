@@ -93,17 +93,17 @@ def _checked_weights(value: Any) -> np.ndarray:
     return stored
 
 
-def _checked_neighbours(value: Any, n_weights: int) -> int:
+def _checked_n_neighbors(value: Any, n_weights: int) -> int:
     try:
-        count = _positive_int("neighbours", value)
+        count = _positive_int("n_neighbors", value)
     except ValidationError as error:
         raise ValidationError(
-            f"neighbours must be a positive integer between 1 and the number of "
+            f"n_neighbors must be a positive integer between 1 and the number of "
             f"weights ({n_weights}), got {value!r}"
         ) from error
     if count > n_weights:
         raise ValidationError(
-            f"neighbours={count} must not exceed the number of weights ({n_weights})"
+            f"n_neighbors={count} must not exceed the number of weights ({n_weights})"
         )
     return count
 
@@ -135,8 +135,8 @@ def _checked_max_replaced(value: Any) -> int | None:
     return _positive_int("max_replaced", value)
 
 
-def _checked_mating_nearby(value: Any) -> float:
-    return _positive_probability("mating_nearby", value)
+def _checked_neighbor_mating_prob(value: Any) -> float:
+    return _positive_probability("neighbor_mating_prob", value)
 
 
 def _checked_decomposition(value: Any) -> Decomposition:
@@ -190,11 +190,11 @@ class MOEAD(Algorithm):
     decomposition : saealib.decomposition.Decomposition, optional
         Scalarization function.  Defaults to
         :class:`~saealib.decomposition.Tchebycheff`.
-    neighbours : int, optional
+    n_neighbors : int, optional
         Neighbourhood size in ``[1, n_weights]``, default 20.  Neighbourhoods
         are the closest weight rows by squared Euclidean distance with stable
         index order. Floating-point rounding can affect exact-distance ties.
-    mating_nearby : float, optional
+    neighbor_mating_prob : float, optional
         Probability in ``(0, 1]`` that a subproblem mates inside its
         neighbourhood; otherwise it draws parents from all subproblems.  Default
         1.0.
@@ -211,7 +211,7 @@ class MOEAD(Algorithm):
 
     Notes
     -----
-    ``decomposition``, ``mating_nearby``, ``max_replaced`` and ``batch_size``
+    ``decomposition``, ``neighbor_mating_prob``, ``max_replaced`` and ``batch_size``
     are runtime parameters validated on both construction and ``SetParameter``;
     changing them keeps the neighbourhood, ideal point, subproblem map, and
     current sweep position.  The algorithm has a single pending
@@ -239,9 +239,9 @@ class MOEAD(Algorithm):
             '"decomposition", value); the neighbourhood, ideal point, and '
             "subproblem map are retained"
         ),
-        "mating_nearby": (
-            'change mating_nearby with SetParameter("strategy.algorithm", '
-            '"mating_nearby", value); the neighbourhood, ideal point, and '
+        "neighbor_mating_prob": (
+            'change neighbor_mating_prob with SetParameter("strategy.algorithm", '
+            '"neighbor_mating_prob", value); the neighbourhood, ideal point, and '
             "subproblem map are retained"
         ),
         "max_replaced": (
@@ -262,8 +262,8 @@ class MOEAD(Algorithm):
         variation: Any,
         *,
         decomposition: Decomposition | None = None,
-        neighbours: int = 20,
-        mating_nearby: float = 1.0,
+        n_neighbors: int = 20,
+        neighbor_mating_prob: float = 1.0,
         max_replaced: int | None = None,
         batch_size: int | None = None,
     ) -> None:
@@ -277,16 +277,16 @@ class MOEAD(Algorithm):
             Tchebycheff() if decomposition is None else decomposition
         )
         n_weights = int(stored_weights.shape[0])
-        checked_neighbours = _checked_neighbours(neighbours, n_weights)
-        checked_mating = _checked_mating_nearby(mating_nearby)
+        checked_neighbours = _checked_n_neighbors(n_neighbors, n_weights)
+        checked_mating = _checked_neighbor_mating_prob(neighbor_mating_prob)
         checked_replaced = _checked_max_replaced(max_replaced)
         checked_batch_size = _checked_batch_size(batch_size, n_weights)
 
         self.weights = stored_weights
         self.variation = checked_variation
         self.decomposition = checked_decomposition
-        self.neighbours = checked_neighbours
-        self.mating_nearby = checked_mating
+        self.n_neighbors = checked_neighbours
+        self.neighbor_mating_prob = checked_mating
         self.max_replaced = checked_replaced
         self.batch_size = checked_batch_size
 
@@ -322,11 +322,11 @@ class MOEAD(Algorithm):
         return fresh
 
     @staticmethod
-    def _build_neighbourhood(weights: np.ndarray, neighbours: int) -> np.ndarray:
+    def _build_neighbourhood(weights: np.ndarray, n_neighbors: int) -> np.ndarray:
         distances = ((weights[:, None, :] - weights[None, :, :]) ** 2).sum(axis=2)
         np.fill_diagonal(distances, -1.0)
         order = np.argsort(distances, axis=1, kind="mergesort")
-        return np.asarray(order[:, :neighbours], dtype=np.int64)
+        return np.asarray(order[:, :n_neighbors], dtype=np.int64)
 
     def _fixed_candidate_count(self) -> int:
         """Return the configured number of children MOEA/D proposes per ask."""
@@ -339,9 +339,9 @@ class MOEAD(Algorithm):
     def _change_decomposition(self, decomposition: Decomposition) -> None:
         self.decomposition = _checked_decomposition(decomposition)
 
-    @updates("mating_nearby")
-    def _change_mating_nearby(self, mating_nearby: float) -> None:
-        self.mating_nearby = _checked_mating_nearby(mating_nearby)
+    @updates("neighbor_mating_prob")
+    def _change_neighbor_mating_prob(self, neighbor_mating_prob: float) -> None:
+        self.neighbor_mating_prob = _checked_neighbor_mating_prob(neighbor_mating_prob)
 
     @updates("max_replaced")
     def _change_max_replaced(self, max_replaced: int | None) -> None:
@@ -467,7 +467,7 @@ class MOEAD(Algorithm):
                     )
                 )
             try:
-                _checked_neighbours(self.neighbours, int(weights.shape[0]))
+                _checked_n_neighbors(self.n_neighbors, int(weights.shape[0]))
             except ValidationError as error:
                 diagnostics.append(_error_diagnostic(str(error)))
             try:
@@ -475,7 +475,7 @@ class MOEAD(Algorithm):
             except ValidationError as error:
                 diagnostics.append(_error_diagnostic(str(error)))
         try:
-            _checked_mating_nearby(self.mating_nearby)
+            _checked_neighbor_mating_prob(self.neighbor_mating_prob)
         except ValidationError as error:
             diagnostics.append(_error_diagnostic(str(error)))
         try:
@@ -600,7 +600,7 @@ class MOEAD(Algorithm):
         """
         del archive, comparator, n_offspring
         n_weights = int(self.weights.shape[0])
-        mating_nearby = _checked_mating_nearby(self.mating_nearby)
+        neighbor_mating_prob = _checked_neighbor_mating_prob(self.neighbor_mating_prob)
         batch_size = _checked_batch_size(self.batch_size, n_weights)
         mapping = self._mapping_for(population)
         if batch_size is None:
@@ -625,9 +625,11 @@ class MOEAD(Algorithm):
                 next_sweep_order = sweep_order
                 next_sweep_cursor = next_cursor
         batch_len = len(selected)
-        local = np.asarray(self.rng.random(batch_len) < mating_nearby, dtype=bool)
+        local = np.asarray(
+            self.rng.random(batch_len) < neighbor_mating_prob, dtype=bool
+        )
         all_indices = np.arange(n_weights, dtype=np.int64)
-        pools: list[np.ndarray] = []
+        parent_pools: list[np.ndarray] = []
         for index, subproblem in enumerate(selected.tolist()):
             if local[index]:
                 pool = np.asarray(
@@ -645,7 +647,7 @@ class MOEAD(Algorithm):
                     )
             else:
                 pool = all_indices.copy()
-            pools.append(pool)
+            parent_pools.append(pool)
 
         ids = np.asarray(population.get_array("id"), dtype=np.int64)
         row_of = {int(value): row for row, value in enumerate(ids.tolist())}
@@ -659,7 +661,7 @@ class MOEAD(Algorithm):
             self.variation.make(
                 parent_x,
                 selected.copy(),
-                pools,
+                parent_pools,
                 (lower, upper),
                 rng=None,
             ),

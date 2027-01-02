@@ -30,7 +30,7 @@ MOEA/D's diversity comes from the fixed spread of weight vectors and the neighbo
 **Output** the current incumbent solution for each subproblem and the cumulative non-dominated archive
 
 1. Build the subproblem weight table and, for each subproblem $i$, its neighbourhood $B(i)$ of the $T$ closest weight vectors; initialize the population $x^1, \ldots, x^N$ and track the ideal point $z$ from finite feasible rows
-2. For each subproblem $i$, select a parent pool (its neighbourhood $B(i)$ with probability `mating_nearby`, otherwise every subproblem), draw two distinct parents from the pool, and generate one child $y$ with the configured variation component
+2. For each subproblem $i$, select a parent pool (its neighbourhood $B(i)$ with probability `neighbor_mating_prob`, otherwise every subproblem), draw two distinct parents from the pool, and generate one child $y$ with the configured variation component
 3. Convert objectives to the minimization frame $-f \cdot \text{direction}$ and update the ideal point with finite rows; on constrained problems only feasible rows contribute and the ideal point stays unset until the first feasible row appears
 4. For each child, scan its neighbourhood (or a randomized order of all subproblems when it mated globally) and replace incumbent solutions when the child is better under the feasibility-first rule, up to `max_replaced` replacements per child (unlimited when `max_replaced=None`); ties replace the incumbent
 5. Update the subproblem-to-solution mapping and the runtime archives, which keep the cumulative non-dominated history
@@ -44,7 +44,7 @@ flowchart TD
     INIT["Initializer and MOEAD construction<br/>weights, neighbourhoods B(i),<br/>initial population, ideal point tracking"] --> GEN
     subgraph GEN["One generation (Runtime.step with Direct)"]
         direction TB
-        ASK["MOEAD.ask()<br/>mating_nearby selects local or global pool →<br/>Variation.make draws two distinct parents →<br/>one child per subproblem"] --> EVAL["True evaluation<br/>(or configured feedback strategy)"]
+        ASK["MOEAD.ask()<br/>neighbor_mating_prob selects local or global pool →<br/>Variation.make draws two distinct parents →<br/>one child per subproblem"] --> EVAL["True evaluation<br/>(or configured feedback strategy)"]
         EVAL --> TELL["MOEAD.tell()<br/>minimization frame -f * direction →<br/>update ideal from finite feasible rows →<br/>feasibility-first replacement with max_replaced cap →<br/>update subproblem-to-solution map"]
     end
     GEN --> TERM{"Termination condition<br/>reached?"}
@@ -56,7 +56,7 @@ flowchart TD
 
 | Role | saealib implementation | Corresponding step |
 |---|---|---|
-| Weight table and neighbourhood | `weights` passed to `sl.algorithm.MOEAD`; `neighbours` sets $T$; squared Euclidean distances with self-priority build $B(i)$; floating-point rounding can affect exact-distance ties | Setup: weight table and neighbourhood |
+| Weight table and neighbourhood | `weights` passed to `sl.algorithm.MOEAD`; `n_neighbors` sets $T$; squared Euclidean distances with self-priority build $B(i)$; floating-point rounding can affect exact-distance ties | Setup: weight table and neighbourhood |
 | Initialization | `sl.initializer.LHS(n_init_archive=n_weights, n_init_population=n_weights)` (one initial row per weight) | Setup: initial population and ideal point |
 | Search algorithm | `sl.algorithm.MOEAD` (`ask()` builds one child per selected subproblem — all subproblems when `batch_size=None`, or `batch_size` subproblems per random sweep — and `tell()` updates the ideal point, subproblem mapping, and replacements) | Ask, evaluation, and tell |
 | Variation | `sl.algorithm.moead.GeneticVariation(crossover, mutation)` or `sl.algorithm.moead.DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` | Ask: child generation |
@@ -84,8 +84,8 @@ def build_optimizer():
         weights,
         variation,
         decomposition=sl.decomposition.Tchebycheff(),
-        neighbours=min(20, n_weights),
-        mating_nearby=1.0,
+        n_neighbors=min(20, n_weights),
+        neighbor_mating_prob=1.0,
         max_replaced=None,
     )
     return sl.Optimizer(
@@ -106,7 +106,7 @@ if __name__ == "__main__":
     print(result.fe, len(pareto_f))
 ```
 
-The differential recipe commonly called MOEA/D-DE uses `DifferentialVariation` with `neighbours=20`, `mating_nearby=0.9`, and `max_replaced=2`:
+The differential recipe commonly called MOEA/D-DE uses `DifferentialVariation` with `n_neighbors=20`, `neighbor_mating_prob=0.9`, and `max_replaced=2`:
 
 ```python
 import numpy as np
@@ -128,8 +128,8 @@ def build_differential_optimizer():
         weights,
         variation,
         decomposition=sl.decomposition.Tchebycheff(),
-        neighbours=20,
-        mating_nearby=0.9,
+        n_neighbors=20,
+        neighbor_mating_prob=0.9,
         max_replaced=2,
     )
     return sl.Optimizer(
@@ -211,7 +211,7 @@ def save_custom_decomposition(path):
             sl.mutation.Polynomial(eta=20.0, prob_var=0.3),
         ),
         decomposition=SquaredDeviation(),
-        neighbours=3,
+        n_neighbors=3,
     )
     optimizer = sl.Optimizer(
         problem,
@@ -228,17 +228,17 @@ def save_custom_decomposition(path):
 - **Reference point and feasibility**: the paper initializes the reference point by a problem-specific method and updates it only from the new solution in Step 2.3. saealib updates the ideal point before replacement from all finite feasible rows of the combined parent/offspring pool, keeps it monotone, and filters out infeasible rows on constrained problems. Feasibility-first replacement is an saealib extension for constraints.
 - **Repair and improvement**: the paper's Step 2.2 applies a problem-specific repair/improvement heuristic. saealib leaves problem-specific repair to `Optimizer(repair=...)`, clips and rounds at the ask exit, and offers an optional mutation component on `DifferentialVariation`; `GeneticVariation` applies crossover child 0 and then mutation.
 - **External population**: the paper maintains an external population `EP` in Step 2.5. `MOEAD` does not hold `EP`; the runtime archives and `result.pareto_archive` provide cumulative non-dominated history.
-- **Mating and replacement controls**: `mating_nearby` and `max_replaced` generalize Step 2.1/2.4. With `mating_nearby=1.0` and `max_replaced=None`, mating stays in the neighbourhood and every improving neighbourhood incumbent can be replaced, following the original MOEA/D recipe, though batch updates differ from the paper. With `max_replaced`, neighbours are scanned nearest first rather than in random order. If shared population rows reduce `len(population) < len(weights)`, replacing the algorithm with another `MOEAD` or changing `neighbours` is refused at runtime. The `neighbours=20, mating_nearby=0.9, max_replaced=2` configuration is the documented differential recipe; no primary-source equivalence claim is made for the differential recipe here.
+- **Mating and replacement controls**: `neighbor_mating_prob` and `max_replaced` generalize Step 2.1/2.4. With `neighbor_mating_prob=1.0` and `max_replaced=None`, mating stays in the neighbourhood and every improving neighbourhood incumbent can be replaced, following the original MOEA/D recipe, though batch updates differ from the paper. With `max_replaced`, neighbours are scanned nearest first rather than in random order. If shared population rows reduce `len(population) < len(weights)`, replacing the algorithm with another `MOEAD` or changing `n_neighbors` is refused at runtime. The `n_neighbors=20, neighbor_mating_prob=0.9, max_replaced=2` configuration is the documented differential recipe; no primary-source equivalence claim is made for the differential recipe here.
 - **Neighbourhood edge case**: when a neighbourhood has only one distinct subproblem, `ask()` adds distinct subproblems to the parent pool until two parents can be drawn. This supports binary variation for small neighbourhood sizes.
 - **Objective normalization**: the built-in decompositions expect the caller's problem direction and objective scale; adaptive normalization is not implemented by `MOEAD` itself.
 
 ## Parameters and variants
 
-`weights` has shape `(n_weights, n_obj)` with `n_weights >= 2`, `n_obj >= 2`, finite non-negative entries and positive row norms; `weights.shape[1]` must equal the problem's objective count. `neighbours` is an integer in `[1, n_weights]` (default `20`), so small weight tables need an explicit smaller value. `mating_nearby` is in `(0, 1]` (default `1.0`). `max_replaced` is `None` (unlimited, default) or a positive integer; the MOEA/D-DE recipe uses `2`. `batch_size` is `None` (all subproblems per `ask()`, default) or an integer in `[1, n_weights]` that advances a random permutation sweep of subproblems and can be changed mid-run with `SetParameter`. Smaller batches let new solutions become parents sooner, but involve a trade-off: each `max_gen` generation is shorter (covering at most `batch_size` evaluations instead of all subproblems), surrogate strategies refit more often, and `batch_size` also sets the maximum number of evaluations that can run in parallel per step.
+`weights` has shape `(n_weights, n_obj)` with `n_weights >= 2`, `n_obj >= 2`, finite non-negative entries and positive row norms; `weights.shape[1]` must equal the problem's objective count. `n_neighbors` is an integer in `[1, n_weights]` (default `20`), so small weight tables need an explicit smaller value. `neighbor_mating_prob` is in `(0, 1]` (default `1.0`). `max_replaced` is `None` (unlimited, default) or a positive integer; the MOEA/D-DE recipe uses `2`. `batch_size` is `None` (all subproblems per `ask()`, default) or an integer in `[1, n_weights]` that advances a random permutation sweep of subproblems and can be changed mid-run with `SetParameter`. Smaller batches let new solutions become parents sooner, but involve a trade-off: each `max_gen` generation is shorter (covering at most `batch_size` evaluations instead of all subproblems), surrogate strategies refit more often, and `batch_size` also sets the maximum number of evaluations that can run in parallel per step.
 
 `GeneticVariation(crossover, mutation)` checks that both children carry the `crossover` and `mutation` roles and requires a binary crossover (`n_parents == 2`). For each subproblem it draws one uniform gate compared with `crossover.prob`: gated rows are crossed in one batch and keep child 0, ungated rows copy parent 0 without calling the crossover operator, then mutation applies to all children. `DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` draws two distinct parents `a`, `b` from the pool, forms `x_subproblem + F * (x_a - x_b)`, applies binomial crossover with forced coordinate `j_rand`, clips to bounds, then optionally applies `mutation`; `F` and `CR` are validated runtime parameters (`F >= 0` finite, `CR` in `[0, 1]`).
 
-Testing with a small objective matrix exercises the decomposition and replacement rules quickly; use a larger weight table and budget for a converged Pareto front on ZDT1. The default `neighbours=20` exceeds the number of subproblems when fewer than 20 weights are supplied, so pass `neighbours=min(20, n_weights)` or a smaller value.
+Testing with a small objective matrix exercises the decomposition and replacement rules quickly; use a larger weight table and budget for a converged Pareto front on ZDT1. The default `n_neighbors=20` exceeds the number of subproblems when fewer than 20 weights are supplied, so pass `n_neighbors=min(20, n_weights)` or a smaller value.
 
 ## Related
 

@@ -64,8 +64,8 @@ def test_documented_differential_recipe_runs(language: str, checked_runtime) -> 
     algorithm = optimizer.strategy.algorithm
     assert isinstance(algorithm, sl.algorithm.MOEAD)
     assert isinstance(algorithm.variation, sl.algorithm.moead.DifferentialVariation)
-    assert algorithm.neighbours == 20
-    assert algorithm.mating_nearby == pytest.approx(0.9)
+    assert algorithm.n_neighbors == 20
+    assert algorithm.neighbor_mating_prob == pytest.approx(0.9)
     assert algorithm.max_replaced == 2
     with checked_runtime(optimizer, seed=0) as runtime:
         runtime.run()
@@ -140,7 +140,7 @@ def test_documented_moead_guards() -> None:
         sl.crossover.SBX(prob=0.9, eta=15.0),
         sl.mutation.Polynomial(eta=20.0, prob_var=0.3),
     )
-    algorithm = sl.algorithm.MOEAD(weights, variation, neighbours=2)
+    algorithm = sl.algorithm.MOEAD(weights, variation, n_neighbors=2)
     assert algorithm._allows_concurrent_asks is False
     assert algorithm._requires_complete_batch is True
     with pytest.raises(ConfigurationError, match="refill"):
@@ -156,7 +156,7 @@ def test_documented_moead_guards() -> None:
     with pytest.raises(ConfigurationError, match=r"complete-batch|partial"):
         optimizer.create_runtime(seed=0)
     with pytest.raises(ValidationError):
-        sl.algorithm.MOEAD(weights, variation, neighbours=20)
+        sl.algorithm.MOEAD(weights, variation, n_neighbors=20)
     with pytest.raises(ConfigurationError):
         sl.algorithm.MOEAD(weights, variation, decomposition=object())
 

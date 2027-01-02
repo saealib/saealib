@@ -274,7 +274,7 @@ def test_moead_in_place_decomposition_receives_copies(what: str) -> None:
 
     def run(decomposition):
         algorithm = MOEAD(
-            _weights(3), _variation(), decomposition=decomposition, neighbours=3
+            _weights(3), _variation(), decomposition=decomposition, n_neighbors=3
         )
         population = _moead_population(
             [[1, 1], [2, 2], [3, 3]], [[1, 4], [3, 2], [5, 1]], [10, 11, 12]
@@ -372,7 +372,7 @@ def test_moead_aggregate_receives_copies_of_objectives_and_ideal() -> None:
 
     def run(decomposition):
         algorithm = MOEAD(
-            _weights(3), _variation(), decomposition=decomposition, neighbours=2
+            _weights(3), _variation(), decomposition=decomposition, n_neighbors=2
         )
         population = _moead_population(
             [[1, 1], [2, 2], [3, 3]], [[1, 2], [2, 1], [3, 3]], [10, 11, 12]
@@ -403,7 +403,7 @@ def test_moead_equal_scalarized_score_replaces_incumbent() -> None:
         ub=[2, 2],
     )
     algorithm = MOEAD(
-        _weights(2), _variation(), decomposition=WeightedSum(), neighbours=2
+        _weights(2), _variation(), decomposition=WeightedSum(), n_neighbors=2
     )
     population = _moead_population([[0, 0], [1, 1]], [[1, 1], [1, 1]], [10, 11])
     offspring = _moead_population([[2, 2]], [[1, 1]], [20], subproblem=[0])
@@ -417,7 +417,7 @@ def test_moead_equal_scalarized_score_replaces_incumbent() -> None:
 def test_moead_equal_infeasible_cv_replaces_incumbent() -> None:
     problem = _constrained_problem()
     algorithm = MOEAD(
-        _weights(2), _variation(), decomposition=WeightedSum(), neighbours=2
+        _weights(2), _variation(), decomposition=WeightedSum(), n_neighbors=2
     )
     population = _moead_population(
         [[0.8, 0.8], [0.7, 0.7]], [[0.8, 0.8], [0.7, 0.7]], [10, 11], cv=[1.0, 2.0]
@@ -452,7 +452,7 @@ def test_moead_updates_ideal_before_scalarized_replacement() -> None:
         ub=[2, 2],
     )
     algorithm = MOEAD(
-        _weights(2), _variation(), decomposition=ObserveIdeal(), neighbours=2
+        _weights(2), _variation(), decomposition=ObserveIdeal(), n_neighbors=2
     )
     algorithm._ideal = np.asarray([0.8, 0.8])
     population = _moead_population([[0, 0], [1, 1]], [[1, 1], [1, 1]], [10, 11])
@@ -481,7 +481,7 @@ def test_moead_global_mating_scans_subproblems_in_random_order() -> None:
         _weights(3),
         _variation(),
         decomposition=WeightedSum(),
-        neighbours=3,
+        n_neighbors=3,
         max_replaced=1,
     )
     algorithm._mating_local = {0: False}
@@ -498,7 +498,7 @@ def test_moead_global_mating_scans_subproblems_in_random_order() -> None:
 
 
 def test_moead_population_change_keeps_ideal_after_migration() -> None:
-    algorithm = MOEAD(_weights(3), _variation(), neighbours=2)
+    algorithm = MOEAD(_weights(3), _variation(), n_neighbors=2)
     retained = np.asarray([0.25, 0.75])
     algorithm._ideal = retained.copy()
     algorithm._subproblem_ids = np.asarray([10, 11, 12], dtype=np.int64)
@@ -510,7 +510,7 @@ def test_moead_population_change_keeps_ideal_after_migration() -> None:
 
 
 def test_moead_initial_population_change_maps_ids_in_creation_order() -> None:
-    algorithm = MOEAD(_weights(3), _variation(), neighbours=2)
+    algorithm = MOEAD(_weights(3), _variation(), n_neighbors=2)
     population = _moead_population([[0, 0], [1, 1], [2, 2]], [[1, 1]] * 3, [30, 10, 20])
 
     algorithm.on_population_change(
@@ -551,12 +551,14 @@ class _FakeRNG:
         self,
         picks: list[list[int]],
         *,
-        pools: list[list[int]] | None = None,
+        parent_pools: list[list[int]] | None = None,
         random_values: Any = 0.0,
         forced: int = 0,
     ) -> None:
         self._picks = [list(item) for item in picks]
-        self._pools = [list(item) for item in pools] if pools is not None else None
+        self._pools = (
+            [list(item) for item in parent_pools] if parent_pools is not None else None
+        )
         self._random_values = random_values
         self._forced = forced
         self.seen_pools: list[np.ndarray] = []
@@ -777,11 +779,11 @@ class _FixedVariation(Variation):
         self,
         x: np.ndarray,
         subproblems: np.ndarray,
-        pools: Any,
+        parent_pools: Any,
         bounds: tuple[np.ndarray, np.ndarray] | None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
-        del x, pools, bounds, rng
+        del x, parent_pools, bounds, rng
         row = self.batches[min(self.index, len(self.batches) - 1)]
         self.index += 1
         return np.asarray(row, dtype=float)[np.asarray(subproblems, dtype=np.intp)]
@@ -790,21 +792,21 @@ class _FixedVariation(Variation):
 class _RecordingSubproblems(Variation):
     def __init__(self) -> None:
         self.seen: list[list[int]] = []
-        self.pools: list[list[np.ndarray]] = []
+        self.parent_pools: list[list[np.ndarray]] = []
 
     def make(
         self,
         x: np.ndarray,
         subproblems: np.ndarray,
-        pools: Any,
+        parent_pools: Any,
         bounds: tuple[np.ndarray, np.ndarray] | None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         del bounds, rng
         selected = np.asarray(subproblems, dtype=np.intp)
         self.seen.append(selected.tolist())
-        self.pools.append(
-            [np.asarray(pool, dtype=np.int64).copy() for pool in list(pools)]
+        self.parent_pools.append(
+            [np.asarray(pool, dtype=np.int64).copy() for pool in list(parent_pools)]
         )
         return np.asarray(x, dtype=float)[selected].copy()
 
@@ -818,13 +820,13 @@ class _ShufflingVariation(Variation):
         self,
         x: np.ndarray,
         subproblems: np.ndarray,
-        pools: Any,
+        parent_pools: Any,
         bounds: tuple[np.ndarray, np.ndarray] | None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         del bounds, rng
         self.seen.append(np.asarray(subproblems)[::-1].tolist())
-        for pool in pools:
+        for pool in parent_pools:
             pool[:] = np.asarray(pool)[::-1]
         subproblems[:] = np.asarray(subproblems)[::-1]
         return np.zeros((len(subproblems), self.dimension), dtype=float)
@@ -839,11 +841,11 @@ class _ZeroVariation(Variation):
         self,
         x: np.ndarray,
         subproblems: np.ndarray,
-        pools: Any,
+        parent_pools: Any,
         bounds: tuple[np.ndarray, np.ndarray] | None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
-        del x, pools, bounds, rng
+        del x, parent_pools, bounds, rng
         count = len(subproblems)
         self.counts.append(count)
         return np.zeros((count, self.dimension), dtype=float)
@@ -859,11 +861,11 @@ class _BadShapeVariation(Variation):
         self,
         x: np.ndarray,
         subproblems: np.ndarray,
-        pools: Any,
+        parent_pools: Any,
         bounds: tuple[np.ndarray, np.ndarray] | None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
-        del pools, bounds, rng
+        del parent_pools, bounds, rng
         self.calls += 1
         selected = np.asarray(subproblems, dtype=np.intp)
         if self.fail:
@@ -878,23 +880,23 @@ def test_variation_contract_and_moead_argument_validation() -> None:
 
     weights = _weights(4)
     variation = _variation()
-    algorithm = MOEAD(weights, variation, neighbours=2)
+    algorithm = MOEAD(weights, variation, n_neighbors=2)
     assert algorithm.weights.flags.writeable is False
     with pytest.raises(ValueError):
         algorithm.weights[0, 0] = 1.0
     assert isinstance(algorithm.decomposition, Tchebycheff)
-    assert algorithm.neighbours == 2
-    assert algorithm.mating_nearby == pytest.approx(1.0)
+    assert algorithm.n_neighbors == 2
+    assert algorithm.neighbor_mating_prob == pytest.approx(1.0)
     assert algorithm.max_replaced is None
 
     weighted = WeightedSum()
     assert (
-        MOEAD(weights, variation, decomposition=weighted, neighbours=2).decomposition
+        MOEAD(weights, variation, decomposition=weighted, n_neighbors=2).decomposition
         is weighted
     )
     pbi = PBI(theta=4.0)
     assert (
-        MOEAD(weights, variation, decomposition=pbi, neighbours=2).decomposition is pbi
+        MOEAD(weights, variation, decomposition=pbi, n_neighbors=2).decomposition is pbi
     )
 
     invalid_weights = [
@@ -909,10 +911,10 @@ def test_variation_contract_and_moead_argument_validation() -> None:
     ]
     for bad in invalid_weights:
         with pytest.raises(ConfigurationError):
-            MOEAD(bad, variation, neighbours=1)
+            MOEAD(bad, variation, n_neighbors=1)
 
     with pytest.raises(ConfigurationError):
-        MOEAD(weights, variation, decomposition=object(), neighbours=2)
+        MOEAD(weights, variation, decomposition=object(), n_neighbors=2)
     retained_ideal = np.asarray([0.25, 0.75])
     retained_mapping = np.asarray([11, 12, 13, 14], dtype=np.int64)
     neighbourhood = algorithm._neighbourhood.copy()
@@ -928,25 +930,25 @@ def test_variation_contract_and_moead_argument_validation() -> None:
         algorithm.set_params(decomposition=object())
     assert algorithm.decomposition is replacement_decomposition
     with pytest.raises(ConfigurationError):
-        MOEAD(weights, Uniform(), neighbours=2)
+        MOEAD(weights, Uniform(), n_neighbors=2)
 
     for bad in (0, -1, 5, True, 1.5, "2"):
         with pytest.raises(ValidationError):
-            MOEAD(weights, variation, neighbours=bad)
+            MOEAD(weights, variation, n_neighbors=bad)
     for bad in (0.0, -0.1, 1.1, float("nan"), True, "0.5"):
         with pytest.raises(ValidationError):
-            MOEAD(weights, variation, neighbours=2, mating_nearby=bad)
+            MOEAD(weights, variation, n_neighbors=2, neighbor_mating_prob=bad)
     for bad in (0, -1, 1.5, True, "2"):
         with pytest.raises(ValidationError):
-            MOEAD(weights, variation, neighbours=2, max_replaced=bad)
+            MOEAD(weights, variation, n_neighbors=2, max_replaced=bad)
     with pytest.raises(ValidationError):
-        algorithm.set_params(mating_nearby=0.0)
-    assert algorithm.mating_nearby == pytest.approx(1.0)
+        algorithm.set_params(neighbor_mating_prob=0.0)
+    assert algorithm.neighbor_mating_prob == pytest.approx(1.0)
     with pytest.raises(ValidationError):
         algorithm.set_params(max_replaced=0)
     assert algorithm.max_replaced is None
-    algorithm.set_params(mating_nearby=0.5, max_replaced=2)
-    assert algorithm.mating_nearby == pytest.approx(0.5)
+    algorithm.set_params(neighbor_mating_prob=0.5, max_replaced=2)
+    assert algorithm.neighbor_mating_prob == pytest.approx(0.5)
     assert algorithm.max_replaced == 2
 
 
@@ -964,7 +966,7 @@ def test_check_problem_refuses_mismatched_weights_categories_and_population_size
         lb=[0.0, 0.0],
         ub=[1.0, 1.0],
     )
-    optimizer = _optimizer(three_objective, MOEAD(weights, variation, neighbours=2))
+    optimizer = _optimizer(three_objective, MOEAD(weights, variation, n_neighbors=2))
     with pytest.raises(ConfigurationError) as raised:
         optimizer.create_runtime(seed=0)
     assert "2" in str(raised.value)
@@ -978,7 +980,7 @@ def test_check_problem_refuses_mismatched_weights_categories_and_population_size
         lb=[0.0, 0.0],
         ub=[1.0, 1.0],
     )
-    optimizer = _optimizer(single_objective, MOEAD(weights, variation, neighbours=2))
+    optimizer = _optimizer(single_objective, MOEAD(weights, variation, n_neighbors=2))
     with pytest.raises(ConfigurationError) as raised:
         optimizer.create_runtime(seed=0)
     assert "2" in str(raised.value)
@@ -986,7 +988,7 @@ def test_check_problem_refuses_mismatched_weights_categories_and_population_size
 
     mismatch = _optimizer(
         sl.benchmarks.zdt1(n_var=3),
-        MOEAD(_weights(3), variation, neighbours=2),
+        MOEAD(_weights(3), variation, n_neighbors=2),
         initializer=LHS(2, 2),
     )
     with (
@@ -1007,7 +1009,7 @@ def test_check_problem_refuses_mismatched_weights_categories_and_population_size
             CategoricalVariable(["a", "b"]),
         ],
     )
-    optimizer = _optimizer(categorical, MOEAD(weights, variation, neighbours=2))
+    optimizer = _optimizer(categorical, MOEAD(weights, variation, n_neighbors=2))
     with pytest.raises(ConfigurationError, match="categorical"):
         optimizer.create_runtime(seed=0)
 
@@ -1024,7 +1026,7 @@ def test_variation_formulas_and_runtime_parameters() -> None:
         subproblems,
         [np.asarray([0, 1]), np.asarray([2, 1])],
         (np.asarray([0.0, 0.0]), np.asarray([10.0, 10.0])),
-        rng=_FakeRNG([[0, 1], [2, 1]], pools=[[0, 1], [1, 2]]),  # type: ignore[arg-type]
+        rng=_FakeRNG([[0, 1], [2, 1]], parent_pools=[[0, 1], [1, 2]]),  # type: ignore[arg-type]
     )
     np.testing.assert_allclose(result, [[1.0, 1.0], [5.0, 5.0]])
     assert len(crossover.parent_groups) == 1
@@ -1042,7 +1044,9 @@ def test_variation_formulas_and_runtime_parameters() -> None:
         subproblems,
         [np.asarray([0, 1]), np.asarray([2, 1])],
         None,
-        rng=_FakeRNG([[0, 1], [2, 1]], pools=[[0, 1], [1, 2]], random_values=0.0),  # type: ignore[arg-type]
+        rng=_FakeRNG(
+            [[0, 1], [2, 1]], parent_pools=[[0, 1], [1, 2]], random_values=0.0
+        ),  # type: ignore[arg-type]
     )
     np.testing.assert_allclose(zero_result, [[1.0, 1.0], [5.0, 5.0]])
     assert zero_crossover.parent_groups == []
@@ -1059,7 +1063,7 @@ def test_variation_formulas_and_runtime_parameters() -> None:
         None,
         rng=_FakeRNG(
             [[0, 1], [2, 1]],
-            pools=[[0, 1], [1, 2]],
+            parent_pools=[[0, 1], [1, 2]],
             random_values=[0.1, 0.9],
         ),  # type: ignore[arg-type]
     )
@@ -1092,7 +1096,7 @@ def test_variation_formulas_and_runtime_parameters() -> None:
         bounds,
         rng=_FakeRNG(
             [[2, 0], [0, 1]],
-            pools=[[0, 2], [0, 1]],
+            parent_pools=[[0, 2], [0, 1]],
             random_values=1.0,
             forced=1,
         ),  # type: ignore[arg-type]
@@ -1108,7 +1112,7 @@ def test_variation_formulas_and_runtime_parameters() -> None:
         bounds,
         rng=_FakeRNG(
             [[2, 0], [0, 1]],
-            pools=[[0, 2], [0, 1]],
+            parent_pools=[[0, 2], [0, 1]],
             random_values=0.0,
             forced=1,
         ),  # type: ignore[arg-type]
@@ -1138,7 +1142,7 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
         weights,
         DifferentialVariation(Polynomial(eta=20.0, prob_var=0.3), F=0.5, CR=0.5),
         decomposition=PBI(theta=4.0),
-        neighbours=4,
+        n_neighbors=4,
     )
     optimizer = _optimizer(
         problem, algorithm, initializer=LHS(6, 6), termination=max_gen(8)
@@ -1146,7 +1150,7 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
     with checked_runtime(optimizer, seed=4, on_rejection="stop") as runtime:
         runtime.step()
         runtime.step()
-        runtime.request(SetParameter("strategy.algorithm", "mating_nearby", 0.5))
+        runtime.request(SetParameter("strategy.algorithm", "neighbor_mating_prob", 0.5))
         runtime.request(SetParameter("strategy.algorithm", "max_replaced", 2))
         runtime.request(SetParameter("strategy.algorithm.variation", "F", 0.7))
         runtime.request(SetParameter("strategy.algorithm.variation", "CR", 0.8))
@@ -1163,7 +1167,7 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
         placed = runtime.optimizer.strategy.algorithm
         assert placed is before_algorithm
         assert placed.weights.flags.writeable is False
-        assert placed.mating_nearby == pytest.approx(0.5)
+        assert placed.neighbor_mating_prob == pytest.approx(0.5)
         assert placed.max_replaced == 2
         assert pytest.approx(0.7) == placed.variation.F
         assert pytest.approx(0.8) == placed.variation.CR
@@ -1193,7 +1197,7 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
             np.testing.assert_allclose(duplicate.weights, placed.weights)
             np.testing.assert_allclose(duplicate._ideal, expected_ideal)
             np.testing.assert_array_equal(duplicate._subproblem_ids, expected_mapping)
-            assert duplicate.mating_nearby == pytest.approx(0.5)
+            assert duplicate.neighbor_mating_prob == pytest.approx(0.5)
             assert duplicate.max_replaced == 2
             assert isinstance(duplicate.decomposition, PBI)
             assert duplicate.decomposition.theta == pytest.approx(2.5)
@@ -1206,7 +1210,7 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
         assert type(rebuilt) is MOEAD
         assert rebuilt.weights.flags.writeable is False
         np.testing.assert_allclose(rebuilt.weights, placed.weights)
-        assert rebuilt.mating_nearby == pytest.approx(0.5)
+        assert rebuilt.neighbor_mating_prob == pytest.approx(0.5)
         assert rebuilt.max_replaced == 2
         assert isinstance(rebuilt.decomposition, PBI)
         assert rebuilt.decomposition.theta == pytest.approx(2.5)
@@ -1220,11 +1224,11 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
         weights,
         _variation(),
         decomposition=PBI(theta=3.5),
-        neighbours=4,
-        mating_nearby=0.5,
+        n_neighbors=4,
+        neighbor_mating_prob=0.5,
         max_replaced=2,
     )
-    configured.set_params(mating_nearby=0.75, max_replaced=1)
+    configured.set_params(neighbor_mating_prob=0.75, max_replaced=1)
     preset_optimizer = _optimizer(
         sl.benchmarks.zdt1(n_var=4),
         configured,
@@ -1238,7 +1242,7 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
     assert type(loaded_algorithm) is MOEAD
     assert loaded_algorithm.weights.flags.writeable is False
     np.testing.assert_allclose(loaded_algorithm.weights, weights)
-    assert loaded_algorithm.mating_nearby == pytest.approx(0.75)
+    assert loaded_algorithm.neighbor_mating_prob == pytest.approx(0.75)
     assert loaded_algorithm.max_replaced == 1
     assert isinstance(loaded_algorithm.decomposition, PBI)
     assert loaded_algorithm.decomposition.theta == pytest.approx(3.5)
@@ -1261,7 +1265,7 @@ def test_moead_state_survives_copy_pickle_spec_and_preset_after_runtime_changes(
                         "weights": weights.tolist(),
                         "variation": to_spec(_variation()),
                         "decomposition": dotted_spec,
-                        "neighbours": 2,
+                        "n_neighbors": 2,
                     },
                 }
             },
@@ -1280,7 +1284,7 @@ def test_moead_transition_carries_ideal_and_subproblem_state(
     weights = _weights(4)
     optimizer = _optimizer(
         problem,
-        MOEAD(weights, _variation(), neighbours=2, max_replaced=1),
+        MOEAD(weights, _variation(), n_neighbors=2, max_replaced=1),
         initializer=LHS(4, 4),
         termination=max_gen(6),
     )
@@ -1300,7 +1304,7 @@ def test_moead_transition_carries_ideal_and_subproblem_state(
             carried_state.append(context.incoming._ideal.copy())
             carried_state.append(context.incoming._subproblem_ids.copy())
 
-        replacement = MOEAD(weights, _variation(), neighbours=2)
+        replacement = MOEAD(weights, _variation(), n_neighbors=2)
         runtime.request(
             ReplaceComponent(
                 "strategy.algorithm",
@@ -1319,7 +1323,7 @@ def test_moead_transition_carries_ideal_and_subproblem_state(
 
 
 def test_moead_initial_mapping_uses_creation_order() -> None:
-    algorithm = MOEAD(_weights(3), _variation(), neighbours=2)
+    algorithm = MOEAD(_weights(3), _variation(), n_neighbors=2)
     population = _moead_population(
         [[0.1, 0.1], [0.5, 0.5], [0.9, 0.9]],
         [[0.1, 0.1], [0.5, 0.5], [0.9, 0.9]],
@@ -1334,7 +1338,7 @@ def test_moead_refused_parameter_and_component_changes_are_atomic(
 ) -> None:
     problem = sl.benchmarks.zdt1(n_var=4)
     weights = _weights(4)
-    algorithm = MOEAD(weights, _variation(), neighbours=2)
+    algorithm = MOEAD(weights, _variation(), n_neighbors=2)
     optimizer = _optimizer(
         problem, algorithm, initializer=LHS(4, 4), termination=max_gen(12)
     )
@@ -1342,7 +1346,7 @@ def test_moead_refused_parameter_and_component_changes_are_atomic(
         runtime.step()
         runtime.step()
         placed = runtime.optimizer.strategy.algorithm
-        old_mating = placed.mating_nearby
+        old_mating = placed.neighbor_mating_prob
         old_replaced = placed.max_replaced
         old_variation = placed.variation
         old_crossover = placed.variation.crossover
@@ -1350,9 +1354,9 @@ def test_moead_refused_parameter_and_component_changes_are_atomic(
         old_ideal = np.asarray(placed._ideal, dtype=float).copy()
         old_mapping = np.asarray(placed._subproblem_ids, dtype=np.int64).copy()
 
-        runtime.request(SetParameter("strategy.algorithm", "mating_nearby", 1.5))
+        runtime.request(SetParameter("strategy.algorithm", "neighbor_mating_prob", 1.5))
         _reject_step(runtime, mode)
-        assert placed.mating_nearby == old_mating
+        assert placed.neighbor_mating_prob == old_mating
         if mode == "stop":
             np.testing.assert_allclose(placed._ideal, old_ideal)
             np.testing.assert_array_equal(placed._subproblem_ids, old_mapping)
@@ -1387,11 +1391,11 @@ def test_moead_refused_parameter_and_component_changes_are_atomic(
         )
         assert set(current_algorithm._subproblem_ids.tolist()) <= current_ids
 
-        runtime.request(SetParameter("strategy.algorithm", "mating_nearby", 0.6))
+        runtime.request(SetParameter("strategy.algorithm", "neighbor_mating_prob", 0.6))
         runtime.request(SetParameter("strategy.algorithm", "max_replaced", 2))
         runtime.step()
         placed = runtime.optimizer.strategy.algorithm
-        assert placed.mating_nearby == pytest.approx(0.6)
+        assert placed.neighbor_mating_prob == pytest.approx(0.6)
         assert placed.max_replaced == 2
 
         runtime.request(
@@ -1431,13 +1435,13 @@ def test_moead_rollback_on_failed_tell_and_clean_retry(checked_runtime: Any) -> 
 
     failing_optimizer = _optimizer(
         problem,
-        FailingMOEAD(weights, _variation(), neighbours=2),
+        FailingMOEAD(weights, _variation(), n_neighbors=2),
         initializer=LHS(4, 4),
         termination=max_gen(5),
     )
     baseline_optimizer = _optimizer(
         sl.benchmarks.zdt1(n_var=4),
-        MOEAD(weights, _variation(), neighbours=2),
+        MOEAD(weights, _variation(), n_neighbors=2),
         initializer=LHS(4, 4),
         termination=max_gen(5),
     )
@@ -1479,7 +1483,7 @@ def test_moead_islands_run_without_warnings(checked_runtime: Any) -> None:
         Optimizer(
             problem.derive(),
             strategy=Direct(
-                algorithm=MOEAD(weights.copy(), _variation(), neighbours=2)
+                algorithm=MOEAD(weights.copy(), _variation(), n_neighbors=2)
             ),
             initializer=LHS(4, 4),
             termination=max_gen(4),
@@ -1505,13 +1509,13 @@ def test_moead_islands_run_without_warnings(checked_runtime: Any) -> None:
 
 def test_moead_refuses_steady_state_and_partial_completion() -> None:
     problem = sl.benchmarks.zdt1(n_var=4)
-    algorithm = MOEAD(_weights(4), _variation(), neighbours=2)
+    algorithm = MOEAD(_weights(4), _variation(), n_neighbors=2)
     assert algorithm._allows_concurrent_asks is False
     assert algorithm._requires_complete_batch is True
     with pytest.raises(ConfigurationError, match="refill"):
         SteadyState(algorithm=algorithm)
 
-    strategy = Direct(algorithm=MOEAD(_weights(4), _variation(), neighbours=2))
+    strategy = Direct(algorithm=MOEAD(_weights(4), _variation(), n_neighbors=2))
     strategy.completion = "partial_allowed"
     optimizer = _optimizer(
         problem,
@@ -1529,7 +1533,7 @@ def test_moead_supports_partial_feedback_from_surrogate_strategies(
     strategy_name: str, checked_runtime: Any
 ) -> None:
     problem = sl.benchmarks.zdt1(n_var=4)
-    algorithm = MOEAD(_weights(4), _variation(), neighbours=2)
+    algorithm = MOEAD(_weights(4), _variation(), n_neighbors=2)
     if strategy_name == "individual_based":
         strategy: Any = IndividualBased(
             0.4,
@@ -1568,7 +1572,7 @@ def test_moead_duplicate_weight_diagonal_is_first_neighbour() -> None:
     algorithm = MOEAD(
         np.asarray([[1.0, 0.0], [1.0, 0.0]]),
         _variation(),
-        neighbours=1,
+        n_neighbors=1,
     )
 
     np.testing.assert_array_equal(algorithm._neighbourhood[1], [1])
@@ -1576,7 +1580,7 @@ def test_moead_duplicate_weight_diagonal_is_first_neighbour() -> None:
 
 def test_moead_population_change_prefers_added_ids_for_remapping() -> None:
     weights = _weights(4)
-    algorithm = MOEAD(weights, _variation(), neighbours=2)
+    algorithm = MOEAD(weights, _variation(), n_neighbors=2)
     algorithm._subproblem_ids = np.asarray([10, 11, 12, 13], dtype=np.int64)
     population = _moead_population(
         [[1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [4.0, 4.0]],
@@ -1600,7 +1604,7 @@ def test_moead_replacement_advice_recommends_set_parameter(
     problem = sl.benchmarks.zdt1(n_var=4)
     optimizer = _optimizer(
         problem,
-        MOEAD(_weights(4), _variation(), neighbours=2),
+        MOEAD(_weights(4), _variation(), n_neighbors=2),
         initializer=LHS(4, 4),
         termination=max_gen(4),
     )
@@ -1634,7 +1638,7 @@ def test_moead_partial_feedback_maps_delivered_values_deterministically() -> Non
             weights,
             _variation(),
             decomposition=WeightedSum(),
-            neighbours=2,
+            n_neighbors=2,
             max_replaced=1,
         )
         algorithm._mating_local = {0: True, 2: True}
@@ -1672,7 +1676,7 @@ def test_moead_partial_feedback_maps_delivered_values_deterministically() -> Non
             np.asarray([[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]]),
             _variation(),
             decomposition=WeightedSum(),
-            neighbours=3,
+            n_neighbors=3,
             max_replaced=1,
         )
         algorithm._mating_local = {0: True}
@@ -1705,7 +1709,7 @@ def test_moead_partial_feedback_maps_delivered_values_deterministically() -> Non
             weights,
             _variation(),
             decomposition=WeightedSum(),
-            neighbours=2,
+            n_neighbors=2,
             max_replaced=1,
         )
         algorithm._mating_local = {0: local}
@@ -1739,7 +1743,7 @@ def test_moead_asks_all_subproblems_even_when_fewer_children_requested(
     problem = sl.benchmarks.zdt1(n_var=3)
     weights = _weights(3)
     variation = _RecordingSubproblems()
-    algorithm = MOEAD(weights, variation, neighbours=2)
+    algorithm = MOEAD(weights, variation, n_neighbors=2)
     strategy = Direct(1, algorithm=algorithm)
     optimizer = _optimizer(
         problem,
@@ -1776,7 +1780,7 @@ def test_moead_asks_every_subproblem_after_tell_compacts_population(
         ub=[1.0, 1.0, 1.0],
     )
     variation = _ZeroVariation(3)
-    algorithm = MOEAD(_weights(n_weights), variation, neighbours=n_weights)
+    algorithm = MOEAD(_weights(n_weights), variation, n_neighbors=n_weights)
     if strategy_name == "direct":
         strategy: Any = Direct(algorithm=algorithm)
     else:
@@ -1825,7 +1829,7 @@ def test_moead_converges_on_zdt1_with_each_decomposition(
         weights,
         _variation(),
         decomposition=make_decomposition(),
-        neighbours=20,
+        n_neighbors=20,
     )
     optimizer = _optimizer(
         problem,
@@ -1850,7 +1854,7 @@ def test_moead_converges_on_zdt1_with_each_decomposition(
                 SBX(prob=0.9, eta=15.0),
                 Polynomial(eta=20.0, prob_var=0.3),
             ),
-            {"mating_nearby": 1.0, "max_replaced": None},
+            {"neighbor_mating_prob": 1.0, "max_replaced": None},
             0.05,
         ),
         (
@@ -1858,7 +1862,7 @@ def test_moead_converges_on_zdt1_with_each_decomposition(
             lambda: DifferentialVariation(
                 Polynomial(eta=20.0, prob_var=0.3), F=0.5, CR=1.0
             ),
-            {"mating_nearby": 0.9, "max_replaced": 2},
+            {"neighbor_mating_prob": 0.9, "max_replaced": 2},
             0.05,
         ),
     ],
@@ -1875,7 +1879,7 @@ def test_moead_original_and_de_variation_converge_on_zdt1(
     algorithm = MOEAD(
         weights,
         make_variation(),
-        neighbours=20,
+        n_neighbors=20,
         **options,
     )
     optimizer = _optimizer(
@@ -1894,7 +1898,7 @@ def test_moead_original_and_de_variation_converge_on_zdt1(
 def test_moead_maximization_tracks_min_frame_ideal(checked_runtime: Any) -> None:
     problem = _maximization_problem(3)
     weights = _weights(8)
-    algorithm = MOEAD(weights, _variation(), neighbours=4)
+    algorithm = MOEAD(weights, _variation(), n_neighbors=4)
     optimizer = _optimizer(
         problem,
         algorithm,
@@ -1921,7 +1925,7 @@ def test_moead_constraints_use_feasibility_first_and_feasible_ideal(
             [[0.5, 0.05], [0.5, 0.05]],
         ]
     )
-    algorithm = MOEAD(weights, variation, neighbours=2, max_replaced=None)
+    algorithm = MOEAD(weights, variation, n_neighbors=2, max_replaced=None)
     optimizer = _optimizer(
         problem,
         algorithm,
@@ -1952,7 +1956,7 @@ def test_moead_infeasible_smaller_cv_replaces_and_max_replaced_limits(
             [[0.22, 0.22], [0.22, 0.22]],
         ]
     )
-    algorithm = MOEAD(weights, variation, neighbours=2, max_replaced=1)
+    algorithm = MOEAD(weights, variation, n_neighbors=2, max_replaced=1)
     strategy = Direct(1, algorithm=algorithm)
     optimizer = _optimizer(
         problem,
@@ -1998,7 +2002,7 @@ def test_moead_integer_variables_are_rounded_at_ask_exit(
         ],
     )
     weights = _weights(4)
-    algorithm = MOEAD(weights, _variation(), neighbours=2)
+    algorithm = MOEAD(weights, _variation(), n_neighbors=2)
     optimizer = _optimizer(
         problem,
         algorithm,
@@ -2041,7 +2045,7 @@ def test_moead_batch_size_sweep_covers_every_subproblem_and_varies_order(
     problem = sl.benchmarks.zdt1(n_var=3)
     weights = _weights(7)
     variation = _RecordingSubproblems()
-    algorithm = MOEAD(weights, variation, neighbours=3, batch_size=3)
+    algorithm = MOEAD(weights, variation, n_neighbors=3, batch_size=3)
     strategy = Direct(1, algorithm=algorithm)
     optimizer = _optimizer(
         problem,
@@ -2072,8 +2076,8 @@ def test_moead_batch_size_second_batch_uses_parent_from_first_batch(
     target_point = np.asarray([0.0, 0.0, 0.0], dtype=float)
 
     class _ImprovingBatchVariation(Variation):
-        def make(self, x, subproblems, pools, bounds, rng=None):
-            del pools, bounds, rng
+        def make(self, x, subproblems, parent_pools, bounds, rng=None):
+            del parent_pools, bounds, rng
             observed_parents.append(np.asarray(x, dtype=float).copy())
             return np.tile(target_point, (len(subproblems), 1))
 
@@ -2092,7 +2096,7 @@ def test_moead_batch_size_second_batch_uses_parent_from_first_batch(
     algorithm = MOEAD(
         _weights(4),
         _ImprovingBatchVariation(),
-        neighbours=4,
+        n_neighbors=4,
         batch_size=2,
     )
     optimizer = _optimizer(
@@ -2137,7 +2141,7 @@ def test_moead_batch_size_retry_mid_sweep_proposes_same_subproblems(
         ub=[1.0, 1.0, 1.0],
     )
     variation = _RecordingSubproblems()
-    algorithm = MOEAD(_weights(5), variation, neighbours=3, batch_size=2)
+    algorithm = MOEAD(_weights(5), variation, n_neighbors=3, batch_size=2)
     optimizer = _optimizer(
         problem,
         algorithm,
@@ -2170,7 +2174,7 @@ def test_moead_batch_size_set_parameter_continues_sweep_and_replace_starts_new(
     problem = sl.benchmarks.zdt1(n_var=3)
     weights = _weights(6)
     variation = _RecordingSubproblems()
-    algorithm = MOEAD(weights, variation, neighbours=3, batch_size=2)
+    algorithm = MOEAD(weights, variation, n_neighbors=3, batch_size=2)
     optimizer = _optimizer(
         problem,
         algorithm,
@@ -2212,13 +2216,13 @@ def test_moead_batch_size_set_parameter_continues_sweep_and_replace_starts_new(
         def __init__(self) -> None:
             self.seen: list[list[int]] = []
 
-        def make(self, x, subproblems, pools, bounds, rng=None):
-            del x, pools, bounds, rng
+        def make(self, x, subproblems, parent_pools, bounds, rng=None):
+            del x, parent_pools, bounds, rng
             self.seen.append(np.asarray(subproblems, dtype=np.int64).tolist())
             return np.ones((len(subproblems), 2), dtype=float)
 
     initial_rows = [[0.1, 0.1], [0.2, 0.2], [0.3, 0.3], [0.4, 0.4], [0.5, 0.5]]
-    alg1 = MOEAD(_weights(5), _WorseVariation(), neighbours=3, batch_size=2)
+    alg1 = MOEAD(_weights(5), _WorseVariation(), n_neighbors=3, batch_size=2)
     opt2 = _optimizer(
         no_compact_problem,
         alg1,
@@ -2229,7 +2233,7 @@ def test_moead_batch_size_set_parameter_continues_sweep_and_replace_starts_new(
         runtime.step()
         runtime.step()
         assert runtime.optimizer.strategy.algorithm._sweep_cursor == 2
-        replacement = MOEAD(_weights(5), _WorseVariation(), neighbours=3, batch_size=2)
+        replacement = MOEAD(_weights(5), _WorseVariation(), n_neighbors=3, batch_size=2)
         runtime.request(ReplaceComponent("strategy.algorithm", replacement))
         runtime.step()
         placed2 = runtime.optimizer.strategy.algorithm
@@ -2243,7 +2247,7 @@ def test_moead_batch_size_set_parameter_continues_sweep_and_replace_starts_new(
 def test_moead_batch_size_copy_pickle_and_spec_mid_sweep() -> None:
     problem = sl.benchmarks.zdt1(n_var=3)
     weights = _weights(5)
-    algorithm = MOEAD(weights, _variation(), neighbours=3, batch_size=2)
+    algorithm = MOEAD(weights, _variation(), n_neighbors=3, batch_size=2)
     population = _moead_population(
         np.linspace(0.1, 0.9, 15).reshape(5, 3),
         np.ones((5, 2)),
@@ -2284,10 +2288,10 @@ def test_moead_rejects_invalid_batch_size(
 ) -> None:
     weights = _weights(4)
     with pytest.raises(ValidationError, match="batch_size"):
-        MOEAD(weights, _variation(), neighbours=2, batch_size=bad_batch_size)
+        MOEAD(weights, _variation(), n_neighbors=2, batch_size=bad_batch_size)
 
     problem = sl.benchmarks.zdt1(n_var=3)
-    algorithm = MOEAD(weights, _variation(), neighbours=2, batch_size=2)
+    algorithm = MOEAD(weights, _variation(), n_neighbors=2, batch_size=2)
     optimizer = _optimizer(
         problem,
         algorithm,
@@ -2316,7 +2320,7 @@ def test_moead_batch_size_ib_ratio_refusal_and_shorter_last_batch(
 
     problem = sl.benchmarks.zdt1(n_var=3)
     weights = _weights(5)
-    bad_alg = _FullTellMOEAD(weights, _variation(), neighbours=3, batch_size=3)
+    bad_alg = _FullTellMOEAD(weights, _variation(), n_neighbors=3, batch_size=3)
     bad_strategy = IndividualBased(
         0.5,
         algorithm=bad_alg,
@@ -2338,7 +2342,7 @@ def test_moead_batch_size_ib_ratio_refusal_and_shorter_last_batch(
     ):
         runtime.run()
 
-    good_alg = _FullTellMOEAD(weights, _variation(), neighbours=3, batch_size=3)
+    good_alg = _FullTellMOEAD(weights, _variation(), n_neighbors=3, batch_size=3)
     good_strategy = IndividualBased(
         1.0,
         algorithm=good_alg,
@@ -2364,7 +2368,7 @@ def test_moead_batch_size_generation_based_and_hard_max_fe(
 ) -> None:
     problem = sl.benchmarks.zdt1(n_var=3)
     weights = _weights(5)
-    gb_alg = MOEAD(weights, _variation(), neighbours=3, batch_size=2)
+    gb_alg = MOEAD(weights, _variation(), n_neighbors=3, batch_size=2)
     gb_opt = _optimizer(
         problem,
         gb_alg,
@@ -2393,7 +2397,7 @@ def test_moead_batch_size_generation_based_and_hard_max_fe(
         ub=[1.0, 1.0, 1.0],
         hard_max_fe=10,
     )
-    cut_alg = MOEAD(weights, _variation(), neighbours=3, batch_size=3)
+    cut_alg = MOEAD(weights, _variation(), n_neighbors=3, batch_size=3)
     cut_opt = _optimizer(
         cut_problem,
         cut_alg,

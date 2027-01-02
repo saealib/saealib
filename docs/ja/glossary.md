@@ -55,7 +55,7 @@ weight vector
     subproblemの係数を与える重み表の非負の行です。`sl.algorithm.MOEAD`は形状`(n_subproblems, n_obj)`の読み取り専用配列として`weights`を保持します。
 
 neighbourhood
-    ある重みベクトルに最も近い`neighbours`個の重み行（自身を含む）です。`sl.algorithm.MOEAD`では近傍が局所交配と置換の範囲を決め、`mating_nearby`が局所と全体の親選択を切り替えます。
+    ある重みベクトルに最も近い`n_neighbors`個の重み行（自身を含む）です。`sl.algorithm.MOEAD`では近傍が局所交配と置換の範囲を決め、`neighbor_mating_prob`が局所と全体の親選択を切り替えます。
 
 fidelity
     評価リクエストの精度の段階です。評価リクエストは`fidelity`を持ち、このベータでは`sl.evaluation_planner.Fidelity`は拒否されます。

@@ -69,19 +69,19 @@ def _checked_pool(value: Any, size: int, *, subproblem: int) -> np.ndarray:
 
 
 def _pools_for(
-    pools: Any,
+    parent_pools: Any,
     subproblems: np.ndarray,
     *,
     size: int,
 ) -> list[np.ndarray]:
-    if isinstance(pools, Mapping):
-        selected_values = [pools[int(index)] for index in subproblems]
+    if isinstance(parent_pools, Mapping):
+        selected_values = [parent_pools[int(index)] for index in subproblems]
     else:
         try:
-            raw = list(pools)
+            raw = list(parent_pools)
         except TypeError as error:
             raise ValidationError(
-                "pools must be a sequence or mapping of parent index pools"
+                "parent_pools must be a sequence or mapping of parent index pools"
             ) from error
         if len(raw) == len(subproblems):
             selected_values = raw
@@ -89,8 +89,8 @@ def _pools_for(
             selected_values = [raw[int(index)] for index in subproblems]
         else:
             raise ValidationError(
-                f"pools has {len(raw)} entries for {len(subproblems)} subproblems "
-                f"and {size} parent rows"
+                f"parent_pools has {len(raw)} entries for "
+                f"{len(subproblems)} subproblems and {size} parent rows"
             )
     return [
         _checked_pool(value, size, subproblem=int(subproblem))
@@ -101,7 +101,7 @@ def _pools_for(
 def _variation_inputs(
     x: Any,
     subproblems: Any,
-    pools: Any,
+    parent_pools: Any,
     *,
     owner: str,
 ) -> tuple[np.ndarray, np.ndarray, list[np.ndarray]]:
@@ -126,7 +126,7 @@ def _variation_inputs(
         raise ValidationError(
             f"{owner}.make() names a subproblem outside 0..{parents.shape[0] - 1}"
         )
-    selected_pools = _pools_for(pools, indices, size=parents.shape[0])
+    selected_pools = _pools_for(parent_pools, indices, size=parents.shape[0])
     return parents, indices, selected_pools
 
 
@@ -176,7 +176,7 @@ class Variation(Component):
         self,
         x: np.ndarray,
         subproblems: np.ndarray,
-        pools: Any,
+        parent_pools: Any,
         bounds: tuple[np.ndarray, np.ndarray] | None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
@@ -188,7 +188,7 @@ class Variation(Component):
             Parent rows indexed by subproblem, shape ``(n_subproblems, dim)``.
         subproblems : np.ndarray
             Subproblem indices to vary, shape ``(n_children,)``.
-        pools : sequence or mapping
+        parent_pools : sequence or mapping
             For each subproblem, the subproblem indices whose parent rows may be
             selected.  A mapping is indexed by subproblem index.
         bounds : tuple of (np.ndarray, np.ndarray) or None
@@ -215,7 +215,7 @@ register_role(
                 parameters=(
                     ParameterSpec("x"),
                     ParameterSpec("subproblems"),
-                    ParameterSpec("pools"),
+                    ParameterSpec("parent_pools"),
                     ParameterSpec("bounds"),
                     ParameterSpec("rng", default=None),
                 ),
@@ -319,7 +319,7 @@ class GeneticVariation(Variation):
         self,
         x: np.ndarray,
         subproblems: np.ndarray,
-        pools: Any,
+        parent_pools: Any,
         bounds: tuple[np.ndarray, np.ndarray] | None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
@@ -331,7 +331,7 @@ class GeneticVariation(Variation):
             Parent rows indexed by subproblem, shape ``(n_subproblems, dim)``.
         subproblems : np.ndarray
             Subproblem indices to vary, shape ``(n_children,)``.
-        pools : sequence or mapping
+        parent_pools : sequence or mapping
             Parent subproblem indices allowed for each child.
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Lower and upper bounds forwarded to the operators.
@@ -346,7 +346,7 @@ class GeneticVariation(Variation):
         """
         explicit = rng is not None
         parents, indices, selected_pools = _variation_inputs(
-            x, subproblems, pools, owner="algorithm.moead.GeneticVariation"
+            x, subproblems, parent_pools, owner="algorithm.moead.GeneticVariation"
         )
         dimension = parents.shape[1]
         if not len(indices):
@@ -518,7 +518,7 @@ class DifferentialVariation(Variation):
         self,
         x: np.ndarray,
         subproblems: np.ndarray,
-        pools: Any,
+        parent_pools: Any,
         bounds: tuple[np.ndarray, np.ndarray] | None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
@@ -530,7 +530,7 @@ class DifferentialVariation(Variation):
             Parent rows indexed by subproblem, shape ``(n_subproblems, dim)``.
         subproblems : np.ndarray
             Subproblem indices to vary, shape ``(n_children,)``.
-        pools : sequence or mapping
+        parent_pools : sequence or mapping
             Parent subproblem indices allowed for each child.
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Lower and upper bounds used for clipping and mutation.
@@ -546,7 +546,7 @@ class DifferentialVariation(Variation):
         explicit = rng is not None
         f_value, cr_value = self._checked_constants(self.F, self.CR)
         parents, indices, selected_pools = _variation_inputs(
-            x, subproblems, pools, owner="algorithm.moead.DifferentialVariation"
+            x, subproblems, parent_pools, owner="algorithm.moead.DifferentialVariation"
         )
         dimension = parents.shape[1]
         if not len(indices):

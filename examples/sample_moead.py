@@ -24,8 +24,8 @@ def build_optimizer() -> sl.Optimizer:
         weights,
         variation,
         decomposition=sl.decomposition.Tchebycheff(),
-        neighbours=min(20, n_weights),
-        mating_nearby=1.0,
+        n_neighbors=min(20, n_weights),
+        neighbor_mating_prob=1.0,
         max_replaced=None,
     )
     return sl.Optimizer(

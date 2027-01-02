@@ -302,7 +302,7 @@ def _registered_component(name: str, target: type) -> object:
         return target(
             [[0.5, 0.5], [1.0, 0.0]],
             sl.algorithm.moead.GeneticVariation(SBX(0.9, 15.0), Uniform()),
-            neighbours=2,
+            n_neighbors=2,
         )
     if name == "algorithm.moead.GeneticVariation":
         return target(SBX(0.9, 15.0), Uniform())

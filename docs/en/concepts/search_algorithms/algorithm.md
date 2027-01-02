@@ -106,9 +106,9 @@ The `x` returned by `sl.algorithm.GA.ask()` is unrepaired; the ask exit repairs 
 
 ### MOEA/D
 
-`sl.algorithm.MOEAD(weights, variation, *, decomposition=None, neighbours=20, mating_nearby=1.0, max_replaced=None)` runs one child per subproblem and maps each subproblem to a solution ID, so several subproblems can share one population row.
+`sl.algorithm.MOEAD(weights, variation, *, decomposition=None, n_neighbors=20, neighbor_mating_prob=1.0, max_replaced=None)` runs one child per subproblem and maps each subproblem to a solution ID, so several subproblems can share one population row.
 `weights` has one row per subproblem; `sl.algorithm.moead.GeneticVariation` and `sl.algorithm.moead.DifferentialVariation` make the children, and `sl.decomposition.Tchebycheff`, `WeightedSum`, or `PBI` scalarizes objectives in the minimization frame `-f * direction`.
-The ideal point and feasibility-first replacement rule are updated inside `tell()`; `max_replaced=None` is the original unlimited neighbourhood replacement and `max_replaced=2` with `mating_nearby=0.9` is the documented differential recipe.
+The ideal point and feasibility-first replacement rule are updated inside `tell()`; `max_replaced=None` is the original unlimited neighbourhood replacement and `max_replaced=2` with `neighbor_mating_prob=0.9` is the documented differential recipe.
 `MOEAD` sets `_allows_concurrent_asks = False` and `_requires_complete_batch = True`, so `sl.strategy.SteadyState` and `completion="partial_allowed"` are refused; partial evaluated feedback from `IndividualBased` or `PreSelection` is accepted.
 `on_population_change` rebuilds the subproblem-to-solution map after outside row changes such as island migration while keeping the ideal point.
 Change `decomposition` during a run with `SetParameter("strategy.algorithm", "decomposition", new_decomposition)` rather than `ReplaceComponent`; the neighbourhood, ideal point, and mapping are preserved.

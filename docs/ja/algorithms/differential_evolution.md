@@ -64,7 +64,7 @@ flowchart TD
 | 役割 | saealibでの実装 | 対応ステップ |
 |---|---|---|
 | 探索アルゴリズム本体 | `sl.algorithm.DE`（`ask()`で子を作り、`tell()`で置き換え、アーカイブ更新、切り詰め、学習を行う） | L2-L11 |
-| 基底の方針 | `sl.algorithm.de.RandomBase()`、`BestBase()`、`CurrentToBestBase()`、`CurrentToPBestBase(p=0.1)`、`RandomToBestBase()`、`CurrentToRandBase()` | L4 |
+| 基底の方針 | `sl.algorithm.de.RandomBase()`、`BestBase()`、`CurrentToBestBase()`、`CurrentToPBestBase(p=0.1)`、`RandomToBestBase()`、`CurrentToRandomBase()` | L4 |
 | 交叉 | `sl.crossover.Binomial(rate=0.9)`、`sl.crossover.Exponential(rate=0.9)`、`sl.crossover.NoCrossover()` | L6 |
 | パラメータ制御 | `sl.algorithm.de.JDEControl()`、`JADEControl()`、`SHADEControl()`、`CoDEControl()`、`SaDEControl()`。固定`F`と交叉率を使う場合は`None` | L3, L11 |
 | 置き換え | `sl.algorithm.de.OneToOneReplacement()`（既定）または`DominanceReplacement()` | L8 |
@@ -140,7 +140,7 @@ $y$を`n_differences`、$x_i$をターゲット行、`ranking[0]`を最良行と
 | `CurrentToBestBase()` | $x_i + F(x_{\text{best}} - x_i + \sum_{k=1}^{y}(x_{r_{2k-1}} - x_{r_{2k}}))$ | `BestBase`と同じドナー行が必要 |
 | `CurrentToPBestBase(p=0.1, random_p=False)` | $x_i + F(x_{\text{pbest}} - x_i + \sum_{k=1}^{y}(x_{r_{2k-1}} - x_{r_{2k}}))$ | 第1差分行は集団から、第2差分行は集団とアーカイブの和から取り、ターゲットと第1行のどちらとも異なる行にする。$N \ge y+1$かつ$N + \lvert A \rvert \ge 2y+1$行が必要。アーカイブが空なら集団だけの経路で$2y+1$行必要 |
 | `RandomToBestBase()` | $x_{r_0} + F(x_{\text{best}} - x_{r_0} + \sum_{k=1}^{y}(x_{r_{2k-1}} - x_{r_{2k}}))$ | ターゲットを除く$2y+1$行の異なるドナー行。集団は$2y+2$行以上必要 |
-| `CurrentToRandBase()` | $x_i + K(x_{r_1} - x_i) + F(x_{r_2} - x_{r_3})$、$K \sim U[0,1]$ | 差分対はちょうど1。ターゲットを除く3行の異なるドナー行。集団は4行以上必要。`NoCrossover()`と組み合わせる |
+| `CurrentToRandomBase()` | $x_i + K(x_{r_1} - x_i) + F(x_{r_2} - x_{r_3})$、$K \sim U[0,1]$ | 差分対はちょうど1。ターゲットを除く3行の異なるドナー行。集団は4行以上必要。`NoCrossover()`と組み合わせる |
 
 `CurrentToPBestBase`は`random_p=False`のとき、上位`max(1, int(p * N))`行から`x_pbest`を選びます。`random_p=True`ではターゲットごとに$p$を`[min(2/N, 0.2), 0.2]`から抽選し、上位2行以上を候補に残します。集団が10行未満のときは区間が空にならないよう下限を`0.2`で止めます。
 
@@ -335,7 +335,7 @@ code = sl.algorithm.EnsembleDE(
             control=sl.algorithm.de.CoDEControl(),
         ),
         sl.algorithm.de.Variant(
-            sl.algorithm.de.CurrentToRandBase(),
+            sl.algorithm.de.CurrentToRandomBase(),
             1,
             sl.crossover.NoCrossover(),
             control=sl.algorithm.de.CoDEControl(),
@@ -353,7 +353,7 @@ result = sl.minimize(
 print(result.f[0])
 ```
 
-`CoDEAllocation`は変種優先の順序で、すべての親にすべての設定済み変種を試すので、親`n`個と変種`k`個から`n * k`個の子を作ります。`learn`は何もしません。`CoDEControl`は固定のパラメータ組`(F=1.0, CR=0.1)`、`(F=1.0, CR=0.9)`、`(F=0.8, CR=0.2)`から子ごとに一様に1組を選びます。各変種に別の`CoDEControl`を付けると、それぞれの方針が独立に設定を抽選します。`RandomBase(first_scale_random=True)`は第1差分対を独立な一様乱数で拡大し、`CurrentToRandBase`と`NoCrossover`が二項交叉なしのcurrent-to-random試料を作ります。
+`CoDEAllocation`は変種優先の順序で、すべての親にすべての設定済み変種を試すので、親`n`個と変種`k`個から`n * k`個の子を作ります。`learn`は何もしません。`CoDEControl`は固定のパラメータ組`(F=1.0, CR=0.1)`、`(F=1.0, CR=0.9)`、`(F=0.8, CR=0.2)`から子ごとに一様に1組を選びます。各変種に別の`CoDEControl`を付けると、それぞれの方針が独立に設定を抽選します。`RandomBase(first_scale_random=True)`は第1差分対を独立な一様乱数で拡大し、`CurrentToRandomBase`と`NoCrossover`が二項交叉なしのcurrent-to-random試料を作ります。
 
 `EnsembleDE`は1つのターゲットの子をすべて比較器で比べ、最良の1つだけを共有の置き換えへ渡します。多目的のターゲットに比較不能な子が複数あっても、`DominanceReplacement`のようにそれらを追加せず1つだけ残します。CoDEは試料の事後反射ではなくask出口の切り詰めを使い、`mutant_repair`を設定した場合は交叉前のドナーにだけ作用します。CoDEの1世代は`n * k`個の子を作るため、ソフトな`max_fe`上限はその世代全体の分だけ超えることがあります。
 
@@ -384,7 +384,7 @@ sade = sl.algorithm.EnsembleDE(
             control=sl.algorithm.de.SaDEControl(learning_period=lpa),
         ),
         sl.algorithm.de.Variant(
-            sl.algorithm.de.CurrentToRandBase(),
+            sl.algorithm.de.CurrentToRandomBase(),
             1,
             sl.crossover.NoCrossover(),
             control=sl.algorithm.de.SaDEControl(learning_period=lpa),
@@ -406,7 +406,7 @@ print(result.f[0])
 
 各変種にはそれぞれ別の`SaDEControl(learning_period=50)`が必要です。`F`を`Normal(0.5, 0.3)`から`[0, 1]`へ切り詰めて抽選し、`CR`を`Normal(median_cr, 0.1)`から`[0, 1]`へ切り詰めて抽選します。`median_cr`は`0.5`から始まります。受け入れられた子の`CR`値を活動した世代ごとに記録します。`learning_period`が数えるのは、その変種に試料が割り当てられた活動世代であり、試料のない実時間の世代はウィンドウに入りません。学習期間のウィンドウが埋まると、そのウィンドウの成功した交叉率の中央値を`median_cr`にします。成功した子がないウィンドウでは前の中央値を保ちます。拒否された子や受け入れられなかった子は記録しません。ある世代で子を1つも受け取らなかった変種は、その世代の学習を呼ばれず、ウィンドウも進みません。
 
-代表的な4変種のレシピは`DE/rand/1/bin`、`DE/rand-to-best/2/bin`（`CurrentToBestBase`と`n_differences=2`）、`DE/rand/2/bin`、`DE/current-to-rand/1`（`CurrentToRandBase`と`NoCrossover`）です。原法との差分と明示的な制限は次のとおりです。Qinら(2009)は範囲外の`CR`だけを引き直し（Table II）、`F`は正規分布の値をそのまま使います。一方、saealibの`SaDEControl`は`CR`を引き直さず、`F`と`CR`を`[0, 1]`へ切り詰めます。範囲外の試料解はランダムな再初期化ではなく、最適化の修復部品とask出口の切り詰めで処理します。またcurrent-to-random変種は、`NoCrossover`が無視する`CR`も抽選して記録します。`EnsembleDE`はターゲットごとに最良の1子だけを置き換えへ渡すため、多目的のターゲットが比較不能な複数の子を追加することはありません。利用者が渡した変種は、基底、交叉、固定パラメータ、制御をそのまま保ちます。変種ごとの中央値学習を使うのは`SaDEControl`を渡した変種だけです。
+代表的な4変種のレシピは`DE/rand/1/bin`、`DE/rand-to-best/2/bin`（`CurrentToBestBase`と`n_differences=2`）、`DE/rand/2/bin`、`DE/current-to-rand/1`（`CurrentToRandomBase`と`NoCrossover`）です。原法との差分と明示的な制限は次のとおりです。Qinら(2009)は範囲外の`CR`だけを引き直し（Table II）、`F`は正規分布の値をそのまま使います。一方、saealibの`SaDEControl`は`CR`を引き直さず、`F`と`CR`を`[0, 1]`へ切り詰めます。範囲外の試料解はランダムな再初期化ではなく、最適化の修復部品とask出口の切り詰めで処理します。またcurrent-to-random変種は、`NoCrossover`が無視する`CR`も抽選して記録します。`EnsembleDE`はターゲットごとに最良の1子だけを置き換えへ渡すため、多目的のターゲットが比較不能な複数の子を追加することはありません。利用者が渡した変種は、基底、交叉、固定パラメータ、制御をそのまま保ちます。変種ごとの中央値学習を使うのは`SaDEControl`を渡した変種だけです。
 
 ## 関連
 
@@ -431,7 +431,7 @@ print(result.f[0])
 - {py:class}`sl.algorithm.de.CurrentToBestBase`
 - {py:class}`sl.algorithm.de.CurrentToPBestBase`
 - {py:class}`sl.algorithm.de.RandomToBestBase`
-- {py:class}`sl.algorithm.de.CurrentToRandBase`
+- {py:class}`sl.algorithm.de.CurrentToRandomBase`
 - {py:class}`sl.algorithm.de.Control`
 - {py:class}`sl.algorithm.de.JDEControl`
 - {py:class}`sl.algorithm.de.JADEControl`

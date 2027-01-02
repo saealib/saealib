@@ -29,7 +29,7 @@ from saealib.algorithm.de import (
     Control,
     CurrentToBestBase,
     CurrentToPBestBase,
-    CurrentToRandBase,
+    CurrentToRandomBase,
     DominanceReplacement,
     JADEControl,
     JDEControl,
@@ -1127,7 +1127,7 @@ def test_current_to_rand_base_formula_and_no_crossover_passthrough() -> None:
     F = np.array([0.5])
     rng = _TapeRNG(uniforms=[np.array([0.25])], choices=[[0, 1, 2]])
     donor = _donor(
-        CurrentToRandBase(),
+        CurrentToRandomBase(),
         x,
         targets,
         F,
@@ -1141,7 +1141,7 @@ def test_current_to_rand_base_formula_and_no_crossover_passthrough() -> None:
     np.testing.assert_allclose(donor[0], expected)
     with pytest.raises(ValidationError):
         _donor(
-            CurrentToRandBase(),
+            CurrentToRandomBase(),
             x,
             targets,
             F,
@@ -1245,7 +1245,7 @@ def test_ensemble_cde_and_sade_paper_recipes_preserve_user_variants() -> None:
             Binomial(),
             control=CoDEControl(),
         ),
-        Variant(CurrentToRandBase(), 1, NoCrossover(), control=CoDEControl()),
+        Variant(CurrentToRandomBase(), 1, NoCrossover(), control=CoDEControl()),
     ]
     code = EnsembleDE(code_variants, CoDEAllocation())
     population = _population(
@@ -1279,7 +1279,7 @@ def test_ensemble_cde_and_sade_paper_recipes_preserve_user_variants() -> None:
         Variant(RandomBase(), 1, Binomial(), control=sade_control),
         Variant(CurrentToBestBase(), 2, Binomial(), control=SaDEControl(2)),
         Variant(RandomBase(), 2, Binomial(), control=SaDEControl(2)),
-        Variant(CurrentToRandBase(), 1, NoCrossover(), control=SaDEControl(2)),
+        Variant(CurrentToRandomBase(), 1, NoCrossover(), control=SaDEControl(2)),
         user_variant,
     ]
     sade = EnsembleDE(
@@ -1294,7 +1294,7 @@ def test_ensemble_cde_and_sade_paper_recipes_preserve_user_variants() -> None:
     assert isinstance(rebuilt_random, RandomBase)
     assert rebuilt_random.first_scale_random is True
     assert isinstance(build(to_spec(RandomToBestBase())), RandomToBestBase)
-    assert isinstance(build(to_spec(CurrentToRandBase())), CurrentToRandBase)
+    assert isinstance(build(to_spec(CurrentToRandomBase())), CurrentToRandomBase)
     assert isinstance(build(to_spec(NoCrossover())), NoCrossover)
     assert isinstance(build(to_spec(CoDEControl())), CoDEControl)
     rebuilt_sa_control = build(to_spec(SaDEControl(learning_period=3)))
@@ -1387,7 +1387,7 @@ def test_ensemble_runtime_runs_paper_code_and_sade_recipes(checked_runtime) -> N
             Binomial(),
             control=CoDEControl(),
         ),
-        Variant(CurrentToRandBase(), 1, NoCrossover(), control=CoDEControl()),
+        Variant(CurrentToRandomBase(), 1, NoCrossover(), control=CoDEControl()),
     ]
     sade_variants = [
         Variant(
@@ -1409,7 +1409,7 @@ def test_ensemble_runtime_runs_paper_code_and_sade_recipes(checked_runtime) -> N
             control=SaDEControl(learning_period=2),
         ),
         Variant(
-            CurrentToRandBase(),
+            CurrentToRandomBase(),
             1,
             NoCrossover(),
             control=SaDEControl(learning_period=2),
@@ -1799,7 +1799,9 @@ def test_ensemble_live_swaps_validate_variants_atomically(
         _reject_runtime_step(runtime, mode)
         assert list(runtime.optimizer.strategy.algorithm.variants) == original
         runtime.request(
-            ReplaceComponent("strategy.algorithm.variants[1].base", CurrentToRandBase())
+            ReplaceComponent(
+                "strategy.algorithm.variants[1].base", CurrentToRandomBase()
+            )
         )
         _reject_runtime_step(runtime, mode)
         assert isinstance(
@@ -1997,7 +1999,7 @@ def test_variant_refuses_invalid_f_update(mode: str, checked_runtime) -> None:
 
 def test_ensemble_validates_variant_minimum_and_current_to_rand_counts() -> None:
     with pytest.raises(ConfigurationError):
-        Variant(CurrentToRandBase(), 2, NoCrossover())
+        Variant(CurrentToRandomBase(), 2, NoCrossover())
     with pytest.raises(ConfigurationError, match="at least 6"):
         EnsembleDE(
             [Variant(RandomBase(), 2, Binomial(), F=0.5)],

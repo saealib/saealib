@@ -33,7 +33,7 @@ from saealib.algorithm.de import (
     Control,
     CurrentToBestBase,
     CurrentToPBestBase,
-    CurrentToRandBase,
+    CurrentToRandomBase,
     DominanceReplacement,
     JADEControl,
     JDEControl,
@@ -1910,7 +1910,7 @@ def test_custom_base_declares_minimum_population_and_check_problem_checks_it() -
     assert BestBase().minimum_population(2) == 5
     assert CurrentToBestBase().minimum_population(2) == 5
     assert CurrentToPBestBase().minimum_population(2) == 5
-    assert CurrentToRandBase().minimum_population(1) == 4
+    assert CurrentToRandomBase().minimum_population(1) == 4
     assert RandomToBestBase().minimum_population(1) == 4
     assert RandomToBestBase().minimum_population(2) == 6
     assert RandomToBestBase().minimum_population(3) == 8
@@ -2004,7 +2004,7 @@ def test_gde3_archive_and_jade_learning_use_only_strict_dominance() -> None:
 
 def test_de_assembly_rejects_impossible_donor_counts_and_minimum_size() -> None:
     with pytest.raises(ConfigurationError, match=r"n_differences|CurrentToRand"):
-        DE(CurrentToRandBase(), 2, Binomial())
+        DE(CurrentToRandomBase(), 2, Binomial())
     with pytest.raises(ConfigurationError, match="at least 4"):
         DE(RandomBase(), 1, Binomial(), population_size=3)
     with pytest.raises(ConfigurationError, match="at least 6"):

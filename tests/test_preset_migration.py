@@ -73,7 +73,7 @@ _NON_MIGRATED_REGISTERED_NAMES = frozenset(
         "algorithm.de.CoDEControl",
         "algorithm.de.CurrentToBestBase",
         "algorithm.de.CurrentToPBestBase",
-        "algorithm.de.CurrentToRandBase",
+        "algorithm.de.CurrentToRandomBase",
         "algorithm.de.DominanceReplacement",
         "algorithm.de.JADEControl",
         "algorithm.de.JDEControl",

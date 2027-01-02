@@ -422,8 +422,8 @@ class RandomToBestBase(Base):
         return base + scale[:, np.newaxis] * (best - base + differences)
 
 
-@register("algorithm.de.CurrentToRandBase")
-class CurrentToRandBase(Base):
+@register("algorithm.de.CurrentToRandomBase")
+class CurrentToRandomBase(Base):
     """Current-to-random donor ``x_i + K * (x_r1 - x_i) + F * sum(x_r2 - x_r3)``.
 
     ``K`` is drawn uniformly from ``[0, 1]`` for each target.  The strategy has
@@ -683,7 +683,7 @@ def _checked_donor_requirements(
 ) -> int:
     """Validate fixed donor counts and return the minimum viable population."""
     pairs = int(n_differences)
-    if isinstance(base, CurrentToRandBase) and pairs != 1:
+    if isinstance(base, CurrentToRandomBase) and pairs != 1:
         raise ConfigurationError(
             f"{owner} needs n_differences=1 when its base is "
             f"{type(base).__name__}; got {pairs}"
@@ -696,7 +696,7 @@ __all__ = [
     "BestBase",
     "CurrentToBestBase",
     "CurrentToPBestBase",
-    "CurrentToRandBase",
+    "CurrentToRandomBase",
     "RandomBase",
     "RandomToBestBase",
 ]

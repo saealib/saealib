@@ -92,7 +92,7 @@ _BUILTIN_REGISTRY: dict[str, str] = {
     "algorithm.de.CoDEControl": "saealib.algorithm.de",
     "algorithm.de.CurrentToBestBase": "saealib.algorithm.de",
     "algorithm.de.CurrentToPBestBase": "saealib.algorithm.de",
-    "algorithm.de.CurrentToRandBase": "saealib.algorithm.de",
+    "algorithm.de.CurrentToRandomBase": "saealib.algorithm.de",
     "algorithm.de.DominanceReplacement": "saealib.algorithm.de",
     "algorithm.de.JADEControl": "saealib.algorithm.de",
     "algorithm.de.JDEControl": "saealib.algorithm.de",

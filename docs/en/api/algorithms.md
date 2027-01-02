@@ -40,7 +40,7 @@ related_layers: [layer3]
    saealib.algorithm.de.BestBase
    saealib.algorithm.de.CurrentToBestBase
    saealib.algorithm.de.CurrentToPBestBase
-   saealib.algorithm.de.CurrentToRandBase
+   saealib.algorithm.de.CurrentToRandomBase
    saealib.algorithm.de.RandomToBestBase
    saealib.algorithm.de.Replacement
    saealib.algorithm.de.OneToOneReplacement

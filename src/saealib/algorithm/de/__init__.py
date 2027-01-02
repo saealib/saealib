@@ -10,7 +10,7 @@ from saealib.algorithm.de._base import (
     BestBase,
     CurrentToBestBase,
     CurrentToPBestBase,
-    CurrentToRandBase,
+    CurrentToRandomBase,
     RandomBase,
     RandomToBestBase,
 )
@@ -42,7 +42,7 @@ __all__ = [
     "Control",
     "CurrentToBestBase",
     "CurrentToPBestBase",
-    "CurrentToRandBase",
+    "CurrentToRandomBase",
     "DominanceReplacement",
     "JADEControl",
     "JDEControl",

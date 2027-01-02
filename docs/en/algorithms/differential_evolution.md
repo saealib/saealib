@@ -64,7 +64,7 @@ flowchart TD
 | Role | saealib implementation | Corresponding step |
 |---|---|---|
 | Search algorithm | `sl.algorithm.DE` (`ask()` builds children; `tell()` replaces, archives, trims, and learns) | L2-L11 |
-| Base policy | `sl.algorithm.de.RandomBase()`, `BestBase()`, `CurrentToBestBase()`, `CurrentToPBestBase(p=0.1)`, `RandomToBestBase()`, or `CurrentToRandBase()` | L4 |
+| Base policy | `sl.algorithm.de.RandomBase()`, `BestBase()`, `CurrentToBestBase()`, `CurrentToPBestBase(p=0.1)`, `RandomToBestBase()`, or `CurrentToRandomBase()` | L4 |
 | Crossover | `sl.crossover.Binomial(rate=0.9)`, `sl.crossover.Exponential(rate=0.9)`, or `sl.crossover.NoCrossover()` | L6 |
 | Parameter control | `sl.algorithm.de.JDEControl()`, `JADEControl()`, `SHADEControl()`, `CoDEControl()`, `SaDEControl()`, or `None` when fixed `F` and crossover rate are used | L3, L11 |
 | Replacement | `sl.algorithm.de.OneToOneReplacement()` (default) or `DominanceReplacement()` | L8 |
@@ -140,7 +140,7 @@ Write $y$ for `n_differences`, $x_i$ for the target row, and the ranked rows as 
 | `CurrentToBestBase()` | $x_i + F(x_{\text{best}} - x_i + \sum_{k=1}^{y}(x_{r_{2k-1}} - x_{r_{2k}}))$ | Same donor row requirement as `BestBase`. |
 | `CurrentToPBestBase(p=0.1, random_p=False)` | $x_i + F(x_{\text{pbest}} - x_i + \sum_{k=1}^{y}(x_{r_{2k-1}} - x_{r_{2k}}))$ | The first difference row comes from the population; the second comes from population plus archive and is distinct from the target and the first row. Needs $N \ge y+1$ and $N + \lvert A \rvert \ge 2y+1$ rows; an empty archive uses the population-only path and needs at least $2y+1$ rows. |
 | `RandomToBestBase()` | $x_{r_0} + F(x_{\text{best}} - x_{r_0} + \sum_{k=1}^{y}(x_{r_{2k-1}} - x_{r_{2k}}))$ | $2y+1$ distinct donor rows excluding the target; needs at least $2y+2$ rows. |
-| `CurrentToRandBase()` | $x_i + K(x_{r_1} - x_i) + F(x_{r_2} - x_{r_3})$ with $K \sim U[0,1]$ | Exactly one difference pair; three distinct donor rows excluding the target; needs at least four rows. Pair it with `NoCrossover()`. |
+| `CurrentToRandomBase()` | $x_i + K(x_{r_1} - x_i) + F(x_{r_2} - x_{r_3})$ with $K \sim U[0,1]$ | Exactly one difference pair; three distinct donor rows excluding the target; needs at least four rows. Pair it with `NoCrossover()`. |
 
 `CurrentToPBestBase` chooses `x_pbest` from the top `max(1, int(p * N))` ranked rows when `random_p=False`. With `random_p=True`, each target draws its own $p$ from `[min(2/N, 0.2), 0.2]`; at least two top-ranked rows remain eligible. The lower bound is capped at `0.2` for populations smaller than ten so the interval stays non-empty.
 
@@ -335,7 +335,7 @@ code = sl.algorithm.EnsembleDE(
             control=sl.algorithm.de.CoDEControl(),
         ),
         sl.algorithm.de.Variant(
-            sl.algorithm.de.CurrentToRandBase(),
+            sl.algorithm.de.CurrentToRandomBase(),
             1,
             sl.crossover.NoCrossover(),
             control=sl.algorithm.de.CoDEControl(),
@@ -353,7 +353,7 @@ result = sl.minimize(
 print(result.f[0])
 ```
 
-`CoDEAllocation` tries every configured variant for every parent in variant-major order, so `n` parents and `k` variants produce `n * k` children. Its `learn` is a no-op. `CoDEControl` samples one of the fixed parameter pairs `(F=1.0, CR=0.1)`, `(F=1.0, CR=0.9)`, and `(F=0.8, CR=0.2)` uniformly per child; attach a separate `CoDEControl` instance to each variant to pair each strategy with its own random setting. `RandomBase(first_scale_random=True)` scales the first difference pair by an independent uniform draw, and `CurrentToRandBase` with `NoCrossover` implements the current-to-random trial without binomial crossover.
+`CoDEAllocation` tries every configured variant for every parent in variant-major order, so `n` parents and `k` variants produce `n * k` children. Its `learn` is a no-op. `CoDEControl` samples one of the fixed parameter pairs `(F=1.0, CR=0.1)`, `(F=1.0, CR=0.9)`, and `(F=0.8, CR=0.2)` uniformly per child; attach a separate `CoDEControl` instance to each variant to pair each strategy with its own random setting. `RandomBase(first_scale_random=True)` scales the first difference pair by an independent uniform draw, and `CurrentToRandomBase` with `NoCrossover` implements the current-to-random trial without binomial crossover.
 
 `EnsembleDE` compares all children of one target with the comparator and forwards only the best child per target to the shared replacement. For a multi-objective target with several incomparable children, only one child is kept rather than appending all incomparable rows. CoDE uses the ask-exit clipping path rather than post-trial reflection; a configured `mutant_repair` acts on donors before crossover. Because a CoDE generation produces `n * k` children, a soft `max_fe` limit can be exceeded by that whole generation.
 
@@ -384,7 +384,7 @@ sade = sl.algorithm.EnsembleDE(
             control=sl.algorithm.de.SaDEControl(learning_period=lpa),
         ),
         sl.algorithm.de.Variant(
-            sl.algorithm.de.CurrentToRandBase(),
+            sl.algorithm.de.CurrentToRandomBase(),
             1,
             sl.crossover.NoCrossover(),
             control=sl.algorithm.de.SaDEControl(learning_period=lpa),
@@ -406,7 +406,7 @@ print(result.f[0])
 
 Each variant needs its own `SaDEControl(learning_period=50)` instance. It draws `F` from `Normal(0.5, 0.3)` clipped to `[0, 1]` and `CR` from `Normal(median_cr, 0.1)` clipped to `[0, 1]`, with `median_cr` starting at `0.5`. It records the accepted children's `CR` values per active generation; `learning_period` counts active generations where the variant had trials assigned, not wall-clock generations. After a full learning-period window, `median_cr` becomes the median of the recorded successful rates from that window, while an empty successful window keeps the previous median. Failed or unaccepted children are not recorded. A variant that receives no children in a generation is not trained for that generation and does not advance its window.
 
-The canonical four-variant recipe uses `DE/rand/1/bin`, `DE/rand-to-best/2/bin` (`CurrentToBestBase` with `n_differences=2`), `DE/rand/2/bin`, and `DE/current-to-rand/1` (`CurrentToRandBase` with `NoCrossover`). Several paper differences and limits are explicit: Qin et al. (2009) redraw out-of-range `CR` draws (Table II) but use the normal `F` draw directly, whereas saealib `SaDEControl` clips both `F` and `CR` to `[0, 1]` rather than redrawing `CR`, and out-of-bounds trial solutions are handled by the optimizer's repair parts and ask-exit clipping rather than by random reinitialization. The current-to-random variant still samples and records `CR` although `NoCrossover` ignores it. `EnsembleDE` also forwards only the best child per target to replacement, so multi-objective targets do not expand several incomparable children. User-provided variants keep their own base, crossover, fixed parameters, or controls; only variants given a `SaDEControl` use the per-strategy median learning.
+The canonical four-variant recipe uses `DE/rand/1/bin`, `DE/rand-to-best/2/bin` (`CurrentToBestBase` with `n_differences=2`), `DE/rand/2/bin`, and `DE/current-to-rand/1` (`CurrentToRandomBase` with `NoCrossover`). Several paper differences and limits are explicit: Qin et al. (2009) redraw out-of-range `CR` draws (Table II) but use the normal `F` draw directly, whereas saealib `SaDEControl` clips both `F` and `CR` to `[0, 1]` rather than redrawing `CR`, and out-of-bounds trial solutions are handled by the optimizer's repair parts and ask-exit clipping rather than by random reinitialization. The current-to-random variant still samples and records `CR` although `NoCrossover` ignores it. `EnsembleDE` also forwards only the best child per target to replacement, so multi-objective targets do not expand several incomparable children. User-provided variants keep their own base, crossover, fixed parameters, or controls; only variants given a `SaDEControl` use the per-strategy median learning.
 
 ## Related
 
@@ -431,7 +431,7 @@ The canonical four-variant recipe uses `DE/rand/1/bin`, `DE/rand-to-best/2/bin` 
 - {py:class}`sl.algorithm.de.CurrentToBestBase`
 - {py:class}`sl.algorithm.de.CurrentToPBestBase`
 - {py:class}`sl.algorithm.de.RandomToBestBase`
-- {py:class}`sl.algorithm.de.CurrentToRandBase`
+- {py:class}`sl.algorithm.de.CurrentToRandomBase`
 - {py:class}`sl.algorithm.de.Control`
 - {py:class}`sl.algorithm.de.JDEControl`
 - {py:class}`sl.algorithm.de.JADEControl`

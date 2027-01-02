@@ -2368,7 +2368,8 @@ def test_moead_batch_size_generation_based_and_hard_max_fe(
 ) -> None:
     problem = sl.benchmarks.zdt1(n_var=3)
     weights = _weights(5)
-    gb_alg = MOEAD(weights, _variation(), n_neighbors=3, batch_size=2)
+    gb_var = _RecordingSubproblems()
+    gb_alg = MOEAD(weights, gb_var, n_neighbors=3, batch_size=2)
     gb_opt = _optimizer(
         problem,
         gb_alg,
@@ -2383,6 +2384,9 @@ def test_moead_batch_size_generation_based_and_hard_max_fe(
     with checked_runtime(gb_opt, seed=91) as runtime:
         runtime.run()
         assert runtime.optimizer.observation.fe >= 13
+        gb_seen = runtime.optimizer.strategy.algorithm.variation.seen
+        assert len(gb_seen) >= 6
+        assert [len(batch) for batch in gb_seen[:3]] == [2, 2, 1]
 
     def two_obj(x: Any) -> np.ndarray:
         arr = np.asarray(x, dtype=float)
@@ -2397,7 +2401,8 @@ def test_moead_batch_size_generation_based_and_hard_max_fe(
         ub=[1.0, 1.0, 1.0],
         hard_max_fe=10,
     )
-    cut_alg = MOEAD(weights, _variation(), n_neighbors=3, batch_size=3)
+    cut_var = _RecordingSubproblems()
+    cut_alg = MOEAD(weights, cut_var, n_neighbors=3, batch_size=3)
     cut_opt = _optimizer(
         cut_problem,
         cut_alg,
@@ -2407,3 +2412,6 @@ def test_moead_batch_size_generation_based_and_hard_max_fe(
     with checked_runtime(cut_opt, seed=92) as runtime:
         runtime.run()
         assert runtime.optimizer.observation.fe == 10
+        assert [
+            len(batch) for batch in runtime.optimizer.strategy.algorithm.variation.seen
+        ] == [3, 2]

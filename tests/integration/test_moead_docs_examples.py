@@ -33,7 +33,7 @@ def _block(language: str, needle: str) -> str:
 
 def _exec(language: str, needle: str) -> dict[str, Any]:
     block = _block(language, needle)
-    namespace: dict[str, Any] = {"__name__": "docpage", "sl": sl}
+    namespace: dict[str, Any] = {"__name__": "docpage"}
     exec(compile(block, f"{language}/algorithms/moead.md", "exec"), namespace)
     return namespace
 

@@ -354,7 +354,7 @@ class MOEAD(Algorithm):
         )
         if self._subproblem_ids is None:
             if len(ids) == n_weights:
-                self._subproblem_ids = ids.copy()
+                self._subproblem_ids = np.sort(ids)
             return
         mapping = np.asarray(self._subproblem_ids, dtype=np.int64).copy()
         if not len(ids):
@@ -497,7 +497,7 @@ class MOEAD(Algorithm):
                     f"population has {len(ids)} row(s); use one initial row per "
                     "weight vector or rebuild the mapping"
                 )
-            return ids.copy()
+            return np.sort(ids)
         mapping = np.asarray(self._subproblem_ids, dtype=np.int64).copy()
         if not len(ids):
             raise ValidationError(

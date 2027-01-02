@@ -196,7 +196,7 @@ def test_moead_genetic_variation_passes_three_dimensional_crossover_batch() -> N
     class BatchShapeCrossover(SBX):
         def post_crossover_batch(self, offspring_batch, parents_batch, rng, ctx=None):
             assert offspring_batch.ndim == 3
-            assert offspring_batch.shape == (n, 1, dim)
+            assert offspring_batch.shape == (n, self.n_children, dim)
             received_shapes.append(offspring_batch.shape)
             return offspring_batch
 
@@ -213,8 +213,133 @@ def test_moead_genetic_variation_passes_three_dimensional_crossover_batch() -> N
         (np.zeros(dim), np.ones(dim)),
         rng=np.random.default_rng(19),
     )
-    assert received_shapes == [(n, 1, dim)]
+    assert received_shapes == [(n, 2, dim)]
     assert children.shape == (n, dim)
+
+
+def test_moead_genetic_crossover_hook_can_read_second_child() -> None:
+    selected: list[np.ndarray] = []
+
+    def select_second(offspring, parents, rng, ctx=None):
+        selected.append(offspring[1, :].copy())
+        return np.repeat(offspring[1:2, :], offspring.shape[0], axis=0)
+
+    crossover = SBX(prob=1.0, eta=15.0).with_post(select_second)
+    variation = GeneticVariation(crossover, Polynomial(eta=20.0, prob_var=0.0))
+    parents = np.asarray([[0.1, 0.2], [0.9, 0.8], [0.3, 0.7], [0.7, 0.3]])
+    children = variation.make(
+        parents,
+        np.arange(4),
+        [np.arange(4)] * 4,
+        (np.zeros(2), np.ones(2)),
+        rng=np.random.default_rng(21),
+    )
+    assert children.shape == parents.shape
+    np.testing.assert_array_equal(children, np.asarray(selected))
+
+
+@pytest.mark.parametrize("what", ["f", "ideal"])
+def test_moead_in_place_decomposition_receives_copies(what: str) -> None:
+    problem = Problem(
+        lambda x: np.asarray(x),
+        dim=2,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[0, 0],
+        ub=[9, 9],
+    )
+
+    class InPlace(Decomposition):
+        def aggregate(self, f, weights, ideal_point):
+            if what == "f":
+                f -= ideal_point
+                f *= weights
+                return f.max(axis=1)
+            result = ((f - ideal_point) * weights).max(axis=1)
+            ideal_point -= 5.0
+            return result
+
+    class TchebycheffCopy(Decomposition):
+        def aggregate(self, f, weights, ideal_point):
+            return ((f - ideal_point) * weights).max(axis=1)
+
+    def run(decomposition):
+        algorithm = MOEAD(
+            _weights(3), _variation(), decomposition=decomposition, neighbours=3
+        )
+        population = _moead_population(
+            [[1, 1], [2, 2], [3, 3]], [[1, 4], [3, 2], [5, 1]], [10, 11, 12]
+        )
+        offspring = _moead_population([[4, 4]], [[2, 3]], [20], subproblem=[0])
+        with sl.standalone(algorithm, problem=problem, rng=np.random.default_rng(1)):
+            algorithm.tell(
+                population, offspring, _feedback_result([20], [[2, 3]]), comparator=None
+            )
+        return algorithm._subproblem_ids.copy(), algorithm._ideal.copy()
+
+    np.testing.assert_array_equal(run(InPlace())[0], run(TchebycheffCopy())[0])
+    np.testing.assert_allclose(run(InPlace())[1], run(TchebycheffCopy())[1])
+
+
+def test_moead_crossover_hook_alone() -> None:
+    crossover = SBX(1.0, 15.0).with_post(
+        lambda offspring, parents, rng, ctx=None: np.round(offspring * 4) / 4
+    )
+    variation = GeneticVariation(crossover, Polynomial(prob=0.0, eta=20.0))
+    x = np.random.default_rng(0).random((4, 3))
+    children = variation.make(
+        x,
+        np.arange(4),
+        [np.arange(4)] * 4,
+        (np.zeros(3), np.ones(3)),
+        rng=np.random.default_rng(1),
+    )
+    np.testing.assert_allclose(children * 4, np.round(children * 4))
+
+
+def test_moead_crossover_hook_receives_parent_batch() -> None:
+    class Shifted(SBX):
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            assert bounds is not None
+            shifted = np.clip(parents_batch[:, :1, :] + 0.2, bounds[0], bounds[1])
+            return np.repeat(shifted, self.n_children, axis=1)
+
+    observed: list[tuple[np.ndarray, np.ndarray]] = []
+
+    def check_parents(offspring, parents, rng, ctx=None):
+        observed.append((offspring.copy(), parents.copy()))
+        assert not np.array_equal(offspring, parents)
+        return offspring
+
+    variation = GeneticVariation(
+        Shifted(1.0, 15.0).with_post(check_parents), Polynomial(prob=0.0, eta=20.0)
+    )
+    x = np.asarray([[0.1, 0.2], [0.3, 0.4], [0.6, 0.7], [0.8, 0.9]])
+    variation.make(
+        x,
+        np.arange(4),
+        [np.arange(4)] * 4,
+        (np.zeros(2), np.ones(2)),
+        rng=np.random.default_rng(2),
+    )
+    assert observed
+
+
+def test_moead_rejects_wrong_crossover_post_hook_shape() -> None:
+    class WrongShape(SBX):
+        def post_crossover_batch(self, offspring_batch, parents_batch, rng, ctx=None):
+            return offspring_batch[:, :1, :]
+
+    variation = GeneticVariation(WrongShape(0.0, 15.0), Polynomial(prob=0.0, eta=20.0))
+    x = np.asarray([[0.1, 0.2], [0.3, 0.4], [0.6, 0.7], [0.8, 0.9]])
+    with pytest.raises(ValidationError, match="crossover post-hook returned shape"):
+        variation.make(
+            x,
+            np.arange(4),
+            [np.arange(4)] * 4,
+            (np.zeros(2), np.ones(2)),
+            rng=np.random.default_rng(2),
+        )
 
 
 def test_moead_aggregate_receives_copies_of_objectives_and_ideal() -> None:
@@ -1018,7 +1143,7 @@ def test_moead_transition_carries_ideal_and_subproblem_state(
     weights = _weights(4)
     optimizer = _optimizer(
         problem,
-        MOEAD(weights, _variation(), neighbours=2),
+        MOEAD(weights, _variation(), neighbours=2, max_replaced=1),
         initializer=LHS(4, 4),
         termination=max_gen(6),
     )
@@ -1026,6 +1151,7 @@ def test_moead_transition_carries_ideal_and_subproblem_state(
         runtime.step()
         runtime.step()
         placed = runtime.optimizer.strategy.algorithm
+        assert len(runtime.optimizer.observation.population) == len(weights)
         old_ideal = np.asarray(placed._ideal, dtype=float).copy()
         old_mapping = np.asarray(placed._subproblem_ids, dtype=np.int64).copy()
 
@@ -1053,6 +1179,16 @@ def test_moead_transition_carries_ideal_and_subproblem_state(
         np.testing.assert_array_equal(carried_state[1], old_mapping)
         assert np.all(carried._ideal <= old_ideal + 1e-12)
         runtime.step()
+
+
+def test_moead_initial_mapping_uses_creation_order() -> None:
+    algorithm = MOEAD(_weights(3), _variation(), neighbours=2)
+    population = _moead_population(
+        [[0.1, 0.1], [0.5, 0.5], [0.9, 0.9]],
+        [[0.1, 0.1], [0.5, 0.5], [0.9, 0.9]],
+        [30, 10, 20],
+    )
+    np.testing.assert_array_equal(algorithm._mapping_for(population), [10, 20, 30])
 
 
 @pytest.mark.parametrize("mode", ["continue", "stop"])

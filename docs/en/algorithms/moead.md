@@ -147,9 +147,10 @@ def build_differential_optimizer():
 For two objectives, a uniform spread is a linear interpolation between the two axis directions.
 For more objectives, the simplex lattice uses every vector whose entries are multiples of $1/H$ summing to 1; the paper describes such a weight table with $H$ controlling the resolution {cite}`zhang2007moead`.
 Every row must be finite, non-negative, have two or more rows and columns, and have a positive norm; `MOEAD` stores the table read-only.
+Initial solutions are assigned to subproblems in creation order, sorted by row ID, regardless of fitness order.
 
 ```python
-import numpy as np
+import saealib as sl
 
 
 weights = sl.uniform_weight_vectors(n_obj=3, n_divisions=2)
@@ -158,7 +159,8 @@ weights = sl.uniform_weight_vectors(n_obj=3, n_divisions=2)
 ### Maximization and feasibility-first constraints
 
 With a maximization problem, set `Problem(direction=...)` to `+1.0` for the maximizing objectives.
-MOEA/D converts every row to the minimization frame `-f * direction`, so the ideal point is always an elementwise minimum in that frame and replacement still prefers smaller scalarized values. Under the default `IndividualBased` and `GenerationBased` strategies, predicted values can enter the ideal point and do not revert.
+MOEA/D converts every row to the minimization frame `-f * direction`, so the ideal point is always an elementwise minimum in that frame and replacement still prefers smaller scalarized values.
+Under the default `IndividualBased` and `GenerationBased` strategies, predicted values can enter the ideal point and do not revert.
 On a constrained problem, only finite feasible rows (`cv <= 0`) update the ideal point; infeasible rows never change it, and the ideal point remains unset until a feasible row is seen.
 Replacement is feasibility-first: a feasible child beats an infeasible incumbent, two infeasible rows are compared by smaller `cv`, and two feasible rows are compared by the scalarized score with ties replacing the incumbent.
 Row comparisons do not use the `comparator` argument; `MOEAD` implements this rule directly.
@@ -222,7 +224,7 @@ def save_custom_decomposition(path):
 
 ## Differences from the source
 
-- **Execution structure**: saealib folds initialization and evaluation into the runtime's step model. `MOEAD.ask()` creates a full batch of children for all subproblems and `MOEAD.tell()` consumes the batch feedback after evaluation. The paper updates one child at a time, so its new solutions can become parents immediately; in saealib they cannot become parents until the next generation, which can slow convergence. The algorithm keeps a subproblem-to-solution-ID map so several subproblems can share one population row while the population stores each solution once.
+- **Execution structure**: saealib folds initialization and evaluation into the runtime's step model. `MOEAD.ask()` creates a full batch of children for all subproblems and `MOEAD.tell()` consumes the batch feedback after evaluation. Initial solutions are assigned to subproblems in creation order, sorted by row ID, regardless of fitness order. The paper updates one child at a time, so its new solutions can become parents immediately; in saealib they cannot become parents until the next generation, which can slow convergence. The algorithm keeps a subproblem-to-solution-ID map so several subproblems can share one population row while the population stores each solution once.
 - **Reference point and feasibility**: the paper initializes the reference point by a problem-specific method and updates it only from the new solution in Step 2.3. saealib updates the ideal point before replacement from all finite feasible rows of the combined parent/offspring pool, keeps it monotone, and filters out infeasible rows on constrained problems. Feasibility-first replacement is an saealib extension for constraints.
 - **Repair and improvement**: the paper's Step 2.2 applies a problem-specific repair/improvement heuristic. saealib leaves problem-specific repair to `Optimizer(repair=...)`, clips and rounds at the ask exit, and offers an optional mutation component on `DifferentialVariation`; `GeneticVariation` applies crossover child 0 and then mutation.
 - **External population**: the paper maintains an external population `EP` in Step 2.5. `MOEAD` does not hold `EP`; the runtime archives and `result.pareto_archive` provide cumulative non-dominated history.

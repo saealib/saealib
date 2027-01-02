@@ -147,9 +147,10 @@ def build_differential_optimizer():
 2目的では、一様な分布は2つの軸方向の間の線形補間になります。
 より多くの目的では、シンプレックス格子として、各成分が$1/H$の倍数で和が1になるベクトルを使います。論文では解像度$H$でこのような重み表を説明しています {cite}`zhang2007moead`。
 各行は有限かつ非負で、行数・列数は2以上、行のノルムは正でなければなりません。`MOEAD`は表を読み取り専用で保持します。
+初期解は適応度順ではなく、作成順（行IDの昇順）でsubproblemに割り当てられます。
 
 ```python
-import numpy as np
+import saealib as sl
 
 
 weights = sl.uniform_weight_vectors(n_obj=3, n_divisions=2)
@@ -159,6 +160,7 @@ weights = sl.uniform_weight_vectors(n_obj=3, n_divisions=2)
 
 最大化問題では、`Problem(direction=...)`の最大化目的を`+1.0`に設定します。
 MOEA/Dは全行を最小化フレーム`-f * direction`へ変換するため、ideal pointは常にこのフレームでの各目的の最小値になり、置換も小さいスカラー化値を好みます。
+既定の`IndividualBased`と`GenerationBased`では予測値もideal pointに入り、元には戻りません。
 制約付き問題では、有限で実行可能な行（`cv <= 0`）だけがideal pointを更新します。実行不可能な行はideal pointを変えず、実行可能行が現れるまでideal pointは未設定です。
 置換は実行可能性優先です。実行可能な子は実行不可能な現行解に勝ち、実行不可能同士は小さい`cv`で比べ、実行可能同士はスカラー化スコアで比べて同値なら現行解を置き換えます。
 行の比較は`comparator`引数を使わず、`MOEAD`がこのルールを直接実装します。
@@ -222,8 +224,8 @@ def save_custom_decomposition(path):
 
 ## 原法との差分
 
-- **実行構造**：saealibは初期化と評価を実行側のステップモデルへ畳み込みます。`MOEAD.ask()`が全subproblemの子を1世代分まとめて作り、`MOEAD.tell()`が評価後のバッチフィードバックを消費します。論文では子を1つ作るたびに更新するため、新しい解がすぐ親になれます。saealibでは次の世代まで親にならず、収束が遅くなることがあります。アルゴリズムはsubproblemから解IDへの対応を保持するため、複数のsubproblemが1つの個体群行を共有でき、個体群は各解を1回だけ持ちます。
-- **参照点と実行可能性**：原論文は参照点を問題固有の方法で初期化し、Step 2.3で新しい解からだけ更新します。saealibは置換前に親子を合わせたプールの有限な実行可能行からideal pointを更新し、単調に保ちます。既定の`IndividualBased`と`GenerationBased`では予測値もideal pointに入り、元には戻りません。制約付き問題では実行不可能行を除外します。実行可能性優先の置換は制約向けのsaealib拡張です。
+- **実行構造**：saealibは初期化と評価を実行側のステップモデルへ畳み込みます。`MOEAD.ask()`が全subproblemの子を1世代分まとめて作り、`MOEAD.tell()`が評価後のバッチフィードバックを消費します。初期解は適応度順ではなく、作成順（行IDの昇順）でsubproblemに割り当てられます。論文では子を1つ作るたびに更新するため、新しい解がすぐ親になれます。saealibでは次の世代まで親にならず、収束が遅くなることがあります。アルゴリズムはsubproblemから解IDへの対応を保持するため、複数のsubproblemが1つの個体群行を共有でき、個体群は各解を1回だけ持ちます。
+- **参照点と実行可能性**：原論文は参照点を問題固有の方法で初期化し、Step 2.3で新しい解からだけ更新します。saealibは置換前に親子を合わせたプールの有限な実行可能行からideal pointを更新し、単調に保ちます。制約付き問題では実行不可能行を除外します。実行可能性優先の置換は制約向けのsaealib拡張です。
 - **修復と改善**：原論文のStep 2.2は問題固有の修復・改善ヒューリスティックを適用します。saealibは問題固有の修復を`Optimizer(repair=...)`に任せ、ask出口で切り詰めと丸めを行い、`DifferentialVariation`に省略可能なmutation部品を用意します。`GeneticVariation`は交叉の子0を採用してから突然変異を適用します。
 - **外部集団**：原論文はStep 2.5で外部集団`EP`を維持します。`MOEAD`は`EP`を持たず、実行側のアーカイブと`result.pareto_archive`が累積非劣解履歴を提供します。
 - **交配と置換の制御**：`mating_nearby`と`max_replaced`はStep 2.1/2.4を一般化します。`mating_nearby=1.0`かつ`max_replaced=None`では交配が近傍内に留まり、改善する近傍の現行解をすべて置き換えられるため、元のMOEA/Dの構成に沿います。ただし、論文とは異なり世代ごとにバッチ更新します。`neighbours=20`、`mating_nearby=0.9`、`max_replaced=2`の構成は文書化された差分レシピであり、ここで差分レシピについて原典との等価性は主張しません。`max_replaced`を使う場合、近傍は無作為順ではなく近い順に走査されます。共有行により`len(population) < len(weights)`になった後は、別の`MOEAD`への置換や`neighbours`の変更は実行時に拒否されます。

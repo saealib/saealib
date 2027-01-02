@@ -12,10 +12,9 @@ batch of solution genomes must satisfy — along with concrete implementations:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, Self, runtime_checkable
 
 import numpy as np
-from typing_extensions import Self
 
 from saealib.exceptions import ValidationError
 

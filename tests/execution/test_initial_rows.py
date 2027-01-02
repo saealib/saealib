@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import csv
+import importlib.util
 import logging
 import math
+import sys
 from types import SimpleNamespace
 from typing import Any, ClassVar
 
@@ -543,6 +545,8 @@ def test_the_archive_table_of_an_experiment_names_the_outside_rows(
     tmp_path, result_format
 ) -> None:
     if result_format == "hdf5":
+        if sys.version_info >= (3, 15) and importlib.util.find_spec("h5py") is None:
+            pytest.skip("h5py has no Python 3.15 wheel yet")
         pytest.importorskip("h5py")
     optimizer = Optimizer(
         _problem(),

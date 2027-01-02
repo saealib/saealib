@@ -5,7 +5,7 @@ primary_layer: layer1
 # インストール
 
 ## 動作要件
-- Python >= 3.10 対応
+- Python 3.11–3.15 対応
 
 依存パッケージの正確なバージョンは[pyproject.toml](https://github.com/saealib/saealib/blob/main/pyproject.toml)を参照してください。
 
@@ -63,6 +63,8 @@ pip install "saealib[all]"
 | `rich` | 実験スイープ向けのRichプログレスバー |
 | `hdf5` | h5pyによるHDF5形式の試行結果の保存と読み込み |
 | `all` | 上記すべてのオプション依存 |
+
+Python 3.15向けのh5pyホイールがまだないため、Python 3.15では`hdf5`オプションはh5pyをインストールしません。
 
 ## インストールの確認
 インストールが完了したら、次のコマンドでバージョンを確認できます。

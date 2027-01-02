@@ -8,10 +8,9 @@ import weakref
 from collections.abc import Hashable, Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar, overload
 
 import numpy as np
-from typing_extensions import Self
 
 from saealib._deprecation import deprecated_argument_alias
 from saealib.exceptions import ValidationError

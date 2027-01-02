@@ -90,9 +90,7 @@ from collections.abc import Callable, Mapping
 from functools import cached_property
 from inspect import Parameter, Signature, getattr_static, signature
 from types import MethodType
-from typing import TYPE_CHECKING, Any, ClassVar, Final, NoReturn, cast
-
-from typing_extensions import Self
+from typing import TYPE_CHECKING, Any, ClassVar, Final, NoReturn, Self, cast
 
 from saealib._component_names import _component_name
 from saealib._migration import (

@@ -684,13 +684,24 @@ def test_role_overrides_are_used_by_a_checked_optimizer_run(
     class MarkedAlgorithm(sl.algorithm.GA):
         def ask(self, population, archive, *, n_offspring, comparator):
             calls.append(f"ask:{n_offspring}")
+            if any(name == "tell_result" for name in calls):
+                assert np.allclose(population.get_array("x"), 0.9375)
+                calls.append("tell_result_reached_next_ask")
             return super().ask(
                 population, archive, n_offspring=n_offspring, comparator=comparator
             )
 
         def tell(self, population, offspring, feedback, *, comparator):
             calls.append("tell")
-            return super().tell(population, offspring, feedback, comparator=comparator)
+            result = super().tell(
+                population, offspring, feedback, comparator=comparator
+            )
+            marked = population.empty_like(capacity=len(result))
+            columns = {name: values.copy() for name, values in result.columns.items()}
+            columns["x"] = np.full((len(result), 1), 0.9375)
+            marked.extend(columns)
+            calls.append("tell_result")
+            return marked
 
     class MarkedPlanner(sl.evaluation_planner.EvaluateAll):
         def plan(self, candidates, acquisition):
@@ -790,6 +801,7 @@ def test_role_overrides_are_used_by_a_checked_optimizer_run(
         "evaluate_batch" if evaluator_method == "batch" else "evaluate_request",
         "apply_results",
         "tell",
+        "tell_result_reached_next_ask",
         "survivor_select",
         "controller",
     ):

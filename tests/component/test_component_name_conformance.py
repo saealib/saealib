@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import pickle
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,38 @@ import pytest
 import saealib as sl
 from saealib.core import build_from_spec, build_tree, capture_configuration
 from saealib.mutation import Mutation
+
+
+@dataclass(frozen=True)
+class NameCase:
+    name: str
+    undocumented: bool = False
+
+
+NAME_CASES = (
+    *(
+        NameCase(name)
+        for name in ("rng", "problem", "pending", "progress", "shared", "archives")
+    ),
+    *(
+        NameCase(name, undocumented=True)
+        for name in (
+            "channel",
+            "channels",
+            "feedback_builder",
+            "initialize",
+            "build_graph",
+            "_sample",
+            "_ranked",
+            "cost",
+            "noise",
+            "failed",
+            "args",
+        )
+    ),
+    NameCase("reads"),
+    NameCase("writes"),
+)
 
 
 def _name_component(name: str, value: float = 0.25) -> Mutation:
@@ -37,45 +70,41 @@ def _name_component(name: str, value: float = 0.25) -> Mutation:
 
 
 @pytest.mark.parametrize(
-    "name",
-    ["rng", "problem", "pending", "progress", "shared", "archives"],
+    "case",
+    [
+        case
+        for case in NAME_CASES
+        if case.name in {"rng", "problem", "pending", "progress", "shared", "archives"}
+    ],
 )
-def test_run_owned_component_names_are_refused_with_a_reason(name: str) -> None:
+def test_run_owned_component_names_are_refused_with_a_reason(case: NameCase) -> None:
     with pytest.raises(sl.ConfigurationError) as error:
-        _name_component(name)
+        _name_component(case.name)
     assert error.value.code == "reserved_attribute"
-    assert f"cannot assign '{name}'" in str(error.value)
+    assert f"cannot assign '{case.name}'" in str(error.value)
 
 
 @pytest.mark.parametrize(
-    "name",
-    [
-        "channel",
-        "channels",
-        "feedback_builder",
-        "initialize",
-        "build_graph",
-        "_sample",
-        "_ranked",
-        "cost",
-        "noise",
-        "failed",
-        "args",
-    ],
+    "case",
+    [case for case in NAME_CASES if case.undocumented],
 )
-def test_unreserved_component_names_keep_their_own_effect(name: str) -> None:
-    component = _name_component(name)
+def test_unreserved_component_names_keep_their_own_effect(case: NameCase) -> None:
+    component = _name_component(case.name)
     output = component.mutate_batch(
         np.array([[1.0]]), (np.array([-2.0]), np.array([2.0]))
     )
     np.testing.assert_array_equal(output, [[1.25]])
-    assert getattr(component, name) == 0.25
+    assert getattr(component, case.name) == 0.25
 
 
-@pytest.mark.parametrize("name", ["reads", "writes"])
-def test_component_declaration_names_reject_invalid_declarations(name: str) -> None:
+@pytest.mark.parametrize(
+    "case", [case for case in NAME_CASES if case.name in {"reads", "writes"}]
+)
+def test_component_declaration_names_reject_invalid_declarations(
+    case: NameCase,
+) -> None:
     with pytest.raises(sl.ConfigurationError) as error:
-        type("InvalidDeclaration", (Mutation,), {name: "value"})
+        type("InvalidDeclaration", (Mutation,), {case.name: "value"})
     assert error.value.code == "unknown_declared_value"
 
 

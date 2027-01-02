@@ -189,6 +189,8 @@ def _checked_learn_shapes(
     f_values = np.asarray(F, dtype=float)
     cr_values = np.asarray(CR, dtype=float)
     accepted_values = np.asarray(accepted)
+    if accepted_values.dtype.kind != "b":
+        raise ValidationError("accepted must be a boolean mask")
     if f_values.shape != (count,):
         raise ValidationError("F must hold one value per offspring row")
     if cr_values.shape != (count,):
@@ -208,7 +210,7 @@ def _checked_learn_shapes(
         variants,
         f_values,
         cr_values.astype(float, copy=False),
-        (accepted_values.astype(bool, copy=False)),
+        accepted_values,
     )
 
 
@@ -346,8 +348,20 @@ class SaDEAllocation(Allocation):
             )
         if len(choices) and (choices.min() < 0 or choices.max() >= variants):
             raise ValidationError("the random generator returned an invalid variant")
+        keys = np.asarray(rng.random(count), dtype=float)
+        if (
+            keys.shape != (count,)
+            or not np.all(np.isfinite(keys))
+            or np.any(keys < 0.0)
+            or np.any(keys > 1.0)
+        ):
+            raise ValidationError(
+                "the random generator returned invalid variant ordering keys"
+            )
+        order = np.argsort(keys, kind="stable")
+        randomized = choices[order]
         parents = np.arange(count, dtype=np.int64)
-        return parents, choices.astype(np.int64, copy=False)
+        return parents, randomized.astype(np.int64, copy=False)
 
     def learn(
         self,

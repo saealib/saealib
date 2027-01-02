@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -48,6 +50,88 @@ def _checked_parent_indices(
     return indices
 
 
+_COMPARISON_CACHE: ContextVar[dict[Any, Any] | None] = ContextVar(
+    "saealib_de_comparison_cache", default=None
+)
+
+
+@contextmanager
+def _comparison_cache():
+    """Share one comparison outcome across replacement, archive, and learning."""
+    token = _COMPARISON_CACHE.set({})
+    try:
+        yield
+    finally:
+        _COMPARISON_CACHE.reset(token)
+
+
+def _value_signature(value: Any) -> Any:
+    array = np.asarray(value)
+    if array.dtype.hasobject:
+        return ("object", tuple(repr(item) for item in array.flat))
+    if array.dtype.kind in "fc":
+        flat = array.astype(float, copy=False).reshape(-1)
+        return (
+            array.shape,
+            str(array.dtype),
+            tuple("nan" if np.isnan(item) else float(item) for item in flat),
+        )
+    return (array.shape, str(array.dtype), tuple(array.reshape(-1).tolist()))
+
+
+def _row_identity(population: Population, row: int) -> Any:
+    if "id" in population.schema:
+        identifier = int(np.asarray(population.get_array("id")[row]))
+        if identifier >= 0:
+            return ("id", identifier)
+    return (
+        "value",
+        tuple(
+            (name, _value_signature(population.get_array(name)[row]))
+            for name in sorted(population.schema)
+            if name != "id"
+        ),
+    )
+
+
+def _pair_key(
+    first: Population,
+    first_row: int,
+    second: Population,
+    second_row: int,
+) -> tuple[Any, Any]:
+    return (
+        _row_identity(first, first_row),
+        _row_identity(second, second_row),
+    )
+
+
+def _record_strict_outcome(
+    child: Population,
+    child_row: int,
+    parent: Population,
+    parent_row: int,
+    strict: bool,
+) -> None:
+    cache = _COMPARISON_CACHE.get()
+    if cache is not None:
+        cache[("strict", *_pair_key(child, child_row, parent, parent_row))] = bool(
+            strict
+        )
+
+
+def _recorded_strict_outcome(
+    child: Population,
+    child_row: int,
+    parent: Population,
+    parent_row: int,
+) -> bool | None:
+    cache = _COMPARISON_CACHE.get()
+    if cache is None:
+        return None
+    return cache.get(("strict", *_pair_key(child, child_row, parent, parent_row)))
+
+
 def _direction_of(component: Component, comparator: Comparator) -> np.ndarray | None:
     binding = _binding_of(component)
     if binding is not None and binding.problem is not None:
@@ -75,9 +159,21 @@ def _compare_rows(
     pair._extend_internal(
         second.extract([second_row]), preserve_ids=True, allow_duplicate_ids=True
     )
+    cache = _COMPARISON_CACHE.get()
+    key = (
+        ("compare", *_pair_key(first, first_row, second, second_row))
+        if cache is not None
+        else None
+    )
+    if cache is not None and key in cache:
+        return int(cache[key])
     if direction is None:
-        return int(comparator.compare_population(pair, 0, 1))
-    return int(comparator.compare_population(pair, 0, 1, direction=direction))
+        sign = int(comparator.compare_population(pair, 0, 1))
+    else:
+        sign = int(comparator.compare_population(pair, 0, 1, direction=direction))
+    if cache is not None and key is not None:
+        cache[key] = sign
+    return sign
 
 
 def _dominance_relation(
@@ -217,6 +313,7 @@ class OneToOneReplacement(Replacement):
                 comparator,
                 direction,
             )
+            _record_strict_outcome(offspring, row, population, int(target), sign < 0)
             if sign <= 0:
                 chosen[int(target)] = count + row
         return pool.extract(chosen)
@@ -260,6 +357,9 @@ class DominanceReplacement(Replacement):
                 int(target),
                 comparator,
                 self,
+            )
+            _record_strict_outcome(
+                offspring, row, population, int(target), relation == "child"
             )
             if relation == "child":
                 chosen[int(target)] = count + row

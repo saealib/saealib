@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from saealib._component_names import _component_name
 from saealib.algorithm._de import DE
 from saealib.algorithm.de._base import RandomBase
 from saealib.algorithm.de._replacement import DominanceReplacement
 from saealib.crossover import Binomial
+from saealib.exceptions import ConfigurationError
 from saealib.registry import register
 from saealib.survivor_selection import Truncation
 
@@ -80,6 +82,14 @@ class GDE3(DE):
             replaced_archive=replaced_archive,
             population_size=population_size,
         )
+
+    def _validate_specific_graph(self, owner: str) -> None:
+        replacement = getattr(self, "replacement", None)
+        if not isinstance(replacement, DominanceReplacement):
+            raise ConfigurationError(
+                f"{owner} fixes replacement to DominanceReplacement, and "
+                f"{_component_name(replacement)} cannot replace it"
+            )
 
 
 __all__ = ["GDE3"]

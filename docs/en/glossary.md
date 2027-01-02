@@ -100,7 +100,7 @@ trial vector
     The candidate produced by differential evolution crossover from a target vector and its donor, before evaluation. It becomes the child row passed to `tell()`; an accepted trial vector can replace its target, while a rejected one is discarded.
 
 replaced archive
-    The design vectors of parents replaced by accepted trial children that are strictly better than the target under the comparator in differential evolution, kept up to `floor(replaced_archive * target_size)` rows on `sl.algorithm.DE` and `sl.algorithm.EnsembleDE`. A read-only copy is passed to the base policy, and `sl.algorithm.de.CurrentToPBestBase` samples its second difference row from the population and this archive together.
+    The design vectors of parents replaced by accepted trial children that are strictly better than the target under the comparator in differential evolution, kept up to `floor(replaced_archive * target_size)` rows on `sl.algorithm.DE` and `sl.algorithm.EnsembleDE`. An isolated copy is passed to the base policy, and `sl.algorithm.de.CurrentToPBestBase` samples its second difference row from the population and this archive together.
 
 variant
     One trial-generation recipe in a differential-evolution ensemble: its base policy, difference count, crossover, and fixed or adaptive scale and crossover rate. `sl.algorithm.de.Variant` is passed in the `variants` list of `sl.algorithm.EnsembleDE`, and each variant keeps its own control and parameters.

@@ -19,19 +19,24 @@ from saealib.algorithm._de import (
     _checked_component,
     _checked_mutant_repair,
     _checked_population_size,
+    _checked_ranking,
+    _checked_survivor_indices,
     _crossover_with_rates,
+    _match_unique_coordinates,
 )
 from saealib.algorithm.base import (
     _copy_population_rows,
     _driver_bounds,
 )
 from saealib.algorithm.de._allocation import Allocation
-from saealib.algorithm.de._replacement import Replacement
-from saealib.algorithm.de._variant import Variant
+from saealib.algorithm.de._replacement import Replacement, _comparison_cache
+from saealib.algorithm.de._variant import Variant, _checked_variant_configuration
 from saealib.component.parameters import updates
+from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.problem import Problem
+from saealib.problem._view import ProblemView
 from saealib.registry import register
 from saealib.space._representation import RepresentationSpec
 
@@ -161,6 +166,54 @@ class EnsembleDE(DE):
         self._pending_F: np.ndarray | None = None
         self._pending_CR: np.ndarray | None = None
         self._pending_x: np.ndarray | None = None
+        self._partial_offset = 0
+        minimum = self._validate_graph()
+        if self.population_size is not None and self.population_size < minimum:
+            raise ConfigurationError(
+                f"{owner} needs at least {minimum} population rows for its "
+                f"variants, and population_size is {self.population_size}"
+            )
+
+    def _validate_graph(self) -> int:
+        owner = _component_name(self)
+        variants = getattr(self, "variants", None)
+        if isinstance(variants, (str, bytes)) or not isinstance(variants, Sequence):
+            raise ConfigurationError(
+                f"{owner} needs a non-empty sequence of Variant components"
+            )
+        if not len(variants):
+            raise ValidationError(f"{owner} needs at least one variant")
+        minimum = 1
+        for variant in variants:
+            if not isinstance(variant, Variant):
+                raise ConfigurationError(
+                    f"{owner} needs Variant components in variants, and "
+                    f"{_component_name(variant)} is not a Variant"
+                )
+            _, _, _, _, _, required = _checked_variant_configuration(
+                getattr(variant, "base", None),
+                getattr(variant, "n_differences", 0),
+                getattr(variant, "crossover", None),
+                getattr(variant, "F", None),
+                getattr(variant, "control", None),
+                owner=_component_name(variant),
+            )
+            minimum = max(minimum, required)
+        _checked_component(getattr(self, "allocation", None), "allocation", owner=owner)
+        _checked_component(
+            getattr(self, "replacement", None), "replacement", owner=owner
+        )
+        _checked_component(
+            getattr(self, "survivor_selection", None),
+            "survivor_selection",
+            owner=owner,
+        )
+        mutant = getattr(self, "mutant_repair", None)
+        if mutant is not None:
+            _checked_mutant_repair(mutant, owner=owner)
+        _finite_min("replaced_archive", getattr(self, "replaced_archive", 0.0), 0.0)
+        _checked_population_size(getattr(self, "population_size", None))
+        return minimum
 
     @updates("population_size")
     def _change_population_size(self, population_size: int | None) -> None:
@@ -202,12 +255,79 @@ class EnsembleDE(DE):
             ):
                 raise ValidationError("sampled CR must be finite and in [0, 1]")
             return f_values, cr_values
-        assert variant.F is not None
-        f_values = np.full(count, float(variant.F), dtype=float)
+        fixed_f = 0.5 if variant.F is None else float(variant.F)
+        f_values = np.full(count, fixed_f, dtype=float)
         rate = getattr(variant.crossover, "rate", None)
         effective_rate = _DEFAULT_RATE if rate is None else float(rate)
         cr_values = np.full(count, effective_rate, dtype=float)
         return f_values, cr_values
+
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Refuse categorical variables, population growth, and invalid bounds."""
+        diagnostics: list[Diagnostic] = []
+        owner = _component_name(self)
+        minimum = self._validate_graph()
+        requested = self.population_size
+        if requested is None and population_size is not None:
+            requested = population_size
+        if requested is not None and requested < minimum:
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="component_protocol_mismatch",
+                    message=(
+                        f"{owner} needs at least {minimum} population rows for "
+                        f"its variants, and only {int(requested)} row(s) are "
+                        "available"
+                    ),
+                    path=ContractPath(components=("algorithm",)),
+                    resolutions=(
+                        f"Use a population of at least {minimum} rows, or choose "
+                        "variants that need fewer rows.",
+                    ),
+                )
+            )
+        if problem.categorical_mask.any():
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="component_protocol_mismatch",
+                    message=(
+                        f"{owner} varies continuous and integer variables, and the "
+                        "problem has categorical variables"
+                    ),
+                    path=ContractPath(components=("algorithm",)),
+                    resolutions=(
+                        "Use a continuous or integer problem for "
+                        f"{owner}, or use an algorithm that handles categorical "
+                        "variables.",
+                    ),
+                )
+            )
+        if (
+            population_size is not None
+            and self.population_size is not None
+            and self.population_size > population_size
+        ):
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="component_protocol_mismatch",
+                    message=(
+                        f"{owner} cannot grow population_size from "
+                        f"{population_size} to {self.population_size}: differential "
+                        "evolution proposes at most one child per current row"
+                    ),
+                    path=ContractPath(components=("algorithm",)),
+                    resolutions=(
+                        "Set population_size to at most the current population size.",
+                    ),
+                )
+            )
+        _driver_bounds(cast(Any, problem))
+        return tuple(diagnostics)
 
     def ask(
         self,
@@ -225,24 +345,31 @@ class EnsembleDE(DE):
             )
         current = len(population)
         target = self._requested_count(n_offspring, current)
+        minimum = self._validate_graph()
+        if current < minimum:
+            raise ValidationError(
+                f"{_component_name(self)} needs at least {minimum} population "
+                f"rows for its variants, and only {current} row(s) are available"
+            )
+        future = current if self.population_size is None else self.population_size
+        if future < minimum:
+            raise ValidationError(
+                f"{_component_name(self)} needs at least {minimum} population "
+                f"rows for its variants, and {future} row(s) would remain"
+            )
         if target == 0:
             return population.empty_like(capacity=0)
         dim = self.problem.dim
         x = np.array(population.get_array("x"), dtype=float, copy=True)
+        target_rows = self._target_rows(current, target)
         bounds = _driver_bounds(self.problem).bounds
         direction = np.asarray(self.problem.direction, dtype=float)
         ranking_pop = _copy_population_rows(population)
-        ranking = np.asarray(
+        ranking = _checked_ranking(
+            comparator,
             comparator.rank_population(ranking_pop, direction=direction),
-            dtype=np.intp,
+            current,
         )
-        if ranking.shape != (current,) or not np.array_equal(
-            np.sort(ranking), np.arange(current)
-        ):
-            raise ValidationError(
-                f"{_component_name(comparator)}.rank_population() must return a "
-                "permutation of the population row indices"
-            )
         allocated = self.allocation.pairs(target, len(self.variants), rng=self.rng)
         if not isinstance(allocated, tuple) or len(allocated) != 2:
             raise ValidationError(
@@ -280,6 +407,7 @@ class EnsembleDE(DE):
             )
         if count == 0:
             return population.empty_like(capacity=0)
+        parent_indices = target_rows[parent_indices]
         child_x = np.empty((count, dim), dtype=float)
         f_values = np.empty(count, dtype=float)
         cr_values = np.empty(count, dtype=float)
@@ -363,27 +491,7 @@ class EnsembleDE(DE):
                 f"{_VARIANT_COLUMN!r} columns on offspring rows to match them with "
                 "their targets"
             )
-        count = len(x)
-        if len(pending_x) == count and np.array_equal(x, pending_x, equal_nan=True):
-            return np.arange(count, dtype=np.intp)
-        used: set[int] = set()
-        chosen: list[int] = []
-        for row in range(count):
-            match = None
-            for index in range(len(pending_x)):
-                if index in used:
-                    continue
-                if np.array_equal(x[row], pending_x[index], equal_nan=True):
-                    match = index
-                    break
-            if match is None:
-                raise ValidationError(
-                    f"{_component_name(self)} could not match an offspring row "
-                    "without its metadata columns"
-                )
-            used.add(match)
-            chosen.append(match)
-        return np.asarray(chosen, dtype=np.intp)
+        return _match_unique_coordinates(_component_name(self), x, pending_x)
 
     def _ensemble_metadata(
         self,
@@ -492,17 +600,11 @@ class EnsembleDE(DE):
                 chosen.append(int(rows[0]))
                 continue
             group = offspring.extract(rows)
-            order = np.asarray(
+            order = _checked_ranking(
+                comparator,
                 comparator.rank_population(group, direction=direction),
-                dtype=np.intp,
+                len(rows),
             )
-            if order.shape != (len(rows),) or not np.array_equal(
-                np.sort(order), np.arange(len(rows))
-            ):
-                raise ValidationError(
-                    f"{_component_name(comparator)}.rank_population() must return a "
-                    "permutation of the group row indices"
-                )
             chosen.append(int(rows[int(order[0])]))
         chosen_rows = np.asarray(chosen, dtype=np.intp)
         return chosen_rows, targets[chosen_rows]
@@ -516,6 +618,22 @@ class EnsembleDE(DE):
         comparator: Comparator,
     ) -> Population:
         """Return the next population after replacement and survivor selection."""
+        with _comparison_cache():
+            return self._tell_uncached(
+                population,
+                offspring,
+                feedback,
+                comparator=comparator,
+            )
+
+    def _tell_uncached(
+        self,
+        population: Population,
+        offspring: Population,
+        feedback: FeedbackResult,
+        *,
+        comparator: Comparator,
+    ) -> Population:
         del feedback
         if not len(offspring):
             return _copy_population_rows(population)
@@ -566,12 +684,12 @@ class EnsembleDE(DE):
                 first_child=None,
                 comparator=comparator,
             )
-            indices = np.asarray(survivors, dtype=np.intp)
-            if indices.shape != (target_size,):
-                raise ValidationError(
-                    f"{_component_name(self.survivor_selection)} returned "
-                    f"{len(indices)} survivor(s) for {target_size} asked"
-                )
+            indices = _checked_survivor_indices(
+                self.survivor_selection,
+                survivors,
+                target_size,
+                len(replacement),
+            )
             next_population = replacement.extract(indices)
         else:
             next_population = replacement

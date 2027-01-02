@@ -69,7 +69,7 @@ flowchart TD
 | パラメータ制御 | `sl.algorithm.de.JDEControl()`、`JADEControl()`、`SHADEControl()`、`CoDEControl()`、`SaDEControl()`。固定`F`と交叉率を使う場合は`None` | L3, L11 |
 | 置き換え | `sl.algorithm.de.OneToOneReplacement()`（既定）または`DominanceReplacement()` | L8 |
 | ドナー修復 | `sl.algorithm.de.MidpointToParentMutantRepair()`または任意の`sl.repair.Repair`部品。既定は`None` | L5 |
-| 置き換え親アーカイブ | `sl.algorithm.DE`の`replaced_archive=`割合。基底の方針へ読み取り用のコピーを渡す | L9 |
+| 置き換え親アーカイブ | `sl.algorithm.DE`の`replaced_archive=`割合。基底の方針へ独立したコピーを渡す | L9 |
 | 生存選択 | `sl.survivor_selection.Truncation()`（既定）または別の`SurvivorSelection` | L10 |
 | 評価戦略 | `sl.strategy.Direct`（サロゲートを使わず、生成したすべての子を評価する） | L7 |
 
@@ -100,7 +100,7 @@ print(result.fe, result.f[0])
 ## 原法との差分
 
 - **比較器に基づく受け入れと制約**：`OneToOneReplacement`は、比較器がターゲットと同等以上と判定した子を受け入れます。同点も置き換えます。最大化と制約付き問題は、目的値だけの比較ではなく実行の比較器と制約規則で判定します。
-- **置き換え親アーカイブ**：受け入れられた子がターゲットより厳密に良い場合だけ、置き換えられた親をアーカイブへ入れます。同点の子は貪欲な置き換えでターゲットを置き換えてもアーカイブには入りません。容量は`floor(replaced_archive * target_size)`行で、超過分は実行の乱数ストリームで一様に選んで削除します。
+- **置き換え親アーカイブ**：受け入れられた子がターゲットより厳密に良い場合だけ、置き換えられた親をアーカイブへ入れます。同点の子は貪欲な置き換えでターゲットを置き換えてもアーカイブには入りません。容量は`floor(replaced_archive * target_size)`行で、1世代で厳密に改善した置き換え親をすべて集めてから、実行の乱数ストリームでアーカイブ全体を一様に1回で容量まで削ります。`population_size`が縮小した場合も同じです。
 - **ドナー抽出**：どの基底の方針でも、ドナー行はターゲットとも互いとも異なる行にします。`CurrentToPBestBase`は第1差分行を集団から、第2差分行を集団と置き換え親アーカイブの和から抽出します。アーカイブが空のときは集団だけを使う経路になります。
 - **交叉の境界**：`Binomial`は一様乱数が交叉率以下のときにドナー座標をコピーし、必ず1座標をドナーから強制します。`Exponential`はランダムな開始座標を必ずコピーし、一様乱数が交叉率より厳密に小さい間だけ巡回するドナー区間を延ばします。`Exponential`の厳密な`<`は現在の明示的な選択です。
 - **組み込みの反射なし**：交叉の後で範囲外の試料座標を反射する処理はありません。`MidpointToParentMutantRepair`で交叉前のドナーを中点へ移せますし、残りの座標は最適化のask出口の修復と最終的な切り詰め・丸めが処理します。
@@ -160,7 +160,7 @@ ask出口の修復部品は設定どおり常に実行されます。組み込�
 
 `population_size`は`DE`、`EnsembleDE`、`GDE3`の正の整数の実行中パラメータで、`None`または正の整数を受け付け、構築時とコミットポイントで検査します。`DE`では設定時に`ask()`が`population_size`個の子を要求し、`tell()`が`population_size`行を残します。`EnsembleDE`では、割り当て方針が1ターゲット1子（`SaDEAllocation`）または1ターゲット1変種1子（`CoDEAllocation`）を作るため、子の数は変種の規則で決まりますが、ターゲット行数は`population_size`に従います。
 
-現在の行数より大きい`population_size`や`n_offspring`を要求すると`ValidationError`で拒否します。実行中の`population_size`の増加はコミットポイントで`ReplacementRejectedError`として拒否され、公開済みの構成を変えません。縮小は次の世代から有効になり、`ask()`が新しいターゲット数の子を作り、`tell()`が置き換え後のプールを`survivor_selection`で新しいサイズへ切り詰めます。置き換え後のプールがすでに目標サイズ以下なら生存選択は呼ばれません。すでに削除された行を`population_size`の引き上げだけで戻すことはできません。
+現在の行数より大きい`population_size`や`n_offspring`を要求すると`ValidationError`で拒否します。実行中の`population_size`の増加はコミットポイントで拒否され、既定の`on_rejection="continue"`では警告して公開済みの構成を残し、`on_rejection="stop"`では`ReplacementRejectedError`を送出します。縮小は次の世代から有効になり、`ask()`が新しいターゲット数の子を作り、`tell()`が置き換え後のプールを`survivor_selection`で新しいサイズへ切り詰めます。置き換え後のプールがすでに目標サイズ以下なら生存選択は呼ばれません。すでに削除された行を`population_size`の引き上げだけで戻すことはできません。設定済みの集団サイズと提案された集団サイズは、組み込みの基底の方針と各混成変種が必要とする最小行数に対して検査されるため、実行不可能な縮小は後続の`ask()`を詰まらせる前に拒否されます。現在の集団より小さい部分バッチはターゲット行を集団全体にわたって回転させ、実際のターゲット添字を保持します。
 
 `max_fe`はステップ間で判定するソフトな終了条件なので、上限を越えた世代は完了し、上限を超えることがあります。問題の`hard_max_fe`は計画後に検査し、残りのハード予算を超える計画の世代は評価せず、`tell()`へ値を返しません。
 
@@ -271,7 +271,7 @@ def lpsr_after_generation(state, *, n_init=8, n_min=4, max_fe=48):
 
 
 lshade = sl.algorithm.DE(
-    sl.algorithm.de.CurrentToPBestBase(p=0.11, random_p=True),
+    sl.algorithm.de.CurrentToPBestBase(p=0.11),
     1,
     sl.crossover.Binomial(),
     control=sl.algorithm.de.SHADEControl(memory_size=6, terminal_cr=True),
@@ -298,9 +298,9 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(result.fe, result.f[0])
 ```
 
-L-SHADEはsaealibの独立クラスではありません。上のレシピが`SHADEControl(terminal_cr=True)`、任意のランダム`p`付き`CurrentToPBestBase`、中点ドナー修復、現在の目標集団の2.6倍のアーカイブ容量、`strategy.algorithm.population_size`を書く`ParameterSchedule`を組み合わせます。スケジュールを`max_fe=`省略形なしで作ると観測を受け取り、`state.fe <= n_init`の間は`n_init`を返し、その後の現在評価数から線形に縮小した整数サイズを計算します。そのため第1世代は初期サイズで実行されます。
+L-SHADEはsaealibの独立クラスではありません。上のレシピが`SHADEControl(terminal_cr=True)`、チューニング済みの固定`p=0.11`の`CurrentToPBestBase`、中点ドナー修復、現在の目標集団の2.6倍のアーカイブ容量、`strategy.algorithm.population_size`を書く`ParameterSchedule`を組み合わせます。スケジュールを`max_fe=`省略形なしで作ると観測を受け取り、`state.fe <= n_init`の間は`n_init`を返し、その後の現在評価数から線形に縮小した整数サイズを計算します。そのため第1世代は初期サイズで実行されます。
 
-現在のコミットポイントの時点では、スケジュールがステップの開始時に次のサイズを書き、`DE.ask()`がまだ大きい集団の先頭`new_size`個のターゲット行について子を作り、`DE.tell()`がそのステップの終わりに生存者を切り詰めます。したがって最悪の行は、次の世代の試料を作る前にではなく、次の世代の試料を作った後に削除されます。アーカイブ容量は縮小する目標サイズに従います。
+現在のコミットポイントの時点では、スケジュールがステップの開始時に次のサイズを書き、`DE.ask()`がまだ大きい集団の回転させた`new_size`個のターゲット行について子を作り、`DE.tell()`がそのステップの終わりに生存者を切り詰めます。したがって最悪の行は、次の世代の試料を作る前にではなく、次の世代の試料を作った後に削除されます。アーカイブ容量は縮小する目標サイズに従います。原法のスケジュールとの第2の差分として、縮小に伴う生存選択で後から除去された厳密改善の子も置き換え親をアーカイブへ入れますが、`SHADEControl`は最終的な生存者のマスクで学習するため、その除去された子を成功として数えません。
 
 ### CoDE型の混成
 

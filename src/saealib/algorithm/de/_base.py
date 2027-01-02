@@ -15,7 +15,7 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import register
 
 
@@ -75,7 +75,13 @@ def _checked_scale(scale: np.ndarray, count: int) -> np.ndarray:
 
 
 def _ranking_array(ranking: np.ndarray, population_size: int) -> np.ndarray:
-    order = np.asarray(ranking, dtype=np.intp)
+    raw = np.asarray(ranking)
+    if raw.ndim != 1 or raw.dtype.kind not in "iu":
+        raise ValidationError(
+            "ranking must be a one-dimensional integer permutation of the "
+            "population row indices"
+        )
+    order = raw.astype(np.intp, copy=False)
     if order.shape != (population_size,) or not np.array_equal(
         np.sort(order), np.arange(population_size)
     ):
@@ -616,6 +622,45 @@ class CurrentToPBestBase(Base):
         pbest = values[order[choices]]
         current = values[targets]
         return current + scale[:, np.newaxis] * (pbest - current + differences)
+
+
+def _minimum_population_size(
+    base: Base, n_differences: int, replaced_archive: float = 0.0
+) -> int:
+    """Return the smallest population the built-in donor policy can sample from.
+
+    An empty replaced archive still takes the population-only sampling path,
+    so ``CurrentToPBestBase`` needs the population-only minimum before its first
+    update.  Unknown custom policies do not declare a minimum.
+    """
+    del replaced_archive
+    pairs = int(n_differences)
+    if isinstance(base, (RandomBase, RandomToBestBase)):
+        return 2 * pairs + 2
+    if isinstance(base, (BestBase, CurrentToBestBase)):
+        return 2 * pairs + 1
+    if isinstance(base, CurrentToRandBase):
+        return 4
+    if isinstance(base, CurrentToPBestBase):
+        return 2 * pairs + 1
+    return 1
+
+
+def _checked_donor_requirements(
+    base: Base,
+    n_differences: int,
+    *,
+    owner: str,
+    replaced_archive: float = 0.0,
+) -> int:
+    """Validate fixed donor counts and return the minimum viable population."""
+    pairs = int(n_differences)
+    if isinstance(base, CurrentToRandBase) and pairs != 1:
+        raise ConfigurationError(
+            f"{owner} needs n_differences=1 when its base is "
+            f"{type(base).__name__}; got {pairs}"
+        )
+    return _minimum_population_size(base, pairs, replaced_archive)
 
 
 __all__ = [

@@ -10,7 +10,15 @@ import pytest
 from _support.problems import sphere_problem_bounded_by_five
 
 import saealib as sl
-from saealib import Optimizer, Problem, max_fe, max_gen, standalone
+from saealib import (
+    Optimizer,
+    Problem,
+    ReplaceComponent,
+    SetParameter,
+    max_fe,
+    max_gen,
+    standalone,
+)
 from saealib.algorithm import DE, EnsembleDE
 from saealib.algorithm.de import (
     Base,
@@ -19,6 +27,7 @@ from saealib.algorithm.de import (
     Control,
     CurrentToPBestBase,
     CurrentToRandBase,
+    DominanceReplacement,
     JADEControl,
     JDEControl,
     MidpointToParentMutantRepair,
@@ -36,6 +45,7 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.registry import build, get, to_spec
 from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 
 
 def _sphere(*, direction: float = -1.0) -> Problem:
@@ -147,15 +157,21 @@ class _RecordingChoiceRNG:
         choices: list[list[int]] | None = None,
         *,
         pointer: float = 0.1,
+        keys: list[float] | None = None,
     ) -> None:
         self.probabilities: list[np.ndarray] = []
         self.pointer = float(pointer)
         self.pointer_calls = 0
         self._choices = [list(batch) for batch in (choices or [])]
+        self._keys = keys
 
-    def random(self) -> float:
-        self.pointer_calls += 1
-        return self.pointer
+    def random(self, size: int | None = None) -> Any:
+        if size is None:
+            self.pointer_calls += 1
+            return self.pointer
+        if self._keys is None:
+            return np.linspace(0.0, 1.0, int(size), endpoint=False)
+        return np.asarray(self._keys[: int(size)], dtype=float)
 
     def choice(self, a: int, size: int | None = None, p: Any = None) -> np.ndarray:
         assert size is not None
@@ -901,7 +917,7 @@ def test_ensemble_uses_variant_specific_fixed_parameters_and_roundtrips() -> Non
         variants,
         SaDEAllocation(learning_period=3),
         replaced_archive=1.5,
-        population_size=4,
+        population_size=5,
     )
     assert get("algorithm.EnsembleDE") is EnsembleDE
     assert get("algorithm.de.Variant") is Variant
@@ -926,7 +942,7 @@ def test_ensemble_uses_variant_specific_fixed_parameters_and_roundtrips() -> Non
     assert pytest.approx(0.3) == rebuilt.variants[0].F
     assert rebuilt.variants[1].n_differences == 2
     assert rebuilt.replaced_archive == pytest.approx(1.5)
-    assert rebuilt.population_size == 4
+    assert rebuilt.population_size == 5
 
 
 def test_sade_allocation_learns_probabilities_after_learning_period() -> None:
@@ -1731,3 +1747,415 @@ def test_ensemble_runtime_runs_cde_and_sade_ensembles(checked_runtime) -> None:
             ids = population.get_array("id")
             assert len(set(ids.tolist())) == len(ids)
             assert np.isfinite(population.get_array("f")).all()
+
+
+def _reject_runtime_step(runtime, mode: str) -> None:
+    if mode == "stop":
+        with pytest.raises(sl.ReplacementRejectedError):
+            runtime.step()
+    else:
+        with pytest.warns(RuntimeWarning, match="refused a change"):
+            runtime.step()
+
+
+@pytest.mark.parametrize("mode", ["continue", "stop"])
+def test_ensemble_live_swaps_validate_variants_atomically(
+    mode: str, checked_runtime
+) -> None:
+    problem = sphere_problem_bounded_by_five()
+    variants = [
+        Variant(RandomBase(), 1, Binomial(), control=JDEControl()),
+        Variant(CurrentToPBestBase(p=0.2), 2, Binomial(), F=0.5),
+    ]
+    ensemble = EnsembleDE(variants, CoDEAllocation())
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=ensemble),
+        initializer=sl.initializer.LHS(6, 6),
+        termination=max_gen(6),
+    )
+    with checked_runtime(optimizer, seed=41, on_rejection=mode) as runtime:
+        runtime.step()
+        runtime.step()
+        algorithm = runtime.optimizer.strategy.algorithm
+        original = list(algorithm.variants)
+        runtime.request(
+            ReplaceComponent(
+                "strategy.algorithm.variants",
+                [Variant(RandomBase(), 1, Binomial(), F=0.5), "not a variant"],
+            )
+        )
+        _reject_runtime_step(runtime, mode)
+        assert list(runtime.optimizer.strategy.algorithm.variants) == original
+        runtime.request(
+            ReplaceComponent("strategy.algorithm.variants[1].base", CurrentToRandBase())
+        )
+        _reject_runtime_step(runtime, mode)
+        assert isinstance(
+            runtime.optimizer.strategy.algorithm.variants[1].base,
+            CurrentToPBestBase,
+        )
+        runtime.request(
+            ReplaceComponent(
+                "strategy.algorithm.variants[0].crossover", Binomial(rate=0.3)
+            )
+        )
+        _reject_runtime_step(runtime, mode)
+        assert isinstance(
+            runtime.optimizer.strategy.algorithm.variants[0].crossover, Binomial
+        )
+        assert runtime.optimizer.strategy.algorithm.variants[0].crossover.rate is None
+        runtime.request(
+            ReplaceComponent("strategy.algorithm.mutant_repair", Binomial())
+        )
+        _reject_runtime_step(runtime, mode)
+        assert runtime.optimizer.strategy.algorithm.mutant_repair is None
+        runtime.step()
+        assert runtime.optimizer.observation.fe > 12
+
+
+def test_ensemble_validates_variant_minimum_and_current_to_rand_counts() -> None:
+    with pytest.raises(ConfigurationError):
+        Variant(CurrentToRandBase(), 2, NoCrossover())
+    with pytest.raises(ConfigurationError, match="at least 6"):
+        EnsembleDE(
+            [Variant(RandomBase(), 2, Binomial(), F=0.5)],
+            CoDEAllocation(),
+            population_size=5,
+        )
+    accepted = EnsembleDE(
+        [Variant(RandomBase(), 2, Binomial(), F=0.5)],
+        CoDEAllocation(),
+        population_size=6,
+    )
+    assert accepted.population_size == 6
+
+
+@pytest.mark.parametrize("mode", ["continue", "stop"])
+def test_ensemble_shrink_below_variant_minimum_is_refused(
+    mode: str, checked_runtime
+) -> None:
+    problem = sphere_problem_bounded_by_five()
+    ensemble = EnsembleDE(
+        [Variant(RandomBase(), 2, Binomial(), F=0.5)],
+        CoDEAllocation(),
+        population_size=6,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=ensemble),
+        initializer=sl.initializer.LHS(8, 8),
+        termination=max_gen(6),
+    )
+    with checked_runtime(optimizer, seed=42, on_rejection=mode) as runtime:
+        runtime.step()
+        runtime.step()
+        assert len(runtime.optimizer.observation.population) == 6
+        runtime.request(SetParameter("strategy.algorithm", "population_size", 5))
+        _reject_runtime_step(runtime, mode)
+        assert runtime.optimizer.strategy.algorithm.population_size == 6
+        runtime.step()
+        assert len(runtime.optimizer.observation.population) == 6
+
+
+def test_sade_allocation_randomizes_mapping_and_preserves_counts() -> None:
+    allocation = SaDEAllocation(learning_period=2)
+    rng = _RecordingChoiceRNG(pointer=0.1, keys=[0.8, 0.1, 0.5])
+    parents, variants = allocation.pairs(3, 2, rng=rng)
+    np.testing.assert_array_equal(parents, [0, 1, 2])
+    np.testing.assert_array_equal(variants, [0, 1, 0])
+    assert np.bincount(variants, minlength=2).tolist() == [2, 1]
+    other = _RecordingChoiceRNG(pointer=0.1, keys=[0.1, 0.5, 0.9])
+    _, reordered = allocation.pairs(3, 2, rng=other)
+    np.testing.assert_array_equal(reordered, [0, 0, 1])
+    assert np.bincount(reordered, minlength=2).tolist() == [2, 1]
+
+    equal = SaDEAllocation(learning_period=2)
+    placements: set[tuple[int, ...]] = set()
+    for seed in range(8):
+        parents, variants = equal.pairs(8, 4, rng=np.random.default_rng(seed))
+        np.testing.assert_array_equal(parents, np.arange(8))
+        assert np.all(np.bincount(variants, minlength=4) == 2)
+        placements.add(tuple(int(value) for value in variants))
+    assert len(placements) > 1
+    assert any(tuple(sorted(set(placement[1:4]))) != (1,) for placement in placements)
+
+
+def test_ensemble_partial_batches_rotate_targets_and_preserve_truth() -> None:
+    problem = Problem(
+        lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-10.0, -10.0],
+        ub=[10.0, 10.0],
+    )
+    variants = [
+        Variant(RandomBase(), 1, Binomial(rate=1.0), F=0.5),
+        Variant(RandomBase(), 1, Binomial(rate=1.0), F=0.5),
+    ]
+    ensemble = EnsembleDE(variants, CoDEAllocation())
+    population = _population(
+        problem,
+        [[float(index), 0.0] for index in range(6)],
+        [[float(index)] for index in range(6)],
+        template=ensemble,
+    )
+    seen: set[int] = set()
+    with standalone(ensemble, problem=problem, rng=np.random.default_rng(0)):
+        for _ in range(3):
+            candidates = ensemble.ask(
+                population,
+                Archive(_attrs(problem, ensemble)),
+                n_offspring=2,
+                comparator=SingleObjective(),
+            )
+            targets = candidates.get_array("target_idx")
+            assert len(targets) == 4
+            per_call = {int(value) for value in targets}
+            assert len(per_call) == 2
+            for target in per_call:
+                rows = np.flatnonzero(targets == target)
+                assert len(rows) == 2
+                np.testing.assert_array_equal(
+                    variants[candidates.get_array("variant_idx")[rows[0]]].F,
+                    0.5,
+                )
+            seen.update(per_call)
+    assert seen == set(range(6))
+
+
+class _ConstantBase(Base):
+    def __init__(self) -> None:
+        pass
+
+    def donor(
+        self,
+        x,
+        target_indices,
+        F,  # noqa: N803
+        *,
+        ranking,
+        archive,
+        n_differences,
+        rng,
+    ):
+        del F, ranking, archive, n_differences, rng
+        return np.zeros((len(target_indices), x.shape[1]), dtype=float)
+
+
+def test_ensemble_partial_feedback_preserves_equal_trial_variant_identity() -> None:
+    problem = _sphere()
+    controls = [_RecordingControl(), _RecordingControl()]
+    variants = [
+        Variant(_ConstantBase(), 1, NoCrossover(), control=controls[0]),
+        Variant(_ConstantBase(), 1, NoCrossover(), control=controls[1]),
+    ]
+    ensemble = EnsembleDE(variants, CoDEAllocation())
+    population = _population(
+        problem,
+        [[1.0, 0.0], [2.0, 0.0], [3.0, 0.0], [4.0, 0.0]],
+        [[1.0], [2.0], [3.0], [4.0]],
+        template=ensemble,
+    )
+    with standalone(ensemble, problem=problem, rng=np.random.default_rng(0)):
+        candidates = ensemble.ask(
+            population,
+            Archive(_attrs(problem, ensemble)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        np.testing.assert_allclose(candidates.get_array("x"), 0.0)
+        np.testing.assert_array_equal(
+            candidates.get_array("target_idx"), [0, 1, 2, 3, 0, 1, 2, 3]
+        )
+        np.testing.assert_array_equal(
+            candidates.get_array("variant_idx"), [0, 0, 0, 0, 1, 1, 1, 1]
+        )
+        subset = candidates.extract([1, 4, 3])
+        subset.update_array("f", np.zeros((3, 1)))
+        updated = ensemble.tell(population, subset, None, comparator=SingleObjective())
+    f_values = updated.get_array("f")[:, 0]
+    assert f_values[0] == 0.0
+    assert f_values[1] == 0.0
+    assert f_values[3] == 0.0
+    np.testing.assert_array_equal(controls[0].learned[-1][0], [1, 3])
+    np.testing.assert_array_equal(controls[0].learned[-1][1], [True, True])
+    np.testing.assert_array_equal(controls[1].learned[-1][0], [0])
+    np.testing.assert_array_equal(controls[1].learned[-1][1], [True])
+
+    fresh = EnsembleDE(
+        [Variant(_ConstantBase(), 1, NoCrossover(), F=0.5)],
+        CoDEAllocation(),
+    )
+    plain = _population(
+        problem,
+        [[0.0, 0.0], [0.0, 0.0]],
+        [[0.0], [0.0]],
+        template=fresh,
+    )
+    with standalone(fresh, problem=problem, rng=np.random.default_rng(1)):
+        fresh.ask(
+            population,
+            Archive(_attrs(problem, fresh)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        with pytest.raises(ValidationError, match=r"unique|same coordinates"):
+            fresh.tell(population, plain, None, comparator=SingleObjective())
+
+
+def test_controls_and_allocations_require_boolean_accepted_masks() -> None:
+    problem = _sphere()
+    template = DE(RandomBase(), 1, Binomial())
+    parent_pop = _population(problem, [[0.0, 0.0]], [[1.0]], template=template)
+    offspring = _population(
+        problem,
+        [[0.0, 0.0]],
+        [[0.0]],
+        template=template,
+        target_idx=[0],
+        f_scale=[0.5],
+        cr=[0.5],
+    )
+    for control in (
+        JDEControl(),
+        JADEControl(),
+        SHADEControl(memory_size=2),
+        CoDEControl(),
+        SaDEControl(learning_period=2),
+    ):
+        with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+            for bad in (
+                np.array([1.0]),
+                np.array([1]),
+                np.array(["true"]),
+                np.array([float("nan")]),
+            ):
+                with pytest.raises(ValidationError, match="accepted"):
+                    control.learn(
+                        parent_pop,
+                        offspring,
+                        parent_indices=np.array([0]),
+                        F=np.array([0.5]),
+                        CR=np.array([0.5]),
+                        accepted=bad,
+                        comparator=SingleObjective(),
+                    )
+    for allocation in (CoDEAllocation(), SaDEAllocation(learning_period=2)):
+        with standalone(allocation, problem=problem, rng=np.random.default_rng(0)):
+            for bad in (np.array([1.0]), np.array(["true"])):
+                with pytest.raises(ValidationError, match="accepted"):
+                    allocation.learn(
+                        parent_pop,
+                        offspring,
+                        parent_indices=np.array([0]),
+                        variant_indices=np.array([0]),
+                        F=np.array([0.5]),
+                        CR=np.array([0.5]),
+                        accepted=bad,
+                        comparator=SingleObjective(),
+                    )
+
+
+def test_ensemble_survivor_indices_are_checked_before_extraction() -> None:
+    class BadSelection(Truncation):
+        def __init__(self, mode: str) -> None:
+            super().__init__()
+            self.mode = mode
+
+        def select(self, pool, n_survivors, rng=None, *, first_child=None, comparator):
+            del rng, first_child, comparator
+            if self.mode == "scalar":
+                return np.intp(0)
+            if self.mode == "float":
+                return np.arange(n_survivors, dtype=float) + 0.75
+            if self.mode == "negative":
+                values = np.arange(n_survivors, dtype=np.intp)
+                values[0] = -1
+                return values
+            if self.mode == "out_of_bounds":
+                return np.full(n_survivors, len(pool), dtype=np.intp)
+            if self.mode == "bool":
+                return np.ones(n_survivors, dtype=bool)
+            return np.zeros(n_survivors, dtype=np.intp)
+
+    problem = _sphere()
+    modes = ("scalar", "float", "negative", "out_of_bounds", "bool", "duplicate")
+    for mode in modes:
+        ensemble = EnsembleDE(
+            [Variant(RandomBase(), 1, Binomial(rate=1.0), F=0.5)],
+            CoDEAllocation(),
+            replacement=DominanceReplacement(),
+            survivor_selection=BadSelection(mode),
+            population_size=4,
+        )
+        population = _population(
+            problem,
+            [[float(index), 0.0] for index in range(5)],
+            [[float(index + 1)] for index in range(5)],
+            template=ensemble,
+        )
+        with standalone(ensemble, problem=problem, rng=np.random.default_rng(0)):
+            candidates = ensemble.ask(
+                population,
+                Archive(_attrs(problem, ensemble)),
+                n_offspring=None,
+                comparator=SingleObjective(),
+            )
+            targets = candidates.get_array("target_idx")
+            candidates.update_array("f", population.get_array("f")[targets])
+            with pytest.raises(ValidationError, match="survivor"):
+                ensemble.tell(
+                    population, candidates, None, comparator=SingleObjective()
+                )
+
+
+def test_ensemble_ranking_permutations_are_checked_before_indexing() -> None:
+    class BrokenRanking(SingleObjective):
+        def __init__(self, mode: str) -> None:
+            super().__init__()
+            self.mode = mode
+
+        def rank_population(self, population, direction=None):
+            del direction
+            count = len(population)
+            if self.mode == "scalar":
+                return np.intp(0)
+            if self.mode == "float":
+                return np.arange(count, dtype=float) + 0.75
+            if self.mode == "negative":
+                values = np.arange(count, dtype=np.intp)
+                values[0] = -1
+                return values
+            if self.mode == "out_of_bounds":
+                values = np.arange(count, dtype=np.intp)
+                values[-1] = count
+                return values
+            if self.mode == "bool":
+                return np.ones(count, dtype=bool)
+            return np.zeros(count, dtype=np.intp)
+
+    problem = _sphere()
+    ensemble = EnsembleDE(
+        [Variant(RandomBase(), 1, Binomial(), F=0.5)],
+        CoDEAllocation(),
+    )
+    population = _population(
+        problem,
+        [[float(index), 0.0] for index in range(4)],
+        [[float(index)] for index in range(4)],
+        template=ensemble,
+    )
+    modes = ("scalar", "float", "negative", "out_of_bounds", "bool", "duplicate")
+    for mode in modes:
+        with (
+            standalone(ensemble, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError, match="rank_population"),
+        ):
+            ensemble.ask(
+                population,
+                Archive(_attrs(problem, ensemble)),
+                n_offspring=None,
+                comparator=BrokenRanking(mode),
+            )

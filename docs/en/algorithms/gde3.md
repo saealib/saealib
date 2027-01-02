@@ -32,7 +32,7 @@ Each generation of GDE3 generates one DE/rand/1/bin trial child per target vecto
 
 ## Flowchart
 
-```mermaid
+```{mermaid}
 flowchart TD
     INIT["Initializer<br/>Generate and evaluate initial population P0<br/>(L1)"] --> GEN
     subgraph GEN["One generation (sl.strategy.Direct.step)"]
@@ -101,7 +101,7 @@ The default comparator for a multi-objective problem is `sl.comparator.NSGA2`, s
 | `survivor_selection` | `Truncation()` | Trims the dominance-replacement pool when it exceeds the target size |
 | `mutant_repair` | `None` | `MutantRepair` or `sl.repair.Repair` applied to donors before crossover |
 | `replaced_archive` | `0` | Non-negative fraction kept as replaced parents; strict improvement and capacity rules match `DE` |
-| `population_size` | `None` | Optional positive integer runtime population size; growth is refused and shrinking trims at `tell()` |
+| `population_size` | `None` | Optional positive integer runtime population size; growth is refused at the commit point (warns by default, raises with `on_rejection="stop"`), impossible shrinking is refused, and lingering rows trim at `tell()` |
 
 Repair follows the same order as [Differential Evolution](differential_evolution.md): base donor, optional `mutant_repair` before crossover, crossover, then optimizer `repair=` parts and final clipping/rounding once at the outermost `ask()` exit. `GDE3` fixes the replacement policy to `DominanceReplacement`; to mix dominance replacement with custom allocation or variants, configure `sl.algorithm.EnsembleDE(..., replacement=sl.algorithm.de.DominanceReplacement())`, which keeps its best single child per target rather than keeping all non-dominated children.
 

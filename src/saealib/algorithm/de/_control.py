@@ -95,10 +95,8 @@ def _checked_learning_arrays(
     ):
         raise ValidationError("CR values must be finite and in [0, 1]")
     if accepted_values.dtype.kind != "b":
-        values = accepted_values.astype(bool)
-    else:
-        values = accepted_values.astype(bool, copy=False)
-    return targets, f_values, cr_values, values
+        raise ValidationError("accepted must be a boolean mask")
+    return targets, f_values, cr_values, accepted_values
 
 
 def _success_mask_and_gains(
@@ -109,7 +107,11 @@ def _success_mask_and_gains(
     accepted: np.ndarray,
     comparator: Comparator,
 ) -> tuple[np.ndarray, np.ndarray]:
-    from saealib.algorithm.de._replacement import _compare_rows, _direction_of
+    from saealib.algorithm.de._replacement import (
+        _compare_rows,
+        _direction_of,
+        _recorded_strict_outcome,
+    )
 
     count = len(offspring)
     if count == 0:
@@ -117,6 +119,14 @@ def _success_mask_and_gains(
     direction = _direction_of(component, comparator)
     better = np.zeros(count, dtype=bool)
     for row in range(count):
+        if not accepted[row]:
+            continue
+        recorded = _recorded_strict_outcome(
+            offspring, row, population, int(targets[row])
+        )
+        if recorded is not None:
+            better[row] = recorded
+            continue
         sign = _compare_rows(
             offspring,
             row,

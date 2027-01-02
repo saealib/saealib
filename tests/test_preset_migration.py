@@ -63,10 +63,41 @@ def _old_ga_document() -> dict:
     }
 
 
+_NON_MIGRATED_REGISTERED_NAMES = frozenset(
+    {
+        "algorithm.DE",
+        "algorithm.EnsembleDE",
+        "algorithm.GDE3",
+        "algorithm.de.BestBase",
+        "algorithm.de.CoDEAllocation",
+        "algorithm.de.CoDEControl",
+        "algorithm.de.CurrentToBestBase",
+        "algorithm.de.CurrentToPBestBase",
+        "algorithm.de.CurrentToRandBase",
+        "algorithm.de.DominanceReplacement",
+        "algorithm.de.JADEControl",
+        "algorithm.de.JDEControl",
+        "algorithm.de.MidpointToParentMutantRepair",
+        "algorithm.de.OneToOneReplacement",
+        "algorithm.de.RandomBase",
+        "algorithm.de.RandomToBestBase",
+        "algorithm.de.SHADEControl",
+        "algorithm.de.SaDEAllocation",
+        "algorithm.de.SaDEControl",
+        "algorithm.de.Variant",
+        "crossover.Binomial",
+        "crossover.Exponential",
+        "crossover.NoCrossover",
+    }
+)
+
+
 def test_old_registered_names_cover_the_current_builtin_registry() -> None:
     pairs = _old_registered_names()
     assert len(pairs) == 62
-    assert set(pairs.values()) <= set(_registry._BUILTIN_REGISTRY)
+    migrated = set(pairs.values())
+    assert migrated.isdisjoint(_NON_MIGRATED_REGISTERED_NAMES)
+    assert migrated | _NON_MIGRATED_REGISTERED_NAMES == set(_registry._BUILTIN_REGISTRY)
     assert frozenset(pairs) == _migration._OLD_REGISTERED_NAMES
 
 

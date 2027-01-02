@@ -32,7 +32,7 @@ GDE3の各世代は、各ターゲット・ベクトルについてDE/rand/1/bin
 
 ## フローチャート
 
-```mermaid
+```{mermaid}
 flowchart TD
     INIT["Initializer<br/>Generate and evaluate initial population P0<br/>(L1)"] --> GEN
     subgraph GEN["One generation (sl.strategy.Direct.step)"]
@@ -101,7 +101,7 @@ print(result.fe, len(pareto_f))
 | `survivor_selection` | `Truncation()` | 支配置き換えのプールが目標サイズを超えたときに切り詰める |
 | `mutant_repair` | `None` | 交叉前にドナーへ適用する`MutantRepair`または`sl.repair.Repair` |
 | `replaced_archive` | `0` | 置き換え親として保つ非負の割合。厳密な改善と容量の規則は`DE`と同じ |
-| `population_size` | `None` | 省略可能な正の整数の実行中集団サイズ。増加は拒否し、縮小は`tell()`で切り詰める |
+| `population_size` | `None` | 省略可能な正の整数の実行中集団サイズ。増加はコミットポイントで拒否し（既定は警告、`on_rejection="stop"`は送出）、実行不可能な縮小も拒否し、残る行は`tell()`で切り詰める |
 
 修復は[差分進化](differential_evolution.md)と同じ順序です。基底のドナー、交叉前の任意の`mutant_repair`、交叉、そして最外の`ask()`出口で1回だけの最適化の`repair=`部品と最終的な切り詰め・丸めの順です。`GDE3`は置き換え方針を`DominanceReplacement`に固定します。支配置き換えを独自の割り当てや変種と混ぜる場合は`sl.algorithm.EnsembleDE(..., replacement=sl.algorithm.de.DominanceReplacement())`を構成しますが、`EnsembleDE`はターゲットごとに最良の1子だけを残し、非優越な子をすべて残すわけではありません。
 

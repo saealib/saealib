@@ -16,8 +16,13 @@ from saealib.algorithm.base import (
     _require_role,
 )
 from saealib.algorithm.de._base import Base as DifferentialBase
+from saealib.algorithm.de._base import _checked_donor_requirements
 from saealib.algorithm.de._control import Control
-from saealib.algorithm.de._replacement import Replacement
+from saealib.algorithm.de._replacement import (
+    Replacement,
+    _comparison_cache,
+    _recorded_strict_outcome,
+)
 from saealib.component.parameters import updates
 from saealib.component.roles import roles_of
 from saealib.crossover._crossover import Crossover
@@ -103,6 +108,100 @@ def _checked_array(name: str, value: object, shape: tuple[int, ...]) -> np.ndarr
     if array.shape != shape:
         raise ValidationError(f"{name} must have shape {shape}; got {array.shape}")
     return np.array(array, dtype=float, copy=True)
+
+
+def _checked_ranking(comparator: object, ranking: object, count: int) -> np.ndarray:
+    raw = np.asarray(ranking)
+    if raw.ndim != 1 or raw.dtype.kind not in "iu":
+        raise ValidationError(
+            f"{_component_name(comparator)}.rank_population() must return a "
+            "one-dimensional integer permutation of the population row indices"
+        )
+    order = raw.astype(np.intp, copy=False)
+    if order.shape != (count,) or not np.array_equal(np.sort(order), np.arange(count)):
+        raise ValidationError(
+            f"{_component_name(comparator)}.rank_population() must return a "
+            "permutation of the population row indices"
+        )
+    return order
+
+
+def _checked_survivor_indices(
+    selector: object,
+    selected: object,
+    target_size: int,
+    pool_size: int,
+) -> np.ndarray:
+    raw = np.asarray(selected)
+    if raw.ndim != 1 or raw.dtype.kind not in "iu":
+        raise ValidationError(
+            f"{_component_name(selector)}.select() must return a one-dimensional "
+            "integer array of survivor row indices"
+        )
+    indices = raw.astype(np.intp, copy=False)
+    if indices.shape != (target_size,):
+        raise ValidationError(
+            f"{_component_name(selector)} returned {len(indices)} survivor(s) "
+            f"for {target_size} asked"
+        )
+    if len(indices):
+        if indices.min() < 0 or indices.max() >= pool_size:
+            raise ValidationError(
+                f"{_component_name(selector)}.select() returned survivor indices "
+                f"outside [0, {pool_size})"
+            )
+        if len(np.unique(indices)) != len(indices):
+            raise ValidationError(
+                f"{_component_name(selector)}.select() returned duplicate "
+                "survivor indices"
+            )
+    return indices
+
+
+def _match_unique_coordinates(
+    owner: str,
+    x: np.ndarray,
+    pending_x: np.ndarray,
+) -> np.ndarray:
+    chosen: list[int] = []
+    for row in range(len(x)):
+        matches = [
+            index
+            for index in range(len(pending_x))
+            if np.array_equal(x[row], pending_x[index], equal_nan=True)
+        ]
+        if not matches:
+            raise ValidationError(
+                f"{owner} could not match an offspring row without its trial "
+                "metadata columns"
+            )
+        if len(matches) > 1:
+            raise ValidationError(
+                f"{owner} cannot recover a unique trial for an offspring row "
+                "without metadata: several pending children share the same "
+                "coordinates"
+            )
+        chosen.append(matches[0])
+    if len(set(chosen)) != len(chosen):
+        raise ValidationError(
+            f"{owner} cannot match offspring rows without metadata because "
+            "several rows resolve to the same pending child"
+        )
+    return np.asarray(chosen, dtype=np.intp)
+
+
+def _minimum_message(
+    owner: str,
+    base: object,
+    n_differences: int,
+    required: int,
+    available: int,
+) -> str:
+    return (
+        f"{owner} needs at least {required} population rows for "
+        f"{_component_name(base)} with n_differences={n_differences}, and only "
+        f"{available} row(s) are available"
+    )
 
 
 class DE(Algorithm):
@@ -266,6 +365,101 @@ class DE(Algorithm):
         self._pending_F: np.ndarray | None = None
         self._pending_CR: np.ndarray | None = None
         self._pending_x: np.ndarray | None = None
+        self._partial_offset = 0
+        minimum = self._validate_graph()
+        if self.population_size is not None and self.population_size < minimum:
+            raise ConfigurationError(
+                _minimum_message(
+                    owner,
+                    self.base,
+                    self.n_differences,
+                    minimum,
+                    self.population_size,
+                )
+            )
+
+    def _validate_specific_graph(self, owner: str) -> None:
+        del owner
+
+    def _validate_graph(self) -> int:
+        owner = _component_name(self)
+        base = cast(
+            DifferentialBase,
+            _checked_component(getattr(self, "base", None), "base", owner=owner),
+        )
+        pairs = _positive_int("n_differences", getattr(self, "n_differences", 0))
+        crossover = cast(
+            Crossover,
+            _checked_component(
+                getattr(self, "crossover", None), "crossover", owner=owner
+            ),
+        )
+        if (
+            getattr(crossover, "n_parents", 2) != 2
+            or getattr(crossover, "n_children", 2) != 1
+        ):
+            raise ConfigurationError(
+                f"{owner} needs a crossover with n_parents=2 and n_children=1, and "
+                f"{_component_name(crossover)} has n_parents="
+                f"{getattr(crossover, 'n_parents', None)!r}, n_children="
+                f"{getattr(crossover, 'n_children', None)!r}"
+            )
+        control_raw = getattr(self, "control", None)
+        control = (
+            None
+            if control_raw is None
+            else cast(Control, _checked_component(control_raw, "control", owner=owner))
+        )
+        fixed_raw = getattr(self, "F", None)
+        if fixed_raw is not None:
+            _finite_min("F", fixed_raw, 0.0)
+        if control is not None:
+            if fixed_raw is not None:
+                raise ConfigurationError(
+                    f"{owner} cannot take both F and control: the control supplies "
+                    "the scale factor for each child"
+                )
+            if getattr(crossover, "rate", None) is not None:
+                raise ConfigurationError(
+                    f"{owner} cannot take both a fixed crossover rate and control: "
+                    f"{_component_name(crossover)} sets rate, and the control "
+                    "supplies the crossover rate for each child"
+                )
+            if not _supports_child_rate(crossover):
+                raise ConfigurationError(
+                    f"{owner} needs a crossover that accepts a per-child rate when "
+                    f"control is set, and {_component_name(crossover)} does not"
+                )
+        _checked_component(
+            getattr(self, "replacement", None), "replacement", owner=owner
+        )
+        _checked_component(
+            getattr(self, "survivor_selection", None),
+            "survivor_selection",
+            owner=owner,
+        )
+        mutant = getattr(self, "mutant_repair", None)
+        if mutant is not None:
+            _checked_mutant_repair(mutant, owner=owner)
+        archive = _finite_min(
+            "replaced_archive", getattr(self, "replaced_archive", 0.0), 0.0
+        )
+        _checked_population_size(getattr(self, "population_size", None))
+        self._validate_specific_graph(owner)
+        return _checked_donor_requirements(
+            base,
+            pairs,
+            owner=owner,
+            replaced_archive=archive,
+        )
+
+    def _target_rows(self, current: int, target: int) -> np.ndarray:
+        if target >= current:
+            return np.arange(current, dtype=np.int64)
+        offset = int(self._partial_offset) % current
+        rows = (offset + np.arange(target, dtype=np.int64)) % current
+        self._partial_offset = (offset + target) % current
+        return rows.astype(np.int64, copy=False)
 
     @updates("population_size")
     def _change_population_size(self, population_size: int | None) -> None:
@@ -285,6 +479,28 @@ class DE(Algorithm):
     ) -> tuple[Diagnostic, ...]:
         """Refuse categorical variables, population growth, and invalid bounds."""
         diagnostics: list[Diagnostic] = []
+        owner = _component_name(self)
+        minimum = self._validate_graph()
+        requested = self.population_size
+        if requested is None and population_size is not None:
+            requested = population_size
+        if requested is not None and requested < minimum:
+            base = getattr(self, "base", None)
+            pairs = getattr(self, "n_differences", 0)
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="component_protocol_mismatch",
+                    message=_minimum_message(
+                        owner, base, int(pairs), minimum, int(requested)
+                    ),
+                    path=ContractPath(components=("algorithm",)),
+                    resolutions=(
+                        f"Use a population of at least {minimum} rows, or choose a "
+                        "donor policy and n_differences that need fewer rows.",
+                    ),
+                )
+            )
         if problem.categorical_mask.any():
             diagnostics.append(
                 Diagnostic(
@@ -379,8 +595,8 @@ class DE(Algorithm):
             ):
                 raise ValidationError("sampled CR must be finite and in [0, 1]")
             return f_values, cr_values
-        assert self.F is not None
-        f_values = np.full(count, float(self.F), dtype=float)
+        fixed_f = _DEFAULT_F if self.F is None else float(self.F)
+        f_values = np.full(count, fixed_f, dtype=float)
         rate = getattr(self.crossover, "rate", None)
         effective_rate = _DEFAULT_RATE if rate is None else float(rate)
         cr_values = np.full(count, effective_rate, dtype=float)
@@ -439,25 +655,41 @@ class DE(Algorithm):
             )
         current = len(population)
         target = self._requested_count(n_offspring, current)
+        minimum = self._validate_graph()
+        if current < minimum:
+            raise ValidationError(
+                _minimum_message(
+                    _component_name(self),
+                    self.base,
+                    self.n_differences,
+                    minimum,
+                    current,
+                )
+            )
+        future = current if self.population_size is None else self.population_size
+        if future < minimum:
+            raise ValidationError(
+                _minimum_message(
+                    _component_name(self),
+                    self.base,
+                    self.n_differences,
+                    minimum,
+                    future,
+                )
+            )
         if target == 0:
             return population.empty_like(capacity=0)
         dim = self.problem.dim
         x = np.array(population.get_array("x"), dtype=float, copy=True)
-        target_indices = np.arange(target, dtype=np.int64)
+        target_indices = self._target_rows(current, target)
         bounds = _driver_bounds(self.problem).bounds
         direction = np.asarray(self.problem.direction, dtype=float)
         ranking_pop = _copy_population_rows(population)
-        ranking = np.asarray(
+        ranking = _checked_ranking(
+            comparator,
             comparator.rank_population(ranking_pop, direction=direction),
-            dtype=np.intp,
+            current,
         )
-        if ranking.shape != (current,) or not np.array_equal(
-            np.sort(ranking), np.arange(current)
-        ):
-            raise ValidationError(
-                f"{_component_name(comparator)}.rank_population() must return a "
-                "permutation of the population row indices"
-            )
         f_values, cr_values = self._sample_parameters(population, target_indices)
         mutants = np.asarray(
             self.base.donor(
@@ -587,29 +819,7 @@ class DE(Algorithm):
                     "offspring rows to match them with their targets"
                 )
             x = np.asarray(offspring.get_array("x"), dtype=float)
-            if len(pending_targets) == count and np.array_equal(
-                x, pending_x, equal_nan=True
-            ):
-                chosen = np.arange(count, dtype=np.intp)
-            else:
-                used: set[int] = set()
-                chosen_list: list[int] = []
-                for row in range(count):
-                    match = None
-                    for index in range(len(pending_x)):
-                        if index in used:
-                            continue
-                        if np.array_equal(x[row], pending_x[index], equal_nan=True):
-                            match = index
-                            break
-                    if match is None:
-                        raise ValidationError(
-                            f"{_component_name(self)} could not match an offspring "
-                            "row without the target_idx column"
-                        )
-                    used.add(match)
-                    chosen_list.append(match)
-                chosen = np.asarray(chosen_list, dtype=np.intp)
+            chosen = _match_unique_coordinates(_component_name(self), x, pending_x)
             targets = np.asarray(pending_targets[chosen], dtype=np.int64)
             f_values = np.asarray(self._pending_F[chosen], dtype=float)
             cr_values = np.asarray(self._pending_CR[chosen], dtype=float)
@@ -661,9 +871,6 @@ class DE(Algorithm):
             self._archive_x = np.empty((0, dim), dtype=float)
             return
         archive = self._archive_view(dim)
-        while len(archive) > capacity:
-            drop = int(self.rng.integers(0, len(archive)))
-            archive = np.delete(archive, drop, axis=0)
         removed: list[int] = []
         if "id" in population.schema and "id" in replacement_result.schema:
             old_ids = np.asarray(population.get_array("id"), dtype=np.int64)
@@ -684,12 +891,10 @@ class DE(Algorithm):
             for row in range(len(population)):
                 if not _rows_equal(population, row, replacement_result, row):
                     removed.append(row)
-        if not removed:
-            self._archive_x = archive
-            return
         improved = set(removed)
         if (
-            offspring is not None
+            removed
+            and offspring is not None
             and parent_indices is not None
             and comparator is not None
         ):
@@ -706,15 +911,23 @@ class DE(Algorithm):
                 for child_row in np.flatnonzero(targets == int(target)):
                     if not accepted[child_row]:
                         continue
-                    sign = _compare_rows(
+                    recorded = _recorded_strict_outcome(
                         offspring,
                         int(child_row),
                         population,
                         int(target),
-                        comparator,
-                        direction,
                     )
-                    if sign < 0:
+                    if recorded is None:
+                        sign = _compare_rows(
+                            offspring,
+                            int(child_row),
+                            population,
+                            int(target),
+                            comparator,
+                            direction,
+                        )
+                        recorded = sign < 0
+                    if recorded:
                         improved.add(int(target))
                         break
         added = np.array(
@@ -722,13 +935,11 @@ class DE(Algorithm):
             dtype=float,
             copy=True,
         )
-        for row in added:
-            if len(archive) < capacity:
-                archive = np.vstack([archive, row[np.newaxis, :]])
-            else:
-                archive = np.vstack([archive, row[np.newaxis, :]])
-                drop = int(self.rng.integers(0, len(archive)))
-                archive = np.delete(archive, drop, axis=0)
+        if len(added):
+            archive = np.vstack([archive, added])
+        while len(archive) > capacity:
+            drop = int(self.rng.integers(0, len(archive)))
+            archive = np.delete(archive, drop, axis=0)
         self._archive_x = archive
 
     def _accepted_mask(
@@ -765,6 +976,22 @@ class DE(Algorithm):
         comparator: Comparator,
     ) -> Population:
         """Return the next population after replacement and survivor selection."""
+        with _comparison_cache():
+            return self._tell_uncached(
+                population,
+                offspring,
+                feedback,
+                comparator=comparator,
+            )
+
+    def _tell_uncached(
+        self,
+        population: Population,
+        offspring: Population,
+        feedback: FeedbackResult,
+        *,
+        comparator: Comparator,
+    ) -> Population:
         del feedback
         if not len(offspring):
             return _copy_population_rows(population)
@@ -811,12 +1038,12 @@ class DE(Algorithm):
                 first_child=None,
                 comparator=comparator,
             )
-            indices = np.asarray(selected, dtype=np.intp)
-            if indices.shape != (target_size,):
-                raise ValidationError(
-                    f"{_component_name(self.survivor_selection)} returned "
-                    f"{len(indices)} survivor(s) for {target_size} asked"
-                )
+            indices = _checked_survivor_indices(
+                self.survivor_selection,
+                selected,
+                target_size,
+                len(replacement),
+            )
             next_population = replacement.extract(indices)
         else:
             next_population = replacement

@@ -100,7 +100,7 @@ trial vector
     差分進化の交叉がターゲット・ベクトルとドナーから作り、評価前にある候補です。`tell()`へ渡す子の行になり、受け入れられた試料ベクトルはターゲットを置き換え、拒否された試料ベクトルは捨てられます。
 
 replaced archive
-    差分進化で、比較器の下でターゲットより厳密に良いと判定された受け入れ子に置き換えられた親の設計ベクトルです。`sl.algorithm.DE`と`sl.algorithm.EnsembleDE`の`replaced_archive`から`floor(replaced_archive * target_size)`行まで保持します。読み取り専用のコピーを基底の方針へ渡し、`sl.algorithm.de.CurrentToPBestBase`は第2差分行を集団とこのアーカイブの和から抽出します。
+    差分進化で、比較器の下でターゲットより厳密に良いと判定された受け入れ子に置き換えられた親の設計ベクトルです。`sl.algorithm.DE`と`sl.algorithm.EnsembleDE`の`replaced_archive`から`floor(replaced_archive * target_size)`行まで保持します。独立したコピーを基底の方針へ渡し、`sl.algorithm.de.CurrentToPBestBase`は第2差分行を集団とこのアーカイブの和から抽出します。
 
 variant
     差分進化の混成で使う1つの試料生成の組み合わせです。基底の方針、差分の数、交叉、固定または適応の倍率と交叉率を持ちます。`sl.algorithm.de.Variant`を`sl.algorithm.EnsembleDE`の`variants`に渡し、各変種は自分の制御とパラメータを保ちます。

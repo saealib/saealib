@@ -69,7 +69,7 @@ flowchart TD
 | Parameter control | `sl.algorithm.de.JDEControl()`, `JADEControl()`, `SHADEControl()`, `CoDEControl()`, `SaDEControl()`, or `None` when fixed `F` and crossover rate are used | L3, L11 |
 | Replacement | `sl.algorithm.de.OneToOneReplacement()` (default) or `DominanceReplacement()` | L8 |
 | Mutant repair | `sl.algorithm.de.MidpointToParentMutantRepair()` or any `sl.repair.Repair` part; `None` by default | L5 |
-| Replaced-parent archive | `replaced_archive=` fraction on `sl.algorithm.DE`; read-mostly copy passed to the base policy | L9 |
+| Replaced-parent archive | `replaced_archive=` fraction on `sl.algorithm.DE`; isolated copy passed to the base policy | L9 |
 | Survivor selection | `sl.survivor_selection.Truncation()` (default) or another `SurvivorSelection` | L10 |
 | Evaluation strategy | `sl.strategy.Direct` (no surrogate involved; every generated child is evaluated) | L7 |
 
@@ -100,7 +100,7 @@ print(result.fe, result.f[0])
 ## Differences from the source
 
 - **Comparator-based acceptance and constraints**: `OneToOneReplacement` accepts a child when the comparator reports it as no worse than its target, including ties. Maximization and constrained problems are decided by the run comparator and its constraint rule rather than by an objective-only comparison.
-- **Replaced-parent archive**: only accepted children that are strictly better than their target archive the removed parent. A tie can replace the target through greedy replacement but does not enter the archive. Capacity is `floor(replaced_archive * target_size)` rows, and excess rows are removed uniformly with the run stream.
+- **Replaced-parent archive**: only accepted children that are strictly better than their target archive the removed parent. A tie can replace the target through greedy replacement but does not enter the archive. Capacity is `floor(replaced_archive * target_size)` rows; all strictly improving replaced parents of a generation are collected before the combined archive is uniformly trimmed to capacity once with the run stream, including when `population_size` shrinks.
 - **Donor sampling**: every base policy keeps donor rows distinct from the target and from each other. `CurrentToPBestBase` samples the first difference row from the population and the second from the population and replaced-parent archive together; an empty archive uses the population-only path.
 - **Crossover boundaries**: `Binomial` copies a donor coordinate when the uniform draw is less than or equal to the rate and always forces one donor coordinate. `Exponential` always copies its random start coordinate and continues its cyclic donor block while the uniform draw is strictly less than the rate. The strict boundary in `Exponential` is an explicit current choice.
 - **No built-in reflection**: out-of-bounds trial coordinates are not reflected after crossover. `MidpointToParentMutantRepair` can move an out-of-bounds donor before crossover, and the optimizer's ask-exit repair and final clipping/rounding handle the remaining coordinates.
@@ -160,7 +160,7 @@ The ask-exit repair parts always run as configured; built-in bounds repair parts
 
 `population_size` is a positive-integer runtime parameter on `DE`, `EnsembleDE`, and `GDE3`; it accepts `None` or a positive integer and is validated at construction and at the commit point. On `DE`, `ask()` requests `population_size` children when it is set, and `tell()` keeps `population_size` rows. On `EnsembleDE`, the allocation may produce one child per target (`SaDEAllocation`) or one child per target per variant (`CoDEAllocation`), so the child count is multiplied by the variant rules while the target row count still follows `population_size`.
 
-A requested target size or `n_offspring` greater than the current row count is refused with a `ValidationError`. Growth of `population_size` during a run is refused at the commit point as a `ReplacementRejectedError` and leaves the published configuration unchanged. Shrinking takes effect at the next generation: `ask()` generates children for the new target count, and `tell()` trims the replacement pool to the new size through `survivor_selection`. Survivor selection is not called when the replacement pool already has the target size or fewer rows. Raising `population_size` alone cannot restore rows that were already removed.
+A requested target size or `n_offspring` greater than the current row count is refused with a `ValidationError`. Growth of `population_size` during a run is refused at the commit point: the default `on_rejection="continue"` warns and keeps the published configuration, and `on_rejection="stop"` raises `ReplacementRejectedError` instead. Shrinking takes effect at the next generation: `ask()` generates children for the new target count, and `tell()` trims the replacement pool to the new size through `survivor_selection`. Survivor selection is not called when the replacement pool already has the target size or fewer rows. Raising `population_size` alone cannot restore rows that were already removed. Both the configured and proposed population sizes are checked against the minimum row count of the built-in donor policy and each ensemble variant, so an impossible shrink is refused before it can strand a later `ask()`; a partial batch smaller than the current population rotates its target rows across the population and carries the true target indices.
 
 `max_fe` is a soft termination checked between steps, so the generation that crosses the limit finishes and can exceed it. A problem's `hard_max_fe` is checked after planning: a generation whose plan exceeds the remaining hard budget is left unevaluated and no values are returned to `tell()`.
 
@@ -271,7 +271,7 @@ def lpsr_after_generation(state, *, n_init=8, n_min=4, max_fe=48):
 
 
 lshade = sl.algorithm.DE(
-    sl.algorithm.de.CurrentToPBestBase(p=0.11, random_p=True),
+    sl.algorithm.de.CurrentToPBestBase(p=0.11),
     1,
     sl.crossover.Binomial(),
     control=sl.algorithm.de.SHADEControl(memory_size=6, terminal_cr=True),
@@ -298,9 +298,9 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(result.fe, result.f[0])
 ```
 
-L-SHADE is not a separate class in saealib. The recipe above combines `SHADEControl(terminal_cr=True)`, `CurrentToPBestBase` with optional random `p`, midpoint donor repair, archive capacity 2.6 times the current target population, and `ParameterSchedule` writing `strategy.algorithm.population_size`. The schedule receives the observation when it is created without the `max_fe=` shorthand, holds `n_init` while `state.fe <= n_init`, and computes the linearly reduced integer size from the current evaluation count. The first generation therefore runs at the initial size.
+L-SHADE is not a separate class in saealib. The recipe above combines `SHADEControl(terminal_cr=True)`, `CurrentToPBestBase` with the fixed tuned `p=0.11`, midpoint donor repair, archive capacity 2.6 times the current target population, and `ParameterSchedule` writing `strategy.algorithm.population_size`. The schedule receives the observation when it is created without the `max_fe=` shorthand, holds `n_init` while `state.fe <= n_init`, and computes the linearly reduced integer size from the current evaluation count. The first generation therefore runs at the initial size.
 
-With the current commit-point timing, the schedule writes the next size at the start of the step, `DE.ask()` generates children for the first `new_size` target rows of the still larger population, and `DE.tell()` trims the survivors at the end of that step. The worst rows are therefore removed after the next generation's trials are generated rather than before them. The archive capacity follows the shrinking target size.
+With the current commit-point timing, the schedule writes the next size at the start of the step, `DE.ask()` generates children for a rotated `new_size` target batch of the still larger population, and `DE.tell()` trims the survivors at the end of that step. The worst rows are therefore removed after the next generation's trials are generated rather than before them. The archive capacity follows the shrinking target size. A second difference from the paper schedule is that a strictly improving child removed later by shrink-triggered survivor selection still archives its replaced parent, but `SHADEControl` does not count that filtered child as a success because learning uses the final survivor mask.
 
 ### CoDE-style ensemble
 

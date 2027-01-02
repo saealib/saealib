@@ -439,10 +439,10 @@ class EnsembleDE(DE):
                 "numbers of parent and variant indices"
             )
         count = len(parent_indices)
-        if count and (parent_indices.min() < 0 or parent_indices.max() >= target):
+        if count and (np.min(parent_indices) < 0 or np.max(parent_indices) >= target):
             raise ValidationError(f"allocated parent indices must lie in [0, {target})")
         if count and (
-            variant_indices.min() < 0 or variant_indices.max() >= len(self.variants)
+            np.min(variant_indices) < 0 or np.max(variant_indices) >= len(self.variants)
         ):
             raise ValidationError(
                 f"allocated variant indices must lie in [0, {len(self.variants)})"
@@ -613,11 +613,11 @@ class EnsembleDE(DE):
         ):
             raise ValidationError("offspring CR values must be finite and in [0, 1]")
         if count:
-            if targets.min() < 0 or targets.max() >= len(population):
+            if np.min(targets) < 0 or np.max(targets) >= len(population):
                 raise ValidationError(
                     f"offspring target indices must lie in [0, {len(population)})"
                 )
-            if variants.min() < 0 or variants.max() >= len(self.variants):
+            if np.min(variants) < 0 or np.max(variants) >= len(self.variants):
                 raise ValidationError(
                     f"offspring variant indices must lie in [0, {len(self.variants)})"
                 )

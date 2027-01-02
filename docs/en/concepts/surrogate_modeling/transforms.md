@@ -13,7 +13,7 @@ Everything outside the component stays in the units of the problem: the archive,
 ## Defaults
 
 - Variables are scaled so that the bounds become 0 and 1, for every surrogate, nearest-neighbor training set, and acquisition function.
-- Objectives are scaled for `sl.acquisition.ParEGO` (by their range) and `sl.surrogate.SklearnGPR` (to mean 0 and standard deviation 1). Other components read them as they are.
+- Objectives are scaled for `sl.acquisition.ParEGO` (by their range) and for `sl.surrogate.SklearnGPR` and `sl.surrogate.Kriging` (to mean 0 and standard deviation 1). Other components read them as they are.
 - Rows encoded by a `feature_encoder` and variables that have no bounds are left as they are.
 
 A length or distance you give a component counts in the transformed units.

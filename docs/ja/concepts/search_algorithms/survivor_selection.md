@@ -26,12 +26,15 @@ $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu
 `sl.survivor_selection.Truncation`は`@register()`済みで、registry名は`survivor_selection.Truncation`です。
 `sl.survivor_selection.RVEA`は`survivor_selection.RVEA`として登録されています。
 
-`sl.survivor_selection.RVEA`は比較器の方向を適用した目的関数の各行から目的ごとの最小値を引いて中央を移動し、最も角度が小さい参照方向に対応付け、角度罰則距離`(1 + M * r^alpha * theta / gamma) * ||f'||`で候補を順位付けします。ここで`gamma`はその参照方向と他の設定済み参照方向との最小角度、`r`は`self.progress.ratio`です。
-空でないニッチごとに距離最小の候補を1つ選び、`n_survivors`が空でないニッチ数と異なるときは、クラスの説明にあるとおり上位のニッチを残すか、距離の昇順で要求数まで埋めます。
+`sl.survivor_selection.RVEA`は比較器の方向を適用した目的関数の各行から目的ごとの最小値を引いて平行移動し、最も角度が小さい参照方向に対応付け、角度罰則距離`(1 + M * r^alpha * theta / gamma) * ||f'||`で候補を順位付けします。ここで`gamma`はその参照方向と他の設定済み参照方向との最小角度、`r`は`self.progress.ratio`です。
+参照ベクトルは固定で、Cheng et al.のIII-D節にある参照ベクトルの適応は含まれていません。目的に対する変換は選択の入力には効きません。
+目的の大きさが異なるときは、参照点に目的の範囲を掛けて角度と罰則を比較可能な尺度で測ります。
+空でないニッチごとの制約処理はCheng et al.のAlgorithm 5に従います。そのニッチに実行可能な候補（`cv <= 0`）が1つでもあれば、実行可能な候補のうちAPDが最小の候補を選びます。全候補が実行不能な場合だけ、制約違反`cv`が最小の候補を選びます。
+`n_survivors`が空でないニッチ数と異なるときの削減と補充では、実行可能な候補をAPDの昇順で、実行不能な候補（`cv`の昇順）より先に残します。詳細はクラスの説明にあります。
 進行比率`r`は`self.progress.ratio`、すなわち評価済みFEの割合`fe / max_fe`を`[0, 1]`に切り詰めた値であり、論文の世代比率`t / t_max`ではありません。
 `RVEA`を使う束縛されたrunでは既知の`max_fe`（`sl.max_fe(...)`などの終了条件または問題のハード上限）が必要で、未知の場合は準備が`ConfigurationError`で拒否します。
 `1.0`のフォールバックは、束縛されていない直接呼び出し、または`max_fe`のない`standalone`ブロックにだけ適用されます。
-選択は決定的で`rng`と`first_child`を無視します。目的関数値は有限で参照点の次元と一致する必要があり、参照点は有限な2次元配列で行のノルムが正かつ方向が重複しない必要があります。制約違反は使いません。
+選択は決定的で`rng`と`first_child`を無視します。目的関数値は有限で参照点の次元と一致する必要があり、参照点は有限な2次元配列で座標が非負、行のノルムが正、方向が重複しない必要があります。`alpha`は構築時だけでなく後から代入するときも有限な正の数である必要があります。
 
 ```python
 import numpy as np
@@ -59,6 +62,48 @@ optimizer = sl.Optimizer(
             parent_selection=sl.parent_selection.Random(),
             survivor_selection=sl.survivor_selection.RVEA(
                 reference_points=reference_points
+            ),
+            population_size=4,
+        )
+    ),
+    initializer=sl.initializer.LHS(4, 4),
+    termination=sl.max_fe(16),
+)
+```
+
+目的の大きさが異なるときは、参照点に目的の範囲を掛けます。
+
+```python
+import numpy as np
+import saealib as sl
+
+base_reference_points = np.array([[1.0, 0.0], [0.5, 0.5], [0.0, 1.0]])
+scaled_reference_points = base_reference_points * np.array([1.0, 100.0])
+
+def scaled_objectives(x):
+    values = np.asarray(x, dtype=float)
+    return np.array([
+        float(np.sum(values**2)),
+        100.0 * float(np.sum((values - 1.0) ** 2)),
+    ])
+
+scaled_problem = sl.Problem(
+    scaled_objectives,
+    dim=2,
+    n_obj=2,
+    direction=np.array([-1.0, -1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+)
+scaled_optimizer = sl.Optimizer(
+    scaled_problem,
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
+            crossover=sl.crossover.SBX(prob=0.9, eta=10.0),
+            mutation=sl.mutation.Polynomial(prob_var=0.5, eta=10.0),
+            parent_selection=sl.parent_selection.Random(),
+            survivor_selection=sl.survivor_selection.RVEA(
+                reference_points=scaled_reference_points
             ),
             population_size=4,
         )

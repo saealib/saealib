@@ -71,19 +71,27 @@ Each kernel declares two independent degrees. `min_polynomial_degree` is the low
 
 All six kernels and all three `solver` values are supported: each is covered by tests and usable as shipped. Passing `polynomial_degree=None` to `sl.surrogate.rbf_kernel.Gaussian` or `sl.surrogate.rbf_kernel.Matern` is likewise supported, and drops the constant term that `"auto"` would have added.
 
-**`sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10, *, joint_covariance=False)`**: A dependency-free Gaussian process / Kriging regression surrogate (NumPy/SciPy only) {cite}`sacks1989dace,rasmussen2006gpml`.
-It uses a Matérn 5/2 ARD kernel with zero prior mean, unit signal variance, no output normalization, and fixed hyperparameters: a scalar `length_scale` is broadcast to every feature, a sequence gives one length scale per feature, and `nugget` is added to the training covariance diagonal.
-`length_scales` exposes the resolved per-feature length scales after a fit, and changing `length_scale` or `nugget` invalidates the fitted state.
-`fit` raises `ValidationError` when the inputs are invalid, when `nugget=0` and exact duplicate rows are present, or when the training covariance is not positive definite.
-`predict` returns `value` and `std` of shape `(n_test, n_obj)` for independent per-objective processes.
+**`sl.surrogate.Kriging(length_scale=None, nugget=1e-10, *, joint_covariance=False)`**: A dependency-free Gaussian process / Kriging regression surrogate (NumPy/SciPy only) {cite}`sacks1989dace,rasmussen2006gpml`.
+It uses a Matérn 5/2 ARD kernel with zero prior mean and defaults to `default_transform={"f": StandardScaling()}` on the objectives, matching `SklearnGPR`.
+With the default `length_scale=None`, each `fit()` learns one length scale per variable by maximizing the Gaussian process log marginal likelihood in log-length-scale space with deterministic multi-start L-BFGS-B inside `[1e-2, 1e2]` in the scaled input space. The signal variance is the closed-form per-objective profile `(y^T A^{-1} y) / n` for `A = R + nugget * I`, so the learned covariance is `sigma_f^2 * (R + nugget * I)`. If the optimizer fails or every target is constant, `fit` keeps finite positive length scales and emits one `RuntimeWarning`; set `length_scale` explicitly to avoid optimization.
+A scalar or sequence `length_scale` fixes the hyperparameters: a scalar is broadcast to every feature, a sequence gives one length scale per feature, the signal variance is one, and `nugget` is added to the training covariance diagonal.
+`length_scales` returns a defensive copy of the active per-feature length scales after a fit; a multi-objective learned fit shares one per-feature length-scale vector across objectives and uses one profile signal variance per objective. Changing `length_scale` or `nugget` invalidates the fitted state.
+The unit of `length_scale` depends on how the model is called: through a manager, variables are scaled to `[0, 1]` by their bounds, so `1.0` is the full bounds width; a direct `fit(x, y)` call counts in the raw units of `x`. Use `with_transform(x=None)` on the manager to keep raw input units there as well.
+`fit` raises `ValidationError` when the inputs are invalid, when `nugget=0` and exact duplicate rows are present, when `joint_covariance=True` receives more than one output column, or when the training covariance is not positive definite.
+`predict` returns `value` and `std` of shape `(n_test, n_obj)` for independent per-objective processes and solves the triangular system without forming a dense inverse; a very small positive `length_scale` behaves like the zero-correlation limit instead of producing NaN.
 With the default `joint_covariance=False`, `covariance` is `None`; this keeps the default manager usable when one fit learns objectives and constraints together.
-With `joint_covariance=True`, `predict` also returns the posterior `covariance` across test points with shape `(n_test, n_test)` for one objective or `(n_test, n_test, n_obj)` for several objectives, repeating the same covariance for each independent objective.
-Because a covariance that spans both objectives and constraints is refused by the manager, a model with `joint_covariance=True` should use separate managers for objectives and constraints or limit the manager to one target kind, such as `targets=["f"]`.
+With `joint_covariance=True`, `predict` also returns the posterior `covariance` across test points with shape `(n_test, n_test)` and the model is restricted to single-objective regression: preparation refuses `joint_covariance=True` for a multi-objective problem before any evaluation, and `fit` refuses more than one output column. For a single objective, `StandardScaling` inverse rescaling returns the covariance in the original objective unit. Because a covariance that spans both objectives and constraints is refused by the manager, a model with `joint_covariance=True` should use separate managers for objectives and constraints or limit the manager to one target kind, such as `targets=["f"]`.
+`sl.acquisition.BatchExpectedImprovement` requires `joint_covariance=True` with `Kriging` to use candidate correlations; with the default `covariance=None` it treats candidates as independent.
 
 **`sl.surrogate.Quadratic()`**: A dependency-free second-order polynomial response surface fitted by ordinary least squares (`numpy.linalg.lstsq`) (NumPy/SciPy only) {cite}`sacks1989dace`.
 Its basis is the constant, every linear term, every squared term, and every pairwise cross term, `1 + d + d(d + 1) / 2` coefficients in `d` features, ordered `[1, x_0, ..., x_{d-1}, x_0^2, x_0 x_1, ..., x_{d-1}^2]`.
 Underdetermined and rank-deficient training sets return the minimum-norm least-squares solution instead of failing.
 `predict` returns `value` of shape `(n_test, n_obj)` and `std=None`, and the model declares `provides_uncertainty = False`.
+
+### Choosing between `Kriging` and `SklearnGPR`
+
+Choose `sl.surrogate.Kriging` when you cannot depend on scikit-learn, when you need the single-objective candidate-joint posterior covariance for `BatchExpectedImprovement`, or when you want to fix length scales explicitly. Choose `sl.surrogate.SklearnGPR` when you need other kernels from scikit-learn, optimizer restarts, or its broader hyperparameter options; for several hundred rows with a fixed kernel, `SklearnGPR(kernel=..., optimizer=None)` is also the faster choice. Both models learn their length scales by default, and both standardize objectives by default.
+
 
 ```python
 import numpy as np

@@ -71,19 +71,28 @@ page_type: concept
 
 6種類のカーネルと3種類の`solver`はいずれもサポート対象です。それぞれテストで検証されており、そのまま利用できます。`sl.surrogate.rbf_kernel.Gaussian`や`sl.surrogate.rbf_kernel.Matern`に`polynomial_degree=None`を渡すこともサポートしており、`"auto"`が追加する定数項を落とせます。
 
-**`sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10, *, joint_covariance=False)`**：追加の依存なしで動くガウス過程 / Kriging回帰サロゲートです（NumPy/SciPyのみ）{cite}`sacks1989dace,rasmussen2006gpml`。
-平均0、信号分散1、出力の正規化なし、固定ハイパーパラメータのMatérn 5/2 ARDカーネルを使います。`length_scale`がスカラーなら全特徴量に同じ値を使い、系列なら特徴量ごとの長さスケールとして扱い、`nugget`は訓練共分散の対角成分に加えます。
-`length_scales`は直近のfitで解決された特徴量ごとの長さスケールを返し、`length_scale`や`nugget`を変えるとfit済みの状態は無効になります。
-入力が不正なとき、`nugget=0`で重複する行があるとき、または訓練共分散が正定値でないとき、`fit`は`ValidationError`を送出します。
-`predict`は目的ごとに独立した過程の`value`と`std`を形状`(n_test, n_obj)`で返します。
+**`sl.surrogate.Kriging(length_scale=None, nugget=1e-10, *, joint_covariance=False)`**：追加の依存なしで動くガウス過程 / Kriging回帰サロゲートです（NumPy/SciPyのみ）{cite}`sacks1989dace,rasmussen2006gpml`。
+平均0のMatérn 5/2 ARDカーネルを使い、目的値には既定で`default_transform={"f": StandardScaling()}`を適用します（`SklearnGPR`と同じです）。
+既定の`length_scale=None`では、`fit()`のたびに変数ごとの長さスケールを、スケール変換後の入力空間の`[1e-2, 1e2]`の範囲で、決定的な複数開始点のL-BFGS-Bにより対数長さスケール空間で周辺尤度を最大化して学習します。信号分散は目的ごとの閉形式プロファイル`(y^T A^{-1} y) / n`（`A = R + nugget * I`）なので、学習後の共分散は`sigma_f^2 * (R + nugget * I)`になります。最適化に失敗したときや全目的が定数のときは、有限で正の長さスケールを保って`RuntimeWarning`を1回出します。学習を避けるには`length_scale`を明示してください。
+`length_scale`にスカラーまたは系列を渡すとハイパーパラメータは固定されます。スカラーは全特徴量に同じ値を使い、系列は特徴量ごとの長さスケールとして扱い、信号分散は1で、`nugget`は訓練共分散の対角成分に加えます。
+`length_scales`は直近のfitで使った特徴量ごとの長さスケールの防御的なコピーを返します。複数目的の学習fitでは特徴量ごとの長さスケールを目的間で共有し、信号分散は目的ごとに学習します。`length_scale`や`nugget`を変えるとfit済みの状態は無効になります。
+`length_scale`の単位は呼び出し方で変わります。マネージャー経由では変数が上下限で`[0, 1]`に割られるため、`1.0`は上下限の幅全体を表します。直接`fit(x, y)`を呼ぶと、`x`の元の単位で数えます。マネージャーで元の単位を使うには`with_transform(x=None)`を指定します。
+入力が不正なとき、`nugget=0`で重複する行があるとき、`joint_covariance=True`で出力列が複数あるとき、または訓練共分散が正定値でないとき、`fit`は`ValidationError`を送出します。
+`predict`は目的ごとに独立した過程の`value`と`std`を形状`(n_test, n_obj)`で返し、密な逆行列を作らず三角行列の系を解きます。非常に小さい正の`length_scale`ではNaNを返さず相関がゼロになる極限として扱います。
 既定の`joint_covariance=False`では`covariance`は`None`です。これにより、1回のfitで目的と制約をまとめて学習する既定のマネージャーでも利用できます。
-`joint_covariance=True`では、テスト点間の事後`covariance`も返します。単目的なら形状`(n_test, n_test)`、複数目的なら形状`(n_test, n_test, n_obj)`で、目的ごとに独立した同じ共分散を繰り返します。
+`joint_covariance=True`では、テスト点間の事後`covariance`も形状`(n_test, n_test)`で返します。この設定は単目的回帰だけに使えます。準備時には複数目的の問題で評価前に拒否され、`fit`は複数の出力列を拒否します。単目的では`StandardScaling`の逆換算により元の目的値の単位で共分散を返します。
 目的と制約の両方にまたがる共分散はマネージャーに拒否されるため、`joint_covariance=True`のモデルでは目的と制約に別々のマネージャーを使うか、`targets=["f"]`のように対象を1種類に限定してください。
+`sl.acquisition.BatchExpectedImprovement`を`Kriging`と使うときは、候補間の相関を得るために`joint_covariance=True`が必要です。既定の`covariance=None`では候補を独立とみなします。
 
 **`sl.surrogate.Quadratic()`**：通常の最小二乗法（`numpy.linalg.lstsq`）で学習する、追加の依存なしの二次多項式応答曲面です（NumPy/SciPyのみ）{cite}`sacks1989dace`。
 基底は定数項、各線形項、各二乗項、各ペアの交差項で、`d`特徴量あたり`1 + d + d(d + 1) / 2`個の係数を持ち、順序は`[1, x_0, ..., x_{d-1}, x_0^2, x_0 x_1, ..., x_{d-1}^2]`です。
 データ数が係数より少ない場合やランク落ちの訓練集合では、失敗せずに最小ノルムの最小二乗解を返します。
 `predict`は`value`を形状`(n_test, n_obj)`で返し、`std=None`です。モデルは`provides_uncertainty = False`を宣言します。
+
+### `Kriging`と`SklearnGPR`の使い分け
+
+scikit-learnを依存に入れられないとき、単目的の候補間共分散を`BatchExpectedImprovement`に渡したいとき、または長さスケールを明示的に固定したいときは`sl.surrogate.Kriging`を選びます。scikit-learnの他のカーネルや最適化の再開始、より幅広いハイパーパラメータの指定が必要なときは`sl.surrogate.SklearnGPR`を選びます。固定カーネルで数百行を扱う場合も、`SklearnGPR(kernel=..., optimizer=None)`のほうが速いです。どちらのモデルも既定で長さスケールを学習し、目的値を標準化します。
+
 
 ```python
 import numpy as np

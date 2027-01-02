@@ -80,6 +80,7 @@ The uncertainty-based acquisitions in the table have `requires_uncertainty=True`
 Archive-based acquisitions (`sl.acquisition.Novelty`, `sl.acquisition.InverseDensity`, and `sl.acquisition.MaximinDistance`) do not require predictive uncertainty.
 To use an uncertainty-based acquisition function, the `sl.surrogate.Surrogate` it's paired with must return `std` (`provides_uncertainty=True`). Joint batch acquisitions additionally require a candidate covariance or another explicit joint posterior representation; see the examples for a deterministic implementation of that contract.
 Among the built-in surrogates, `sl.surrogate.SklearnGPR` and `sl.surrogate.Kriging` satisfy this.
+`sl.acquisition.BatchExpectedImprovement` needs candidate correlations from `sl.surrogate.Kriging(joint_covariance=True)` for a single objective; with the default `joint_covariance=False`, `covariance` is `None` and candidates are treated as independent.
 See the uncertainty-support table in [sl.surrogate.Surrogate](surrogate.md) for details.
 
 `sl.acquisition.MaxUncertainty`/`sl.acquisition.ProbabilityOfFeasibility`/`sl.acquisition.ProductOfFeasibility` have `direction_sensitive = False`.

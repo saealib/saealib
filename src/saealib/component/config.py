@@ -67,7 +67,7 @@ import types
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 import numpy as np
 
@@ -1115,7 +1115,7 @@ def _dtype_from_spec(spec: Any) -> Any:
         "names": names,
         "offsets": offsets,
     }
-    return np.dtype(description, align=bool(spec["aligned"]))
+    return np.dtype(cast(Any, description), align=bool(spec["aligned"]))
 
 
 def _is_packed(dtype: Any) -> bool:

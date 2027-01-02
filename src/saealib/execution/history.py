@@ -679,7 +679,8 @@ def _generation_summary(
     if np.any(evaluated):
         feasible = _feasible_rows(population, problem.constraints, evaluated)
         summary["feasible_ratio"] = float(
-            np.count_nonzero(feasible) / np.count_nonzero(evaluated)
+            cast(int, np.count_nonzero(feasible))
+            / cast(int, np.count_nonzero(evaluated))
         )
         summary["min_cv"] = float(
             np.min(np.asarray(population.get_array("cv"), dtype=float)[evaluated])

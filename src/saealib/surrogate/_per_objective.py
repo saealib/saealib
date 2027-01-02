@@ -125,6 +125,8 @@ class PerObjective(RegressionSurrogate):
         value = np.column_stack([p.value for p in preds])
         std = None
         if self.provides_uncertainty:
-            std = np.column_stack([p.std for p in preds])  # type: ignore  # provides_uncertainty guarantees non-None; ty can't narrow in list comp
+            std = np.column_stack(
+                [p.std for p in preds]
+            )  # provides_uncertainty guarantees non-None; ty can't narrow in list comp
         x = np.atleast_2d(np.asarray(test_x, dtype=float))
         return SurrogatePrediction.objective(value=value, std=std, x=x)

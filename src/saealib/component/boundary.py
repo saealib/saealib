@@ -48,7 +48,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import wraps
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Final, NamedTuple
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
 
 import numpy as np
 
@@ -544,7 +544,7 @@ class _ArrayBackup:
             dtype_descriptor.__set__(self.array, self.copy.dtype)
         if self.array.shape != self.copy.shape:
             try:
-                self.array.resize(self.copy.shape, refcheck=False)
+                cast(Any, self.array).resize(self.copy.shape, refcheck=False)
             except Exception:
                 np.ndarray.shape.__set__(self.array, self.copy.shape)
         self.array[...] = self.copy

@@ -485,6 +485,8 @@ def _quantity_parts(value: Any) -> tuple[str, int | str]:
 class ObservationRecords:
     """Record-facing wrapper around parallel NumPy columns."""
 
+    _columns: dict[str, np.ndarray]
+
     def __init__(
         self,
         records: Sequence[ObservationRecord]

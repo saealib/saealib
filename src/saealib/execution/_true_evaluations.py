@@ -20,7 +20,7 @@ import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from math import fsum
-from typing import Any, NoReturn
+from typing import Any, NoReturn, cast
 
 import numpy as np
 
@@ -288,7 +288,7 @@ def _valid_rows(
     update: EvaluationUpdate,
 ) -> tuple[
     list[int],
-    list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]],
+    list[tuple[np.ndarray, np.ndarray, float, np.ndarray]],
     EvaluationErrorInfo | None,
 ]:
     """Return result rows without NaN channels and the first row failure."""
@@ -309,7 +309,7 @@ def _valid_rows(
         else np.asarray(result.noise, dtype=np.float64)
     )
     valid_ids: list[int] = []
-    values: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
+    values: list[tuple[np.ndarray, np.ndarray, float, np.ndarray]] = []
     first_error: EvaluationErrorInfo | None = None
     for index, candidate_id in enumerate(ids):
         error = _row_nan_error(candidate_id, f[index], g[index])
@@ -322,7 +322,7 @@ def _valid_rows(
                 )
             continue
         valid_ids.append(candidate_id)
-        values.append((f[index], g[index], cost[index], noise[index]))
+        values.append((f[index], g[index], cast(float, cost[index]), noise[index]))
     return valid_ids, values, first_error
 
 

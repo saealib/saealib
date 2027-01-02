@@ -54,8 +54,10 @@ class CheckedRun(RunModel):
         on_failure: str = "raise",
         guesses: int = 0,
         generations: int = 4,
+        live: bool = True,
         **options: Any,
     ) -> None:
+        self.live = live
         options = {
             "direction": -1.0, "constrained": False, "constant": False, **options
         }  # fmt: skip
@@ -75,7 +77,7 @@ class CheckedRun(RunModel):
             self.problem,
             generations=generations,
             guesses=guesses,
-            live=True,
+            live=live,
         )
         self.original = self.optimizer.strategy.source
         self.runtime: Any = self.optimizer.create_runtime(
@@ -305,16 +307,20 @@ class CheckedRun(RunModel):
         part = self.part_of(self.component)
         _, copied = self.part_copies.setdefault(id(part), (part, placed.part))
         assert placed.part is copied, "a part in use was copied again"
-        if not self.closed:
+        if self.live and not self.closed:
             same(
                 "shared value",
                 self.runtime.optimizer.strategy.shared["counter"],
                 self.shared_count,
             )
         elite = state.archives.get("elite")
-        assert elite is not None, "the method archive is missing from the observation"
-        found_elite = [tuple(map(float, row)) for row in elite.get_array("x")]
-        same("elite archive", found_elite, self.elite)
+        assert (elite is not None) == self.live, "the method archive is missing"
+        if elite is not None:
+            found_elite = [tuple(map(float, row)) for row in elite.get_array("x")]
+            same("elite archive", found_elite, self.elite)
+        if self.live:
+            own_proposals = len(self.runtime.optimizer.strategy.proposals)
+            same("strategy proposal list length", own_proposals, self.shared_count)
         check_publication(state, self.recorder)
         for entry in self.runtime.histories:
             gens = np.asarray(entry.history.table("summary")["gen"]).tolist()

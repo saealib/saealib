@@ -44,6 +44,7 @@ class RunFailureMachine(RunMachine):
         controlled=st.booleans(),
         on_rejection=st.sampled_from(("stop", "continue")),
         refusing=st.booleans(),
+        live=st.sampled_from((True, True, False)),
     )
     def create(
         self,
@@ -55,6 +56,7 @@ class RunFailureMachine(RunMachine):
         controlled,
         on_rejection,
         refusing,
+        live,
     ):
         if refusing:
             steps, budget, controlled = max(steps, 1), None, False
@@ -64,6 +66,7 @@ class RunFailureMachine(RunMachine):
             guesses=guesses,
             budget=budget,
             on_rejection=on_rejection,
+            live=live,
         )
         if controlled:
             rule = Rule("controller", yields=[Change("set", 0.4)])
@@ -181,7 +184,8 @@ def test_a_component_changed_before_an_operation_failure_is_restored(place) -> N
         with pytest.raises(InjectedError, match=place):
             runtime.step()
         assert runtime.optimizer.observation is published
-        assert runtime.optimizer.strategy.level == 0
+        held: Any = runtime.optimizer.strategy
+        assert held.level == 0
     finally:
         runtime.close()
 

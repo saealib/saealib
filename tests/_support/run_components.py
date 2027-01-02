@@ -173,16 +173,36 @@ class LiveAppendingStrategy(AppendingStrategy):
     reads = ("shared.counter", "archives.elite")
     writes = ("shared.counter", "archives.elite")
 
+    def __init__(self, script: Script, source: Any = None, guesses: int = 0) -> None:
+        super().__init__(script, source, guesses)
+        self.proposals: list[int] = []
+
+    def _check_archive_access(self, rows: Any) -> None:
+        """Neither undeclared archive access may succeed."""
+        for access in (
+            lambda: self.archives["pareto"],
+            lambda: self.archives.__setitem__("hidden", rows),
+        ):
+            try:
+                access()
+            except ConfigurationError:
+                continue
+            raise AssertionError("an undeclared archive access was accepted")
+
     def propose(self, population, archive, *, limit, comparator=None):
+        self._check_archive_access(population)
+        assert not self.archives["elite"].get_array("x").flags.writeable
         before = self.shared["counter"]
         self.shared["counter"] = before + 1
         return super().propose(population, archive, limit=limit, comparator=comparator)
 
     def apply_results(self, results, population, archive, *, comparator=None):
         self.archives["elite"] = results.candidates
-        return super().apply_results(
+        next_population = super().apply_results(
             results, population, archive, comparator=comparator
         )
+        self.proposals.append(len(self.proposals))
+        return next_population
 
 
 class ScriptedInitializer(LHS):

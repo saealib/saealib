@@ -60,9 +60,10 @@ class RunOperationMachine(RunMachine):
                 "handler removed in delivery",
             )
         ),
+        live=st.sampled_from((True, True, False)),
     )
     def create(
-        self, budget, steps, on_rejection, constrained, constant, guesses, opening
+        self, budget, steps, on_rejection, constrained, constant, guesses, opening, live
     ):
         if opening == "evaluating replacement":
             guesses, steps = 1, max(steps, 1)
@@ -72,6 +73,7 @@ class RunOperationMachine(RunMachine):
             constrained=constrained,
             constant=constant,
             guesses=guesses,
+            live=live,
         )
         self.heard: list[str] = []
         if opening == "read":

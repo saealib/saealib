@@ -228,6 +228,7 @@ def test_nested_island_migration_preserves_every_received_evaluation_row(
                     resolved_rows.append(-1)
             resolved = np.asarray(resolved_rows, dtype=np.int64)
             target_problem = islands[target_index].problem
+            assert np.count_nonzero(resolved >= 0) == 4, (source_index, target_index)
             for source_row, target_id in enumerate(resolved):
                 if target_id < 0:
                     continue

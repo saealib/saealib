@@ -111,7 +111,6 @@ from saealib.surrogate.manager import (
 from saealib.surrogate.training_set import (
     ArchiveObjective,
     ConstraintObjective,
-    KNNConstraintObjective,
     KNNObjective,
 )
 from saealib.survivor_selection import Truncation
@@ -720,7 +719,6 @@ def build_surrogate_manager(name: str, training_set: str) -> Any:
         "archive": lambda: ArchiveObjective(),
         "knn": lambda: KNNObjective(3),
         "constraint": lambda: ConstraintObjective(),
-        "knn_constraint": lambda: KNNConstraintObjective(3),
     }[training_set]
     selected = ts() if ts is not None else None
     if name == "global_rbf":

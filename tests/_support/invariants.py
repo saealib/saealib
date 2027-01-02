@@ -85,6 +85,7 @@ def assert_published(state):
             try:
                 values = view.get_array(column)
             except ValidationError as error:
+                assert np.dtype(view.schema[column].dtype).hasobject, (name, column)
                 assert (
                     "object column values in a published collection must be copyable"
                     in str(error)

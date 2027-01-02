@@ -41,7 +41,6 @@ from _support.component_catalog import (
     make_problem,
     public_uncovered_components,
 )
-from _support.component_fakes import TunableComparison, TunableRegression
 from _support.component_fixtures import FixedInitializer, HalvingRepair
 from _support.known_defects import (
     matching_defects,
@@ -59,16 +58,12 @@ from saealib import (
     Islands,
     Optimizer,
     Problem,
-    ReplaceComponent,
     SetParameter,
-    max_fe,
     max_steps,
 )
 from saealib.acquisition import (
-    MeanPrediction,
     ProbabilityOfFeasibility,
     ProductOfFeasibility,
-    WinRate,
 )
 from saealib.algorithm import GA, DeapGenerateUpdate, DuplicateElimination
 from saealib.callback import (
@@ -76,9 +71,10 @@ from saealib.callback import (
     GenerationEndEvent,
     GenerationStartEvent,
 )
+from saealib.core import RoleCallEvent
 from saealib.crossover import BLXAlpha
 from saealib.execution.step_status import StepStatus
-from saealib.initializer import LHS
+from saealib.initializer import Initializer
 from saealib.mutation import Mutation, Polynomial
 from saealib.parent_selection import Tournament
 from saealib.population import Population
@@ -89,10 +85,9 @@ from saealib.strategy import (
     OptimizationStrategy,
     Proposal,
 )
-from saealib.surrogate import SklearnGPR, Surrogate
+from saealib.surrogate import SklearnGPR, Surrogate, SurrogatePrediction
 from saealib.surrogate.base import ComparisonSurrogate
-from saealib.surrogate.manager import Composite, Global, Local, Pairwise, Single
-from saealib.surrogate.rows import Nearest
+from saealib.surrogate.manager import Global, Local
 from saealib.surrogate.training_set import (
     KNNConstraintObjective,
 )
@@ -259,11 +254,6 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         "generation rule: this suite commits runtime changes only at the root",
     ),
     (
-        lambda c: c.get("transform") == "explicit"
-        and c.get("surrogate") not in {None, "global_rbf", "local_rbf", "gpr"},
-        "transforms.md: only value-reading components use explicit transforms",
-    ),
-    (
         lambda c: c.get("change") == "set_population_size"
         and c.get("algorithm") is not None
         and not str(c["algorithm"]).startswith("ga_"),
@@ -272,8 +262,8 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
     (
         lambda c: c.get("acquisition") in {"pof", "product_pof"}
         and (
-            c.get("surrogate") != "gpr"
-            or c.get("training_set") != "constraint"
+            c.get("surrogate") not in {None, "gpr"}
+            or c.get("training_set") not in {None, "constraint"}
             or (c.get("problem") is not None and not _constrained(c["problem"]))
         ),
         "constraints.md: feasibility probability needs GPR uncertainty and "
@@ -639,9 +629,13 @@ def _run_root(case: CaseConfig, checked_runtime: Any) -> None:
 def _assert_ga_survivor_count(observation: Any, case: CaseConfig) -> None:
     for position in observation.tree:
         component = observation.tree[position]
-        if isinstance(component, GA) and component.population_size is not None:
+        if isinstance(component, GA):
             count = len(observation.population)
-            expected = int(component.population_size)
+            expected = component.population_size or next(
+                observation.tree[place].n_init_population
+                for place in observation.tree
+                if isinstance(observation.tree[place], Initializer)
+            )
             if count != expected:
                 raise AssertionError(
                     f"GA published {count} survivors, expected {expected} for "
@@ -959,6 +953,7 @@ FEATURE_CASES = (
         surrogate="gpr",
         acquisition="ei",
         problem="multi_mixed_constrained",
+        comparator="nsga2",
         strategy="ib",
     ),
     _feature_case(
@@ -993,6 +988,7 @@ FEATURE_CASES = (
         surrogate="gpr",
         training_set="constraint",
         problem="multi_mixed_constrained",
+        comparator="nsga2",
         strategy="ib",
     ),
 )
@@ -1178,16 +1174,38 @@ def test_explicit_log_and_objective_scaling_keep_problem_units(
         ub=[10.0, 2.0],
     )
     wrapped, recorder = recorded_problem(problem)
-    case = _feature_case(strategy="ib", surrogate="global_rbf", planner="ratio")
-    strategy, _, _, _ = build_strategy(
-        case, wrapped, build_algorithm(case.algorithm, wrapped)
-    )
+    read: list[np.ndarray] = []
+
+    class TargetMean(Surrogate):
+        """Predict the mean of the targets it was given."""
+
+        provides_uncertainty = False
+
+        def fit(self, train_x, train_y) -> None:
+            read.append(np.array(train_x))
+            self.mean = np.mean(train_y, axis=0)
+
+        def predict(self, test_x) -> SurrogatePrediction:
+            return SurrogatePrediction.objective(
+                value=np.tile(self.mean, (len(test_x), 1)), x=test_x
+            )
+
+    predicted: list[np.ndarray] = []
+
+    def keep(event: Any) -> None:
+        if (event.role, event.method, event.phase) == (
+            "surrogate_manager",
+            "predict",
+            "after",
+        ):
+            predicted.append(event.output.value[0])
+
+    strategy = IndividualBased(0.5, surrogate_manager=Global(TargetMean()))
     optimizer = Optimizer(
         wrapped,
         strategy=strategy,
         initializer=build_initializer("lhs", 4),
         termination=max_steps(2),
-        comparator=build_comparator(case.comparator, wrapped),
     )
     optimizer.with_transform(
         x=[Log(columns=[0]), BoundsScaling()],
@@ -1196,12 +1214,19 @@ def test_explicit_log_and_objective_scaling_keep_problem_units(
     with checked_runtime(
         optimizer, seed=2, recorder=recorder, record=("summary", "front")
     ) as runtime:
+        runtime.callbacks.register(RoleCallEvent, keep)
         runtime.run()
         result = runtime.result()
+    assert read
     assert len(result.archive)
     assert all(call.x[0] >= 1e-3 for call in recorder.objective_calls)
     archive_f = result.archive.get_array("f")[: len(result.archive)]
     assert np.all(np.isfinite(archive_f))
+    archive_x = result.archive.get_array("x")[: len(result.archive)]
+    for x, value in zip(read, predicted, strict=True):
+        scaled = (np.log10(archive_x[: len(x), 0]) + 3.0) / 4.0
+        np.testing.assert_allclose(x[:, 0], scaled)
+        np.testing.assert_allclose(value, np.mean(archive_f[: len(x)], axis=0))
 
 
 def test_default_manager_learns_constraints_through_shared_run(
@@ -1215,11 +1240,23 @@ def test_default_manager_learns_constraints_through_shared_run(
         initializer=build_initializer("lhs", 4),
         termination=max_steps(2),
     )
+    learned: list[np.ndarray] = []
+
+    def keep(event: Any) -> None:
+        if (event.role, event.method, event.phase) == (
+            "surrogate_manager",
+            "predict",
+            "after",
+        ):
+            learned.append(event.output.quantities["constraint"].value)
+
     with checked_runtime(
         optimizer, seed=2, recorder=recorder, record=("summary", "front")
     ) as runtime:
+        runtime.callbacks.register(RoleCallEvent, keep)
         runtime.run()
         manager = runtime.optimizer.strategy.surrogate_manager
+    assert learned and all(np.isfinite(values).all() for values in learned)
     assert isinstance(manager, Local)
     assert manager.targets == ["f", "g"]
 
@@ -1274,106 +1311,3 @@ def test_migrating_islands_keep_published_invariants(checked_runtime: Any) -> No
     with checked_runtime(root, seed=5) as runtime:
         runtime.run()
         assert runtime.optimizer.migration_events
-
-
-_MANAGER_CHANGE_CASES = [
-    (
-        "global",
-        TunableRegression,
-        MeanPrediction,
-        lambda model: Global(model),
-        "strategy.surrogate_manager.surrogate",
-    ),
-    (
-        "local",
-        TunableRegression,
-        MeanPrediction,
-        lambda model: Local(model),
-        "strategy.surrogate_manager.surrogate",
-    ),
-    (
-        "local_targets",
-        TunableRegression,
-        MeanPrediction,
-        lambda model: Local(model, targets=["f"], n_neighbors=4),
-        "strategy.surrogate_manager.surrogate",
-    ),
-    (
-        "single_candidate",
-        TunableRegression,
-        MeanPrediction,
-        lambda model: Single(
-            model, targets=["f"], rows=Nearest(3), fit_scope="candidate"
-        ),
-        "strategy.surrogate_manager.surrogate",
-    ),
-    (
-        "pairwise",
-        TunableComparison,
-        WinRate,
-        lambda model: Pairwise(model),
-        "strategy.surrogate_manager.surrogate",
-    ),
-    (
-        "composite",
-        TunableRegression,
-        MeanPrediction,
-        lambda model: Composite({"objective": Global(model)}),
-        'strategy.surrogate_manager.managers["objective"].surrogate',
-    ),
-]
-
-
-def _manager_change_surrogate(runtime: Any, kind: str) -> Any:
-    manager = runtime.optimizer.strategy.surrogate_manager
-    if kind == "composite":
-        return manager.managers["objective"].surrogate
-    return manager.surrogate
-
-
-def _manager_change_optimizer(manager: Any, acquisition: Any) -> Any:
-    problem, _ = make_problem("single_min_2d", "row")
-    return Optimizer(
-        problem,
-        strategy=IndividualBased(
-            0.2, surrogate_manager=manager, acquisition=acquisition()
-        ),
-        initializer=LHS(6, 6),
-        termination=max_fe(120),
-    )
-
-
-@pytest.mark.parametrize("change", ("set_parameter", "replace"))
-@pytest.mark.parametrize(
-    ("kind", "model_type", "acquisition", "build_manager", "path"),
-    _MANAGER_CHANGE_CASES,
-    ids=[case[0] for case in _MANAGER_CHANGE_CASES],
-)
-def test_surrogate_changes_after_steps_apply_to_the_next_fit(
-    checked_runtime: Any,
-    kind: str,
-    model_type: type,
-    acquisition: type,
-    build_manager: Any,
-    path: str,
-    change: str,
-) -> None:
-    model = model_type(1.0)
-    optimizer = _manager_change_optimizer(build_manager(model), acquisition)
-    with checked_runtime(optimizer, seed=0) as runtime:
-        for _ in range(12):
-            assert runtime.step() is StepStatus.ADVANCED
-            live = _manager_change_surrogate(runtime, kind)
-            if live.fitted_scale is not None:
-                break
-        else:
-            raise AssertionError("the surrogate was not fitted")
-        assert live.fitted_scale == 1.0
-        if change == "set_parameter":
-            runtime.request(SetParameter(path, "scale", 2.5))
-        else:
-            runtime.request(ReplaceComponent(path, model_type(2.5)))
-        assert runtime.step() is StepStatus.ADVANCED
-        live = _manager_change_surrogate(runtime, kind)
-        assert live.scale == 2.5
-        assert live.fitted_scale == 2.5

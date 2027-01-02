@@ -108,7 +108,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(state.comparator is not None, result.fe)
 ```
 
-`Problem(comparator=...)`は削除されました。渡すと`Optimizer(problem, comparator=...)`を案内するエラーになります。
+`Problem(comparator=...)`は削除されました。引数として渡すか`problem.comparator`へ代入すると、`Optimizer(problem, comparator=...)`を案内するエラーになります。
 
 ## Paretoフロントを取り出す
 

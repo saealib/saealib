@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
+    <title>Problem &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
+    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -653,7 +653,7 @@
 <p class="admonition-title">注釈</p>
 <p>旧バージョンのチュートリアルには<code class="docutils literal notranslate"><span class="pre">weight=</span></code>という引数を使う例がありますが、現行の<code class="docutils literal notranslate"><span class="pre">Problem</span></code>にこの引数は存在しません。<code class="docutils literal notranslate"><span class="pre">weight=</span></code>を渡すと<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">handler</span></code>、<code class="docutils literal notranslate"><span class="pre">cv_aggregator</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>引数は0.2.0で削除されました。渡すと、置き換え先と渡す呼び出しを示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">handler</span></code>、<code class="docutils literal notranslate"><span class="pre">cv_aggregator</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>引数は0.2.0で削除されました。コンストラクターのキーワードとして渡すと、置き換え先と渡す呼び出しを示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。<code class="docutils literal notranslate"><span class="pre">Problem</span></code>インスタンスの<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">handler</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>へ代入した場合も同じエラーになります。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>削除した引数</p></th>

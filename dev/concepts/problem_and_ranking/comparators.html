@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Comparator &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
+    <title>Comparator &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=125f4597"></script>
+    <script src="../../_static/documentation_options.js?v=e0553464"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -659,7 +659,7 @@ When no comparator is set, <code class="docutils literal notranslate"><span clas
 The comparator ranks in the problem’s <code class="docutils literal notranslate"><span class="pre">direction</span></code>; see <a class="reference internal" href="#comparator-direction">Direction</a>.
 A comparator whose per-objective weights or reference points do not match the problem’s objective count is reported by <code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> or <code class="docutils literal notranslate"><span class="pre">Optimizer.diagnose()</span></code> with diagnostic codes <code class="docutils literal notranslate"><span class="pre">objective_count_mismatch</span></code> and <code class="docutils literal notranslate"><span class="pre">reference_points_dimension_mismatch</span></code>.
 During a run every component reads the active comparator through <code class="docutils literal notranslate"><span class="pre">state.comparator</span></code>. The comparator holds a <code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code> child component that decides the feasibility tiers, so the search orders solutions with the same comparator and rule everywhere.</p>
-<p>The <code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code>, <code class="docutils literal notranslate"><span class="pre">Problem(eps_obj=...)</span></code>, and <code class="docutils literal notranslate"><span class="pre">Problem(eps_cv=...)</span></code> arguments were removed; passing them raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> naming <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>.
+<p>The <code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code>, <code class="docutils literal notranslate"><span class="pre">Problem(eps_obj=...)</span></code>, and <code class="docutils literal notranslate"><span class="pre">Problem(eps_cv=...)</span></code> arguments were removed; passing one or assigning <code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>, or <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code> on a <code class="docutils literal notranslate"><span class="pre">Problem</span></code> instance raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> naming <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>.
 Configure the comparator and its rule on the optimizer or on <code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>.</p>
 <p>Islands each keep their own comparator: the default is created per <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, so two islands do not share one. A comparator instance passed to the <code class="docutils literal notranslate"><span class="pre">comparator</span></code> argument of several Optimizers stays shared deliberately, including its constraint rule, so sharing one across islands with different constraint rules is not recommended.</p>
 <section id="comparator-s-role">

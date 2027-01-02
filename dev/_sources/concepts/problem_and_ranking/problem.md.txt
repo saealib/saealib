@@ -61,7 +61,7 @@ Passing `weight=` raises `ValidationError`.
 ```
 
 The `comparator`, `handler`, `cv_aggregator`, `eps_cv`, and `eps_obj` arguments were removed in 0.2.0.
-Passing one raises `ValidationError` naming its replacement and the call to use:
+Passing one as a constructor keyword raises `ValidationError` naming its replacement and the call to use, and assigning `comparator`, `handler`, `eps_cv`, or `eps_obj` on a `Problem` instance raises the same error:
 
 | Removed argument | Replacement |
 |---|---|

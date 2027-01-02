@@ -40,7 +40,7 @@ Problem(
 旧バージョンのチュートリアルには`weight=`という引数を使う例がありますが、現行の`Problem`にこの引数は存在しません。`weight=`を渡すと`ValidationError`になります。
 ```
 
-`comparator`、`handler`、`cv_aggregator`、`eps_cv`、`eps_obj`引数は0.2.0で削除されました。渡すと、置き換え先と渡す呼び出しを示す`ValidationError`になります。
+`comparator`、`handler`、`cv_aggregator`、`eps_cv`、`eps_obj`引数は0.2.0で削除されました。コンストラクターのキーワードとして渡すと、置き換え先と渡す呼び出しを示す`ValidationError`になります。`Problem`インスタンスの`comparator`、`handler`、`eps_cv`、`eps_obj`へ代入した場合も同じエラーになります。
 
 | 削除した引数 | 置き換え先 |
 |---|---|

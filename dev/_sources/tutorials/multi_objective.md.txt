@@ -108,7 +108,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(state.comparator is not None, result.fe)
 ```
 
-`Problem(comparator=...)` was removed; passing it raises an error naming `Optimizer(problem, comparator=...)`.
+`Problem(comparator=...)` was removed; passing the argument or assigning `problem.comparator` raises an error naming `Optimizer(problem, comparator=...)`.
 
 ## Extract the Pareto front
 

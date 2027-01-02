@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Comparator &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
+    <title>Comparator &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
+    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -660,7 +660,7 @@ comparatorを設定しない場合、<code class="docutils literal notranslate">
 comparatorはProblemの<code class="docutils literal notranslate"><span class="pre">direction</span></code>に従って順位を付けます。詳しくは<a class="reference internal" href="#comparator-direction">最適化方向</a>を参照してください。
 目的ごとの重みや参照点がProblemの目的数と一致しないcomparatorは、<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>や<code class="docutils literal notranslate"><span class="pre">Optimizer.diagnose()</span></code>によって診断コード <code class="docutils literal notranslate"><span class="pre">objective_count_mismatch</span></code>、<code class="docutils literal notranslate"><span class="pre">reference_points_dimension_mismatch</span></code> として報告されます。
 実行中、各コンポーネントは有効なcomparatorを<code class="docutils literal notranslate"><span class="pre">state.comparator</span></code>から読みます。comparatorはfeasibilityの段を決める<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>子コンポーネントを持ち、探索は同じcomparatorと規則で解を順序付けます。</p>
-<p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code>、<code class="docutils literal notranslate"><span class="pre">Problem(eps_obj=...)</span></code>、<code class="docutils literal notranslate"><span class="pre">Problem(eps_cv=...)</span></code>引数は削除されました。渡すと<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>を案内する<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。comparatorとその規則はOptimizerまたは<code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>で設定します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code>、<code class="docutils literal notranslate"><span class="pre">Problem(eps_obj=...)</span></code>、<code class="docutils literal notranslate"><span class="pre">Problem(eps_cv=...)</span></code>引数は削除されました。渡すか、<code class="docutils literal notranslate"><span class="pre">Problem</span></code>インスタンスの<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>へ代入すると、<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>を案内する<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。comparatorとその規則はOptimizerまたは<code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>で設定します。</p>
 <p>アイランドでは、既定のcomparatorは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>ごとに作られるため、2つの島が1つを共有することはありません。複数のOptimizerの<code class="docutils literal notranslate"><span class="pre">comparator</span></code>引数に同じインスタンスを渡した場合は制約規則も含めて意図どおり共有されるため、制約規則の異なる島で1つを共有することは勧めません。</p>
 <section id="id1">
 <h2>Comparatorの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>

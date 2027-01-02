@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib._annotations import signature
 from saealib._component_names import _component_name
 from saealib.component._access import effective_reads, resolved_names
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -35,7 +36,7 @@ def _refuse_declaration(name: str, value: Any) -> ConfigurationError:
 def _takes_shared(root: Any) -> bool:
     """Return whether the optimization constructor accepts ``shared=``."""
     try:
-        parameters = inspect.signature(type(root).__init__).parameters.values()
+        parameters = signature(type(root).__init__).parameters.values()
     except (TypeError, ValueError):
         return False
     return any(

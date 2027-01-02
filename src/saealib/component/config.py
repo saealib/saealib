@@ -75,6 +75,7 @@ import numpy as np
 # module: importing its names here would see it half initialized when a caller
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
+from saealib._annotations import signature
 from saealib._component_names import _class_path, _component_name
 from saealib._migration import _check_member, _old_registered_guidance
 from saealib.component._bindings import _binding_of
@@ -229,8 +230,8 @@ def _init_signature(cls: type) -> inspect.Signature | None:
         if cls.__init__ is object.__init__:
             if cls.__new__ is object.__new__:
                 return inspect.Signature()
-            return inspect.signature(cls.__new__)
-        return inspect.signature(cls.__init__)
+            return signature(cls.__new__)
+        return signature(cls.__init__)
     except (TypeError, ValueError):
         return None
 

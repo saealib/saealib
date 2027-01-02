@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
 
 import numpy as np
 
+from saealib._annotations import signature
 from saealib._component_names import _component_name
 from saealib._identity import IDAllocator
 from saealib.component._bindings import (
@@ -341,12 +342,12 @@ def _make_contract(
     place; otherwise the boundary reports the value under its role name from the
     keywords.
     """
-    signature = inspect.signature(function, follow_wrapped=False)
-    first = next(iter(signature.parameters.values()))
+    contract_signature = signature(function, follow_wrapped=False)
+    first = next(iter(contract_signature.parameters.values()))
     keyword_variadic = next(
         (
             parameter.name
-            for parameter in signature.parameters.values()
+            for parameter in contract_signature.parameters.values()
             if parameter.kind is inspect.Parameter.VAR_KEYWORD
         ),
         None,
@@ -355,7 +356,7 @@ def _make_contract(
         name
         for name in (parameter.name for parameter in parameters)
         if (
-            name not in signature.parameters
+            name not in contract_signature.parameters
             and keyword_variadic is not None
             and next(
                 (parameter.kind for parameter in parameters if parameter.name == name),
@@ -369,12 +370,12 @@ def _make_contract(
         parameter.name
         for parameter in parameters
         if parameter.has_default
-        and parameter.name not in signature.parameters
+        and parameter.name not in contract_signature.parameters
         and parameter.name not in absorbed
     )
     has_positional_variadic = any(
         parameter.kind is inspect.Parameter.VAR_POSITIONAL
-        for parameter in signature.parameters.values()
+        for parameter in contract_signature.parameters.values()
     )
     positional_role_kinds = (
         ParameterKind.POSITIONAL_ONLY,
@@ -388,7 +389,7 @@ def _make_contract(
         if parameter.name in dropped and not has_positional_variadic
     )
     places: dict[str, int] = {}
-    for index, parameter in enumerate(signature.parameters.values()):
+    for index, parameter in enumerate(contract_signature.parameters.values()):
         if index == 0:
             continue
         if parameter.kind in (
@@ -399,7 +400,7 @@ def _make_contract(
     named_places = set(places.values())
     for place, parameter in enumerate(parameters):
         if (
-            parameter.name not in signature.parameters
+            parameter.name not in contract_signature.parameters
             and parameter.kind in positional_role_kinds
             and has_positional_variadic
             and place not in named_places
@@ -409,7 +410,7 @@ def _make_contract(
         role=role,
         method=method,
         function=function,
-        signature=signature,
+        signature=contract_signature,
         receiver=first.name,
         variadic_receiver=first.kind is inspect.Parameter.VAR_POSITIONAL,
         keyword_variadic=keyword_variadic,

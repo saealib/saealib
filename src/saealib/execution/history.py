@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from saealib._annotations import signature
 from saealib._migration import (
     _install_retired_member_descriptors,
     _missing_history_table_error,
@@ -730,7 +731,7 @@ History.records = _wrap_keyword_member_check(
     History.records, scope="history", owner="History.records"
 )
 # Keep the required-table signature while the sentinel catches missing-table calls.
-_append_signature = inspect.signature(History.append)
+_append_signature = signature(History.append)
 cast(Any, History.append).__signature__ = _append_signature.replace(
     parameters=[
         parameter.replace(default=inspect.Parameter.empty)

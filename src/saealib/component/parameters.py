@@ -69,6 +69,7 @@ from typing import Any, Final, TypeVar, cast
 
 import saealib.component.base as _base
 import saealib.diagnostics as _diagnostics
+from saealib._annotations import signature
 from saealib._component_names import _component_name
 from saealib.component._bindings import (
     _RESTORING,
@@ -227,9 +228,9 @@ def _declaration_reason(cls: type | None, name: object) -> str | None:
     if name in _RESERVED_PARAMETER_NAMES:
         return "the component base reserves it"
     if cls is not None:
-        signature = _init_signature(cls)
-        if signature is not None:
-            for parameter in signature.parameters.values():
+        constructor_signature = _init_signature(cls)
+        if constructor_signature is not None:
+            for parameter in constructor_signature.parameters.values():
                 if parameter.kind in _VARIADIC_KINDS and parameter.name == name:
                     return (
                         f"{_component_name(cls)} collects it in a variadic constructor "
@@ -263,14 +264,14 @@ def _check_handler_signature(
             )
         current = getattr(current, "__wrapped__", None)
     try:
-        signature = inspect.signature(function, follow_wrapped=False)
+        handler_signature = signature(function, follow_wrapped=False)
     except (TypeError, ValueError):
         raise ConfigurationError(
             f"updates needs the signature of {label} to check the names it declares"
         ) from None
     variadic = {
         parameter.name
-        for parameter in signature.parameters.values()
+        for parameter in handler_signature.parameters.values()
         if parameter.kind in _VARIADIC_KINDS
     }
     for name in names:
@@ -281,7 +282,7 @@ def _check_handler_signature(
             )
     arguments = dict.fromkeys(names, object())
     try:
-        signature.bind(object(), **arguments)
+        handler_signature.bind(object(), **arguments)
     except TypeError as error:
         raise ConfigurationError(
             f"updates on {label} declares {_parameter_text(names)}, but a call "
@@ -292,12 +293,12 @@ def _check_handler_signature(
 
 def _check_constructor_names(cls: type[Component], names: Iterable[str]) -> None:
     """Refuse a name the constructor collects in a variadic parameter."""
-    signature = _init_signature(cls)
-    if signature is None:
+    constructor_signature = _init_signature(cls)
+    if constructor_signature is None:
         return
     variadic = {
         parameter.name
-        for parameter in signature.parameters.values()
+        for parameter in constructor_signature.parameters.values()
         if parameter.kind in _VARIADIC_KINDS
     }
     for name in names:

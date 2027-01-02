@@ -57,6 +57,7 @@ import numpy as np
 # module: importing its names here would see it half initialized when a caller
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
+from saealib._annotations import class_annotations
 from saealib._component_names import _class_path, _component_name
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
 from saealib.component.config import _CONSTRUCTION_KEY
@@ -724,7 +725,7 @@ class _Inference:
             if declared_in is Component:
                 continue
             declared = _class_namespace(declared_in)
-            annotations = _namespace_entry(declared, "__annotations__")
+            annotations = class_annotations(declared_in)
             for name in _RESERVED_NAMES:
                 annotated = type(annotations) is dict and any(
                     type(key) is str and key == name for key in annotations

@@ -88,10 +88,11 @@ import contextvars
 from abc import ABCMeta
 from collections.abc import Callable, Mapping
 from functools import cached_property
-from inspect import Parameter, Signature, getattr_static, signature
+from inspect import Parameter, Signature, getattr_static
 from types import MethodType
 from typing import TYPE_CHECKING, Any, ClassVar, Final, NoReturn, Self, cast
 
+from saealib._annotations import namespace_annotations, signature
 from saealib._component_names import _component_name
 from saealib._migration import (
     _RENAMED_MEMBER_NAMES,
@@ -410,7 +411,7 @@ def _refuse_declaration(name: str, namespace: dict[str, Any], *, base: bool) -> 
 
     Only the base class that declares the reserved properties may name them.
     """
-    annotations = namespace.get("__annotations__") or {}
+    annotations = namespace_annotations(namespace)
     for reserved, descriptor in _RESERVED_DESCRIPTORS.items():
         declared = namespace.get(reserved, _MISSING)
         if base and declared is descriptor:
@@ -588,7 +589,7 @@ class ComponentMeta(ABCMeta):
         **kwargs: Any,
     ) -> ComponentMeta:
         base = not any(isinstance(parent, ComponentMeta) for parent in bases)
-        annotations = namespace.get("__annotations__") or {}
+        annotations = namespace_annotations(namespace)
         _check_declared_members(
             _creation_member_scopes(bases, namespace),
             (*namespace, *annotations),

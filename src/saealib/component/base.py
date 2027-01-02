@@ -946,11 +946,11 @@ class Component(metaclass=ComponentMeta):
 
         Parameters
         ----------
-        x : None, a step such as ``transform.BoundsScaling()``, or list of steps, optional
+        x : None, transform step, or list of steps, optional
             Steps for the variables, applied in order, such as
             ``[Log(columns=[0]), BoundsScaling()]``. ``None`` keeps the
             units of the problem.
-        f : None, a step such as ``transform.StandardScaling()``, or list of steps, optional
+        f : None, transform step, or list of steps, optional
             Steps for the objectives. Only steps that subtract and divide are
             possible.
 

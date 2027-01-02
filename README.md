@@ -72,7 +72,7 @@ component reference, tutorials, and API.
 ## Installation
 
 ### Requirements
-- Python 3.11–3.15
+- Python 3.11 or later (tested through 3.15)
 
 ### Beta release
 

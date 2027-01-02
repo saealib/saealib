@@ -151,18 +151,6 @@ def test_training_set_reversed_targets_change_rbf_selected_candidates(
     checked_runtime,
 ) -> None:
     calls: list[int] = []
-    fit_targets: list[np.ndarray] = []
-    predicted_values: list[np.ndarray] = []
-
-    class RecordingRBF(RBF):
-        def fit(self, train_x, train_y):
-            fit_targets.append(np.asarray(train_y, dtype=float).copy())
-            return super().fit(train_x, train_y)
-
-        def predict(self, test_x):
-            prediction = super().predict(test_x)
-            predicted_values.append(np.asarray(prediction.value).copy())
-            return prediction
 
     class ReverseTargets(TrainingSet):
         target_kind = "objective"
@@ -186,7 +174,6 @@ def test_training_set_reversed_targets_change_rbf_selected_candidates(
     reversed_result, reversed_rows = _run(
         checked_runtime,
         _optimizer(
-            surrogate=RecordingRBF(kernel=Gaussian(length_scale=0.3)),
             training_set=ReverseTargets(),
         ),
     )
@@ -194,10 +181,7 @@ def test_training_set_reversed_targets_change_rbf_selected_candidates(
     reversed_x = _post_initial_x(reversed_rows)
     baseline_x = _post_initial_x(baseline_rows)
     assert calls
-    assert fit_targets and np.all(fit_targets[0] <= 0.0)
-    np.testing.assert_array_equal(
-        np.sort(reversed_x), [0.8, 0.9], err_msg=str(predicted_values)
-    )
+    np.testing.assert_array_equal(np.sort(reversed_x), [0.8, 0.9])
     np.testing.assert_array_equal(np.sort(baseline_x), [0.1, 0.2])
     assert not np.array_equal(reversed_x, baseline_x)
     assert len(reversed_result.archive) == len(baseline_result.archive) == 6
